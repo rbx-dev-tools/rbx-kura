@@ -85,16 +85,22 @@ local function loadSession(
     local function perform(kind: SessionTypes.SaveKind): SessionTypes.Answer
         -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).
         awaitWithin(context)
-        if session.state == "Ended" then
-            -- A release asked for while the write of a teleport was away: that write released the
-            -- record with the mark of a teleport, and the player is not sent (A34).
-            if kind == "release" and session.handoffSent and session.endOutcome == "Saved" then
-                session.handoffSent = false
-                dropHandoff(context, session)
+        if session.state == "Ended" or kind == "release" or session.state == "Releasing" then
+            local ended = session.state == "Ended"
+            local outcome: SessionTypes.SaveOutcome = if ended
+                then session.endOutcome
+                else releaseSession(context, session)
+            if kind == "release" then
+                -- A release asked for while the write of a teleport was away: that write released the
+                -- record with the mark of a teleport, and the player is not sent (A34).
+                if ended and session.handoffSent and outcome == "Saved" then
+                    session.handoffSent = false
+                    dropHandoff(context, session)
+                end
+                -- The call that serves the release (`startRelease`) is over.
+                context.trailing -= 1
             end
-            return { outcome = session.endOutcome }
-        elseif kind == "release" or session.state == "Releasing" then
-            return { outcome = releaseSession(context, session) }
+            return { outcome = outcome }
         end
         -- A teleport saves and releases in one try: it is cancelled when that write does not land.
         -- One that was cancelled before its turn is a save like any other.

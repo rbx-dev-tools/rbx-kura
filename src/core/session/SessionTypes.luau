@@ -241,6 +241,11 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
+    -- The writes a session may still send after it ended, which the shutdown waits for (E4): a
+    -- release asked for and not yet answered, and the removal of the mark of a teleport that sent
+    -- nobody, with the threads that may still send one (`dropHandoff`). Counted up when one
+    -- starts and down when it is over.
+    trailing: number,
     -- Whether the average size of the records held was reported (E7): once per instance.
     averageWarned: boolean,
     -- Cancels the second save an announced restart armed (E8), while it waits for its time.

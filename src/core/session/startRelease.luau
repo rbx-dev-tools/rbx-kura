@@ -42,6 +42,9 @@ local function startRelease(
     announceCanMoveValue(context, session)
     local gate = lane.ask("release")
     session.releaseGate = gate
+    -- Over when the call that serves it returns (`loadSession`), which may be after the session
+    -- ended: the shutdown waits for it (E4).
+    context.trailing += 1
     return gate
 end
 

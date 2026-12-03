@@ -2,7 +2,8 @@
 -- loads and moves of value are refused from here. Tells the game (`signals.closing`), the plug-ins and answers the callers of
 -- `waitForLoadAsync` with `Closing` (A23), then releases every held session, all at once, each through
 -- its lane, then waits for every session to end, including the releases that were already in
--- flight when the shutdown began and the loads still running.
+-- flight when the shutdown began and the loads still running, then for the writes a session sends
+-- after it ended (`context.trailing`).
 --
 -- It waits on the sessions themselves and sets no deadline of its own: every release and every
 -- load cuts its calls and its waits to what `CLOSE_BUDGET_SECONDS` leaves, so each session ends
@@ -51,6 +52,11 @@ local function closeSessions(context: SessionTypes.Context)
         end
     end
     local function settled(): boolean
+        -- A session can end before its last write: the release that follows the write of a
+        -- teleport in the lane, and the removal of that teleport's mark (`dropHandoff`).
+        if context.trailing > 0 then
+            return false
+        end
         for _, ended in ends do
             if not ended.isOpen() then
                 return false

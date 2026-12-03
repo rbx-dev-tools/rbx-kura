@@ -34,6 +34,8 @@ What changes for a game that uses the library. The requirements have their own c
 
 - The erase recipe of [Support tools](docs/guides/support-tools.md) erased the profile when it did
   not load. With one record per player, the recipe is now one call to `eraseAsync`.
+- `BindToClose` could return while the release that follows the write of a teleport was still
+  removing that teleport's mark: it now waits for the writes a session sends after it ended.
 
 ### Added
 
