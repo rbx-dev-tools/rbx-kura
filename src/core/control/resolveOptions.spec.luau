@@ -62,7 +62,6 @@ return function(spec: SpecTypes.Spec)
             viewReadsPerMinute = 20,
             storage = "roblox",
             unknownSlices = "refuse",
-            freshOnJoin = false,
         })
         local slice = resolve({ maxBytes = 1000 }, { maxBytes = 50 }, "live")
         expect.equal(slice.maxBytes, 50, "the slice's own limit")

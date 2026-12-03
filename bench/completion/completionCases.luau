@@ -210,7 +210,6 @@ local cases: { CompletionTypes.Fixture } = {
                     items = {
                         "awaySeconds",
                         "serializers",
-                        "cleared",
                         "created",
                         "format",
                         "holder",
@@ -329,7 +328,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "maxBytes",
                         "debug",
                         "detectYields",
-                        "freshOnJoin",
                     },
                 },
                 -- The old solver's autocomplete offers no field of the options table, though the

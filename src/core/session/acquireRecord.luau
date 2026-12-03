@@ -21,11 +21,9 @@ local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local acquireTransform = require("./acquireTransform")
-local announceCleared = require("./announceCleared")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local foldClock = require("../record/foldClock")
-local freshRule = require("./freshRule")
 local logStep = require("../report/logStep")
 local nextBackoff = require("../../libraries/nextBackoff")
 local observedLease = require("./observedLease")
@@ -55,8 +53,6 @@ local function acquireRecord(
     local started = readStamp(clocks)
     local observation: SessionTypes.Observation? = nil
     local failures, polls = 0, 0
-    -- Decided once, before the first read.
-    local clearing = freshRule(context, session, mode)
 
     local function retry()
         failures += 1
@@ -98,7 +94,6 @@ local function acquireRecord(
             prepare = function(record)
                 return prepareLoad(context.slices, record)
             end,
-            fresh = clearing,
         }
         local fresh, problem = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
         if fresh == nil then
@@ -179,10 +174,6 @@ local function acquireRecord(
             session.epoch = seen.epoch
             session.sessions = seen.sessions or 0
             session.isNew = seen.isNew == true
-            session.cleared = seen.cleared == true
-            if session.cleared then
-                announceCleared(context, session)
-            end
             -- The key info of write 1, or of the read the record was taken on with no write.
             session.keyFacts = readKeyFacts(keyInfo or fresh.info)
             -- A20 (design 29.5): the stamp of the write that took the record, or of the read an

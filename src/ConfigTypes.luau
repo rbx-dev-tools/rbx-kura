@@ -31,11 +31,6 @@ export type Config = {
     -- records read from Roblox and never written (no lease, no save, no release), changes kept in
     -- memory and dropped, in Studio and tests only. Never memory nor readOnly on a live server.
     storage: ControlTypes.StorageOption?,
-    -- A player who joins starts from the defaults of every slice (design 35.4): the load that
-    -- takes their record clears its slices, unless the record was released by a teleport of one
-    -- of the game's servers, so what they do is kept across teleports. The game decides where, for a test place:
-    -- `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. Off by default; refused with "unlocked".
-    freshOnJoin: boolean?,
     -- How new serializer entries and migration steps reach the stored data (S3, design 30.5): "atOnce",
     -- the default, writes every slice with its last serializer entry and at its last migration version,
     -- and an older server refuses those records before the lock. "twoStep" writes each slice in the

@@ -132,9 +132,6 @@ export type Session = {
     releaseStart: LibraryTypes.Stamp?,
     -- Why the session ends, which `released` will say (A30): set when its release is asked for.
     releaseReason: ReleaseReason,
-    -- Whether a write of this session went out with the mark of a teleport (design 35.4): a release
-    -- asked for meanwhile, which keeps the player here, then removes the mark (`dropHandoff`).
-    handoffSent: boolean,
     -- The data was collected for the snapshot that releases: later tries send the same, and call
     -- no collector a second time.
     finalCollected: boolean,
@@ -161,8 +158,6 @@ export type Session = {
     -- left them; and what the key info of the last write or read of the session said.
     sessions: number,
     isNew: boolean,
-    -- Whether the load of this session cleared the record under `freshOnJoin` (A34).
-    cleared: boolean,
     keyFacts: RecordTypes.KeyFacts?,
     -- A20 (design 29.5): whether the saves of this session are owner writes (a player's load, not
     -- a tool's quiet one); the service's stamp of its acquiring write (`loaded`) and of the last
@@ -241,11 +236,6 @@ export type Context = {
     -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,
-    -- The writes a session may still send after it ended, which the shutdown waits for (E4): a
-    -- release asked for and not yet answered, and the removal of the mark of a teleport that sent
-    -- nobody, with the threads that may still send one (`dropHandoff`). Counted up when one
-    -- starts and down when it is over.
-    trailing: number,
     -- Whether the average size of the records held was reported (E7): once per instance.
     averageWarned: boolean,
     -- Cancels the second save an announced restart armed (E8), while it waits for its time.
@@ -307,11 +297,6 @@ export type WriteRate = { start: number, count: number, warned: boolean }
 -- What a call that reads a key answers.
 export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 
--- How write 1 of a load under `freshOnJoin` clears the slices of the record it takes (design
--- 35.4): "handoff", a player's profile, cleared unless its release was a teleport's, and then
--- stamped with `visit`, the session id of this load.
-export type FreshRule = { by: "handoff", visit: string }
-
 export type AcquireInput = {
     -- Made before the first call and kept for every retry.
     sessionId: string,
@@ -328,9 +313,6 @@ export type AcquireInput = {
     place: number,
     at: number,
     prepare: (record: RecordTypes.Record) -> SliceTypes.Prepared,
-    -- Under `freshOnJoin`, how the record this load takes is cleared to the defaults of its
-    -- slices (design 35.4); nil for no clearing: the option off, a quiet load, a world record.
-    fresh: FreshRule?,
 }
 
 export type AcquireSeen = {
@@ -350,8 +332,6 @@ export type AcquireSeen = {
     -- its first player session (A31).
     sessions: number?,
     isNew: boolean?,
-    -- When acquired: whether this write 1 cleared the record under `freshOnJoin` (A34).
-    cleared: boolean?,
     -- When a player's load acquired: the service's stamp of the last owner write before it, in
     -- seconds, when the fold can tell it (A20, design 29.5).
     ownerWrite: number?,
@@ -374,9 +354,6 @@ export type SaveInput = {
     removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
     release: boolean,
-    -- Whether this release is the write of a teleport: the released owner is marked `handoff`
-    -- (design 35.4).
-    handoff: boolean,
     -- The revisions of the releases this session sent, this one included.
     releaseRevisions: { [number]: boolean },
     -- The last revision this session saw saved.

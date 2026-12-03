@@ -9,7 +9,7 @@ local TEST_PLACE, LIVE_PLACE = 1234567890, 1234567891
 type Coins = { balance: number }
 
 return function(spec: SpecTypes.Spec)
-    spec.test("Studio names its own store, and the test place starts every join fresh", function(expect)
+    spec.test("Studio and the test place name their own stores, apart from the live game's", function(expect)
         local world = Testing.createMemoryWorld()
         local count = 0
         -- A server of the world as the script sees Roblox: the place it runs on, and Studio or not.
@@ -53,8 +53,9 @@ return function(spec: SpecTypes.Spec)
         expect.equal(visit(LIVE_PLACE, false, 10), 0)
         expect.equal(visit(LIVE_PLACE, false, 10), 10, "the live game keeps its data")
         expect.equal(visit(LIVE_PLACE, true, 5), 0, "Studio reads another store")
-        expect.equal(visit(TEST_PLACE, false, 7), 0, "a join on the test place starts fresh")
-        expect.equal(visit(TEST_PLACE, false, 7), 0, "every join")
+        expect.equal(visit(TEST_PLACE, false, 7), 0, "the test place reads another store")
+        expect.equal(visit(TEST_PLACE, false, 7), 7, "and keeps its own data")
+        expect.equal(visit(LIVE_PLACE, false, 10), 20, "the live data is untouched")
         expect.equal(world.failures, {})
     end)
 end

@@ -22,7 +22,6 @@ local callGame = require("../../libraries/callGame")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
-local dropHandoff = require("./dropHandoff")
 local endSession = require("./endSession")
 local failureVerb = require("../../libraries/failureVerb")
 local mergeSaveKinds = require("./mergeSaveKinds")
@@ -85,22 +84,10 @@ local function loadSession(
     local function perform(kind: SessionTypes.SaveKind): SessionTypes.Answer
         -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).
         awaitWithin(context)
-        if session.state == "Ended" or kind == "release" or session.state == "Releasing" then
-            local outcome: SessionTypes.SaveOutcome = if session.state == "Ended"
-                then session.endOutcome
-                else releaseSession(context, session)
-            if kind == "release" then
-                -- A release asked for while the write of a teleport was away keeps the player
-                -- here (A34). That write released the record with the mark of a teleport, and
-                -- either ended the session itself or answered Unknown and was then found in the
-                -- key by this release, which wrote nothing: either way the mark is still there.
-                if outcome == "Saved" then
-                    dropHandoff(context, session)
-                end
-                -- The call that serves the release (`startRelease`) is over.
-                context.trailing -= 1
-            end
-            return { outcome = outcome }
+        if session.state == "Ended" then
+            return { outcome = session.endOutcome }
+        elseif kind == "release" or session.state == "Releasing" then
+            return { outcome = releaseSession(context, session) }
         end
         -- A teleport saves and releases in one try: it is cancelled when that write does not land.
         -- One that was cancelled before its turn is a save like any other.

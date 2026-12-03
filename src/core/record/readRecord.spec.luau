@@ -36,6 +36,19 @@ return function(spec: SpecTypes.Spec)
         expect.equal(bare.serializers, nil)
     end)
 
+    spec.test("the mark a teleport once left in a released owner is ignored", function(expect)
+        local record = readRecord({
+            format = 2,
+            data = {},
+            meta = { owner = { epoch = 3, renewCount = 7, handoff = true }, fresh = { visit = "job-b#1" } },
+        })
+        if record == nil then
+            error("not read")
+        end
+        expect.equal(record.meta.owner, { epoch = 3, renewCount = 7 }, "no field of the owner for it")
+        expect.equal(record.zones.fresh, { visit = "job-b#1" }, "the old zone is carried as any zone")
+    end)
+
     spec.test("a record of format 1 is corrupt, and one of format 3 newer", function(expect)
         local old, oldProblem = readRecord(stored(1, { migrations = { "coins/first" } }))
         expect.equal(old, nil)

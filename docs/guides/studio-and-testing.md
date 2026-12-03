@@ -24,7 +24,7 @@ The `storage` option of `createStore` says where the data of a test goes. It app
 
 With `"readOnly"`, a player another server is playing loads at once, and every change you make is kept in memory and dropped at the end.
 
-Keep Studio data apart from the live game's by giving Studio its own store name, and use `freshOnJoin` on a test place where every player should start from the defaults:
+Keep Studio data and a test place apart from the live game's by giving each its own store name:
 
 <!-- example: studio/testStore -->
 ```luau
@@ -35,31 +35,15 @@ local Kura = require(ServerStorage.Packages.Kura)
 local TEST_PLACE_ID = 1234567890 -- the id of your test place
 
 local store = Kura.createStore({
-    -- Studio keeps its own data, apart from the live game's.
-    storeName = if RunService:IsStudio() then "mygame-studio" else "mygame",
-    -- On the test place, every player who joins starts from the defaults; teleports between
-    -- the game's places keep what they did.
-    freshOnJoin = game.PlaceId == TEST_PLACE_ID,
+    -- Studio and the test place keep their own data, apart from the live game's.
+    storeName = if RunService:IsStudio()
+        then "mygame-studio"
+        elseif game.PlaceId == TEST_PLACE_ID then "mygame-test"
+        else "mygame",
 })
 ```
 
-A join with `freshOnJoin` on:
-
-=== "Stored before the join"
-
-    ```json
-    { "data": { "coins": { "balance": 50 } }, "meta": {} }
-    ```
-
-=== "Stored after the first save"
-
-    ```json
-    { "data": { "coins": { "balance": 0 } }, "meta": { "fresh": { "visit": "the id of this session" } } }
-    ```
-
-`store.info(player.UserId).cleared` is `true` for that session, and the output logs it. `meta.fresh` names the visit, so a teleport to another place of the game keeps what the player did since.
-
-`freshOnJoin` clears a player's data when they **join** the place where it is on, and keeps what they do across **teleports** between the game's servers, so a test of a multi-place flow starts fresh once and then behaves like the live game. It clears the data in the store the place uses: if your test place shares the store of the live game, as in this example, a tester who joins it loses their live progress (Roblox's version history of the key still holds it). Give the test place its own store name when that matters. Purchases granted and gifts on their way are not data of a slice and are never cleared. Details: [Options](../reference/options.md#freshonjoin).
+To start the test place over, change its store name.
 
 ## Starting over
 
@@ -69,7 +53,7 @@ A join with `freshOnJoin` on:
 | Reset **one** player in Studio | [Reset a player in Studio](#reset-a-player-in-studio) |
 | Reset or erase **one** player in a live game (support, a deletion request) | [Reset or erase a player](support-tools.md#reset-or-erase-a-player) |
 | Start from the defaults at every Play | `storage = "memory"` |
-| Start from the defaults at every join of a test place | `freshOnJoin` |
+| Start a test place over | Give it its own `storeName`, as above, and change it |
 
 After release, a store name is never changed again: a new name starts every player from the defaults, and the old records stay where they were. Change the shape of the data with a [migration](migrations.md) instead.
 

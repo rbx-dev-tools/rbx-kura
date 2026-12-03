@@ -75,7 +75,6 @@ export type Settings = {
     viewReadsPerMinute: number,
     storage: StorageOption,
     unknownSlices: UnknownKeys,
-    freshOnJoin: boolean,
 }
 
 return nil

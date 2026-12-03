@@ -26,10 +26,8 @@ local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
 local countSession = require("../record/countSession")
 local createRecord = require("../record/createRecord")
-local freshStart = require("./freshStart")
 local readClock = require("../record/readClock")
 local readRecord = require("../record/readRecord")
-local readVisit = require("../record/readVisit")
 local refuseAcquire = require("./refuseAcquire")
 
 type Input = SessionTypes.AcquireInput
@@ -78,8 +76,6 @@ end
 local function acquireTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
     if value == nil then
         local created = createRecord(input.sessionId, input.written, input.lease)
-        -- A new record has no slice to clear: under `freshOnJoin` it only names its visit.
-        created = freshStart(input.fresh, created) or created
         local zones, sessions = countSession(created.zones, 0, input.request, holderOf(input))
         created.zones = zones
         local fresh = input.prepare(created)
@@ -124,12 +120,6 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = record.zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
-            -- Write 1 of a profile names its visit with its own session id when it clears (design 35.4);
-            -- a record it created had nothing to clear.
-            cleared = sessions > 1
-                and input.fresh ~= nil
-                and input.fresh.by == "handoff"
-                and readVisit(record.zones) == input.fresh.visit,
             -- The fold this very write 1 made.
             ownerWrite = lastOwnerWrite(input, clock),
         }
@@ -142,15 +132,6 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         and observed.epoch == owner.epoch
         and observed.renewCount == owner.renewCount
     if holderId == nil or (input.due and still) then
-        -- Under `freshOnJoin`, the record taken is cleared here, never one another server holds.
-        local cleared = freshStart(input.fresh, record)
-        if cleared ~= nil then
-            record = cleared
-            prepared = input.prepare(cleared)
-            if not prepared.ok then
-                return nil, refuseAcquire(prepared.reason or "Corrupt", prepared.detail)
-            end
-        end
         local mine: RecordTypes.Owner =
             { sessionId = input.sessionId, epoch = owner.epoch + 1, renewCount = 0, lease = input.lease }
         local zones, sessions = countSession(record.zones, owner.epoch, input.request, holderOf(input))
@@ -163,7 +144,6 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             zones = zones,
             sessions = sessions,
             isNew = input.request and sessions == 1,
-            cleared = cleared ~= nil,
             ownerWrite = lastOwnerWrite(input, readClock(record.zones)),
         }
         return taken, took

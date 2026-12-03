@@ -36,7 +36,7 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
 
     -- The bugs of a build are fixed by the time the players come back, and the pass clears nothing.
     local build = table.clone(platform.newestBuild())
-    build.brokenValidate, build.leak, build.freshOnJoin = false, 0, false
+    build.brokenValidate, build.leak = false, 0
     -- The sweep is a tool: it declares the build a tool rolled out, which reads the records. After
     -- a rolled back deployment the loads of the pass wrote the records in the newest build, which
     -- the deployed one is refused (`NewerData`): a key left by the first sweep is swept again by

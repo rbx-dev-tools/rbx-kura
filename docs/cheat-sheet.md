@@ -226,9 +226,8 @@ Pages: [Saving Roblox types](guides/roblox-serializers.md), [Migrations](guides/
 <!-- example: cheatsheet/formats.options -->
 ```luau
 local store = Kura.createStore({
-    storeName = "mygame",
+    storeName = if isTestPlace then "mygame-test" else "mygame", -- a test place keeps its own data
     storage = if isStudio then "readOnly" else "auto", -- Studio reads the live data and never writes it
-    freshOnJoin = isTestPlace, -- on a test place, every player starts from the defaults
 })
 
 local where = store.storage() -- "roblox", or "memory" in Studio without access

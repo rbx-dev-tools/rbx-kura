@@ -6286,7 +6286,7 @@ are reads and go to Roblox. It is refused on a live server, as `"memory"` is: th
 players would be lost. `"memory"` stays in-process tables, so every Play starts from the
 defaults; the docs say so.
 
-### 35.4 A fresh start on join
+### 35.4 A fresh start on join (removed 03/12, owner: `freshOnJoin`, the `handoff` mark, `dropHandoff`)
 
 `freshOnJoin` (A34), an option of the instance, off by default: a player who **joins** starts from
 the defaults of every slice of the store, and what they do is **kept across teleports** between

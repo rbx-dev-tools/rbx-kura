@@ -100,8 +100,6 @@ local function saveTransform(input: Input, value: unknown): (RecordTypes.Record?
                 epoch = owner.epoch,
                 renewCount = owner.renewCount + 1,
                 lease = if holder ~= nil then input.lease else nil,
-                -- The release of a teleport (design 35.4): the destination keeps the data.
-                handoff = if holder == nil and input.handoff then true else nil,
             },
             lastSession = { session = input.sessionId, revision = input.revision },
             -- A request for another session is dropped; one for this session stays until the release.

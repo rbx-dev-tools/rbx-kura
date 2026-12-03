@@ -23,9 +23,6 @@ return table.freeze({
     -- The zone the core keeps its count of sessions in (A31, design 32.2): a zone, so every
     -- writer, a build older than it included, carries it as it is. No plug-in may claim it.
     CLOCK_ZONE = "clock",
-    -- The zone of the visit the slices of a record started from their defaults in, under
-    -- `freshOnJoin` (design 35.4). A zone, carried by every writer as it is.
-    FRESH_ZONE = "fresh",
     -- How long the value of a slice from before a migration is kept (S3). Not used by the core
     -- yet: nothing reads it.
     PREMIGRATION_KEEP_DAYS = 14,

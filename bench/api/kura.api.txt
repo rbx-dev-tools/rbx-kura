@@ -24,7 +24,6 @@ member Kura.Config.debug :: boolean?
 member Kura.Config.detectYields :: boolean?
 member Kura.Config.doubleRun :: boolean?
 member Kura.Config.freezeValues :: boolean?
-member Kura.Config.freshOnJoin :: boolean?
 member Kura.Config.maxBytes :: number?
 member Kura.Config.renewSeconds :: number?
 member Kura.Config.replayCheck :: boolean?
@@ -146,7 +145,6 @@ member Kura.RecordHolder.place :: number?
 member Kura.RecordHolder.server :: string?
 member Kura.RecordHolder.since :: number?
 member Kura.RecordInfo.awaySeconds :: number?
-member Kura.RecordInfo.cleared :: boolean
 member Kura.RecordInfo.created :: number?
 member Kura.RecordInfo.format :: number
 member Kura.RecordInfo.holder :: RecordHolder?
@@ -477,7 +475,7 @@ type Kura.LoadPhase :: "Reading" | "Waiting" | "Resolving"
 type Kura.LoadReason :: AcquireReason | "NotLoaded"
 type Kura.LogEvent :: table
 type Kura.LogLevel :: "debug" | "info" | "warn" | "error"
-type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save" | "release" | "canMoveValue" | "transfer" | "transaction" | "storage" | "collect" | "fresh" | "lowered"
+type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save" | "release" | "canMoveValue" | "transfer" | "transaction" | "storage" | "collect" | "lowered"
 type Kura.MemoryWorld :: table
 type Kura.Migration :: table
 type Kura.Name :: table

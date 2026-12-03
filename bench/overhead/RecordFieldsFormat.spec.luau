@@ -123,9 +123,8 @@ return function(spec: SpecTypes.Spec)
         for path in paths do
             local name = string.match(path, "^meta%.(.+)$")
             if name ~= nil then
-                local core = RecordFormat.CORE_FIELDS[name] ~= nil
-                    or name == RecordFormat.CLOCK_ZONE
-                    or name == RecordFormat.FRESH_ZONE
+                local core = RecordFormat.CORE_FIELDS[name] ~= nil or name == RecordFormat.CLOCK_ZONE
+
                 expect.truthy(core or zones[name], `{path} is still written by the library`)
             else
                 expect.equal(path, "format", "the only field outside meta")

@@ -82,7 +82,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`viewReadsPerMinute`](#viewreadsperminute) | instance | 60 | as set |
 | [`storage`](#storage) | instance | `"auto"` | as set |
 | [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
-| [`freshOnJoin`](#freshonjoin) | instance | off | as set |
 
 ### `writes`
 
@@ -209,16 +208,6 @@ What a load does with a record that holds a slice this build does not declare, l
 **Turn it on** to find a slice removed by mistake, or a record another build wrote, in Studio and in your specs first. With places published apart, or a deployment in two steps, a refusing build turns away the records a newer build wrote: that is what the option asks for ([Deploying a format change](../guides/deploying-a-format-change.md#refusing-slices-the-build-does-not-know)).
 
 **A closed shape for one slice** is not an option: the type says which fields a slice has, but types are erased at run time, so a game that wants to refuse a stored value with a field it does not know gives that slice a strict `validate` ([A strict shape for a slice](../guides/recipes.md#a-strict-shape-for-a-slice)). A load whose slice fails its `validate` is refused as `Corrupt` or `MigrationFailed`, never reset.
-
-### `freshOnJoin`
-
-A player who joins starts from the defaults of every slice, and keeps what they do across teleports between the game's servers. For a test place that shares the store of the live places: `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. What the record holds before and after: [Testing and resetting](../guides/studio-and-testing.md#where-your-test-data-lives).
-
-- **A clearing is never silent**: the load that clears answers `info(id).cleared = true`, counts `load.cleared`, and writes an event of the log at the level `info` (step `fresh`), with `debug` off too.
-
-- **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
-- **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.
-- The zones of the modules (purchases granted, transfers, trades, orders) are not slices and stay. A tool's load (`"quiet"` mode) and a world record are never cleared. Refused with `mode = "unlocked"`.
 
 ## Options of a shared kind
 

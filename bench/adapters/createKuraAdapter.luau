@@ -104,7 +104,6 @@ local function createKuraAdapter(freezeValues: boolean?, renewSeconds: number?):
             rolloutSwitch = if options.build.rollout == "twoStep" then createRolloutSwitch(services, naming) else nil,
             budgetReserve = options.budgetReserve,
             renewSeconds = options.build.renewSeconds or renewSeconds,
-            freshOnJoin = options.build.freshOnJoin,
             viewReadsPerMinute = options.viewReadsPerMinute,
         })
         local gameSlice = declareCoreSlice(store, options.build)

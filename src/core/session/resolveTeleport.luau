@@ -10,10 +10,8 @@
 --   the record was taken       the session is lost, as after any save
 --
 -- Until then the profile stays read-only. A release asked for meanwhile, by the game or by the
--- shutdown, takes over: nothing is loaded again after it. A release that landed and was not
--- loaded again removes the mark of the teleport (`dropHandoff`, A34).
+-- shutdown, takes over: nothing is loaded again after it.
 local SessionTypes = require("./SessionTypes")
-local dropHandoff = require("./dropHandoff")
 local elapsedSince = require("../../libraries/elapsedSince")
 local reloadSession = require("./reloadSession")
 
@@ -33,21 +31,8 @@ local function resolveTeleport(
         lane.ask("save").awaitAsync()
     end
     local landed = session.state == "Ended" and session.endOutcome == "Saved" and session.releaseGate == nil
-    if landed then
-        -- The session ended, and may still owe the removal of the mark: the shutdown waits for
-        -- what follows (E4). The save that ended it resumed this thread at once, so nothing ran
-        -- in between.
-        context.trailing += 1
-        local reloaded = false
-        if not context.closing then
-            reloaded = reloadSession(context, session.id, cancelled)
-        end
-        -- Not loaded again here (the player left, the server closes, the load failed): the
-        -- player was not sent, so the mark of the teleport goes (A34).
-        if not reloaded then
-            dropHandoff(context, session)
-        end
-        context.trailing -= 1
+    if landed and not context.closing then
+        reloadSession(context, session.id, cancelled)
     end
 end
 

@@ -55,17 +55,17 @@ What changes for a game that uses the library. The requirements have their own c
   with the reason `OtherMode`, which nothing else answered. Every instance keeps one owner per
   record and a lease. Data with no value (settings) is a slice of the profile like any other.
   For modules: the `Plugin` field `movesValue`, which only served that mode, is gone too.
+- `freshOnJoin`, the fresh start of a player who joins a test place: the option, the mark
+  `handoff` a teleport left in the stored owner, the zone `meta.fresh`, `RecordInfo.cleared`
+  (`info(id).cleared`), the counter `load.cleared` and the log step `fresh`. A test place that
+  must start from the defaults gives itself its own `storeName`
+  ([Studio and testing](docs/guides/studio-and-testing.md)). A stored record that still holds a
+  `handoff` field or a `fresh` zone loads as before: the field is ignored, the zone carried.
 
 ### Fixed
 
 - The erase recipe of [Support tools](docs/guides/support-tools.md) erased the profile when it did
   not load. With one record per player, the recipe is now one call to `eraseAsync`.
-- `BindToClose` could return while the release that follows the write of a teleport was still
-  removing that teleport's mark: it now waits for the writes a session sends after it ended.
-- Under `freshOnJoin`, the mark of a teleport that sent nobody stayed in the key, so the player's
-  next join kept the data of the visit, when the write of the teleport answered Unknown but had
-  landed (then a release, or the player leaving), or when the call to teleport raised for a player
-  who had left. Every path that ends such a teleport now removes the mark.
 
 ### Added
 
@@ -78,11 +78,9 @@ What changes for a game that uses the library. The requirements have their own c
 - `inbox.send`, `gifts.prepareAsync`, `drops.pickUp`, `transactions.transact` and the calls of
   `orders` answer `Invalid` for an id no player can have (`0`, `1.5`, NaN, a negative id outside Studio, more than
   twelve digits, a number sent as a string, nothing), where they raised or sent value to nobody.
-- **What the library changes on its own is visible**, with `debug` off too:
-  - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
-    the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);
-  - each value a plain update lowers in production writes an event of the log at the level
-    `warn` (`lowered`), beside the one warning per slice.
+- **What the library changes on its own is visible**, with `debug` off too: each value a plain
+  update lowers in production writes an event of the log at the level `warn` (`lowered`), beside
+  the one warning per slice.
 - `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
   support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
   (`allow.ignored`).
@@ -213,7 +211,7 @@ No alias and no compatibility path: no game ships yet.
   `erasurePatterns(storeNames)` and `generateErasureTemplates(storeNames, chosen?)` take the store
   names of players you used, instead of the manifest and the tester names.
 - **`testers`**, the per-player profile override, and the `.t<tester>` part of keys and stores.
-  Start a test place fresh with `freshOnJoin`, or give Studio another `storeName`.
+  Give a test place or Studio its own `storeName`.
 - **The options `freshReadBeforeWrite`, `viewSeconds` and `viewEntries`**: a view is kept 30
   seconds, for 200 records at most, constants of the core.
 - **`Kura.advice` and `Kura.Advice`**: the [Reasons](docs/reference/reasons.md) page says what to

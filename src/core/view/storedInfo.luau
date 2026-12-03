@@ -34,7 +34,6 @@ local function storedInfo(record: RecordTypes.Record, facts: RecordTypes.KeyFact
         loaded = nil,
         lastOwnerWrite = nil,
         awaySeconds = nil,
-        cleared = false,
         format = record.format,
         versions = table.clone(record.meta.versions or {}),
         serializers = table.clone(record.meta.serializers or {}),

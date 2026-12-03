@@ -127,7 +127,6 @@ local function resolveOptions(
         viewReadsPerMinute = amount("viewReadsPerMinute"),
         storage = storage,
         unknownSlices = unknownSlices,
-        freshOnJoin = flag("freshOnJoin"),
     }
 end
 

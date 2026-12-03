@@ -16,7 +16,6 @@ local function createBuild(changes: Changes?): GameTypes.Build
         brokenValidate = given.brokenValidate == true,
         leak = given.leak or 0,
         renewSeconds = given.renewSeconds,
-        freshOnJoin = given.freshOnJoin == true,
     }
 end
 

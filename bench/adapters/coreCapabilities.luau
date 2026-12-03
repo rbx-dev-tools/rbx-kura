@@ -17,7 +17,6 @@ local function coreCapabilities(): { [string]: boolean }
         restore = true,
         repair = true,
         shared = true,
-        freshOnJoin = true,
     }
 end
 

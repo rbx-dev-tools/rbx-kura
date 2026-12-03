@@ -87,10 +87,6 @@ export type RecordInfo = {
     -- The player sessions the record had, this one included. A tool's quiet load does not count;
     -- a record from before the count started from its number of acquisitions.
     sessions: number,
-    -- The load of this session cleared the record under `freshOnJoin` (A34): every slice started
-    -- from its default, and what the key held before is gone (the versions Roblox keeps still
-    -- hold it). False otherwise, and in a view.
-    cleared: boolean,
     -- When the key was created, and its last write this server saw. Nil when no key info came.
     created: number?,
     updated: number?,

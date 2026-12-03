@@ -75,9 +75,6 @@ local OPTIONS: { [string]: ControlTypes.Option } = {
         default = "auto",
         development = "asSet",
     },
-    -- A player who joins starts from the defaults of every slice, kept across teleports (A34,
-    -- design 35.4). The game sets it where it wants it, a test place.
-    freshOnJoin = { scopes = { "instance" }, kind = "boolean", default = false, development = "asSet" },
     -- A load refuses a record that holds a slice its build does not declare (A21, design 29.6).
     unknownSlices = { scopes = { "instance" }, kind = "unknownKeys", default = "keep", development = "asSet" },
 }
@@ -199,7 +196,6 @@ local ROWS: { ControlTypes.Row } = {
         options = { "rollout" },
     },
     { row = "Unknown slices at load, `unknownSlices` (A21)", kind = "options", options = { "unknownSlices" } },
-    { row = "Fresh start of a player who joins, `freshOnJoin` (A34)", kind = "options", options = { "freshOnJoin" } },
 }
 table.freeze(ROWS)
 

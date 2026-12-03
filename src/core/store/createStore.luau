@@ -106,7 +106,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         loads = 0,
         closing = false,
         closeStart = nil,
-        trailing = 0,
         averageWarned = false,
         cancelRestart = nil,
         restartAt = nil,

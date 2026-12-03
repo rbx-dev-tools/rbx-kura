@@ -69,7 +69,7 @@ Creates the store: the registry of your data, the sessions of this server and it
 local store = Kura.createStore({ storeName = "mygame" }) -- one per game, in a server Script
 ```
 
-- `storeName` is the name of the data store the records live in. The options (`mode`, `maxBytes`, `freshOnJoin`...) are listed in [Options](options.md).
+- `storeName` is the name of the data store the records live in. The options (`maxBytes`, `storage`, `renewSeconds`...) are listed in [Options](options.md).
 - An unknown name in the config raises, with the names that exist, so a typo never keeps a default silently.
 - On Roblox the store finds the engine itself. In a Lune spec, pass the services of a memory world (see [Testing](#testing)).
 
@@ -528,7 +528,7 @@ if info ~= nil and info.isNew then
 end
 ```
 
-The fields: `isNew`, `sessions`, `cleared`, `created`, `updated`, `loaded`, `lastOwnerWrite`, `awaySeconds`, `format`, `versions`, `serializers`, `userIds`, `metadata`. A field the record cannot tell is `nil`, never guessed. [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
+The fields: `isNew`, `sessions`, `created`, `updated`, `loaded`, `lastOwnerWrite`, `awaySeconds`, `format`, `versions`, `serializers`, `userIds`, `metadata`. A field the record cannot tell is `nil`, never guessed. [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
 
 ### `store.saveInfo`
 
