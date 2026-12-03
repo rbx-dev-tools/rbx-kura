@@ -15,6 +15,12 @@ local CAUGHT: { [string]: { number } } = {
     orphanSweep = { 11, 16 },
     prepareFails = { 7, 8 },
     creditDuringPending = { 1, 2 },
+    worldCreation = { 1, 7 },
+    worldCreationSplit = { 1, 4 },
+    worldChest = { 1, 2 },
+    worldChestSplit = { 1, 2 },
+    groundDrop = { 1, 2 },
+    groundDropSplit = { 2, 7 },
 }
 
 local function violationsOf(scenario: TradeTypes.Scenario, library: TradeTypes.Library, seed: number): { string }

@@ -1,0 +1,68 @@
+-- What the modules do between a player of one instance and a world of another on the same server
+-- (`docs/transactions.md`, "Players and worlds"): a transaction refuses the world it cannot see,
+-- a transfer of the inbox reaches it when both instances share the store name. Each test is a
+-- scenario of one seed, checked as every scenario is, with what it saw itself.
+local SpecTypes = require("../spec/SpecTypes")
+local TradeTypes = require("./TradeTypes")
+local TransferGameTypes = require("../transfers/TransferGameTypes")
+local checkTrades = require("./checkTrades")
+local runTradeScenario = require("./runTradeScenario")
+local shaped = require("../transfers/shaped")
+
+local WORLD = "w9"
+local USER = 1234567890
+local BAG: TransferGameTypes.Bag = { items = {}, minted = {}, gave = {}, got = {} }
+
+local function violationsOf(run: (stage: TradeTypes.Stage) -> ()): { string }
+    local scenario: TradeTypes.Scenario = { name = "spec", summary = "", proves = {}, patterns = {}, run = run }
+    local found: { string } = {}
+    for _, violation in checkTrades(runTradeScenario(scenario, "ours", 1)).violations do
+        table.insert(found, `{violation.id}: {violation.rule}; {violation.detail}`)
+    end
+    return found
+end
+
+-- A server with two instances, a player on one and a world on the other, the player with an item.
+local function open(stage: TradeTypes.Stage): (TradeTypes.Node, string?)
+    local node = stage.node("A", { split = true })
+    stage.hold(node, WORLD)
+    stage.join(node, USER)
+    stage.held(node, WORLD, 30)
+    stage.joined(node, USER, 30)
+    stage.mint(node, USER, 50)
+    local item = stage.mintItem(node, USER)
+    stage.sleep(13)
+    return node, item
+end
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a transaction between a player and a world of another instance is refused", function(expect)
+        local reason: string? = nil
+        local found = violationsOf(function(stage)
+            local node, item = open(stage)
+            local trade = stage.move(node, USER, WORLD, item, 5)
+            stage.sleep(5)
+            local result = if trade ~= nil then trade.pending.result() else nil
+            reason = if result ~= nil and not result.ok then result.reason else nil
+        end)
+        expect.equal(reason, "NotLoaded", "the world is held by the other instance")
+        expect.equal(found, {}, "nothing moved")
+    end)
+
+    spec.test(
+        "a transfer of the inbox reaches a world held by another instance of the same store name",
+        function(expect)
+            local credited = false
+            local found = violationsOf(function(stage)
+                local node, item = open(stage)
+                expect.truthy(stage.send(node, USER, WORLD, item, 5), "sent")
+                stage.sleep(30)
+                local split = node.split
+                local data = if split ~= nil then split.core.read(WORLD, "bag") else nil
+                credited = data ~= nil and item ~= nil and shaped(BAG, data).items[item] == "held"
+            end)
+            expect.truthy(credited, "the world holds the item")
+            expect.equal(found, {}, "no copy and no loss")
+        end
+    )
+end
