@@ -126,14 +126,18 @@ return function(
         return type(value) == "number" and value > 0 and value % 1 == 0
     end
 
-    ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId, amount)
-        if not isCount(toUserId) or not isCount(amount) then
+    ReplicatedStorage.GiftCoins.OnServerEvent:Connect(function(player, toUserId: unknown, amount: unknown)
+        -- A user id is a whole number. Its sign is not checked here: the test players of Studio
+        -- have negative ids, and the library refuses those on a live server.
+        if type(toUserId) ~= "number" or toUserId % 1 ~= 0 or not isCount(amount) then
             return
         end
-        -- Does this account exist? Only Roblox knows, and asking waits.
-        local found = pcall(function()
-            return Players:GetNameFromUserIdAsync(toUserId)
-        end)
+        -- Does this account exist? A player of this server does; for others only Roblox knows,
+        -- and asking waits.
+        local found = Players:GetPlayerByUserId(toUserId) ~= nil
+            or pcall(function()
+                return Players:GetNameFromUserIdAsync(toUserId)
+            end)
         if found then
             inbox.send(player.UserId, toUserId, giftCoins, amount)
         end

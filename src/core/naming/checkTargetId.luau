@@ -2,15 +2,16 @@
 -- (another player, or a record of the world): nil, or what is wrong in words. A game often hands
 -- such an id straight from a client, so a bad one is answered, never raised. A player id is a
 -- positive whole number of at most twelve digits (`LONGEST_USER_ID`); the negative ids of a
--- local Studio playtest are accepted in Studio only. A string made of digits is refused: it is a
+-- local Studio playtest pass in Studio only, as in key names (`judgedUserId`). A string made of digits is refused: it is a
 -- user id that was not converted, and as a world id it would take value to a record nobody
 -- plays. Whether an account exists cannot be known without yielding, so it is not asked.
 local NamingFormat = require("./NamingFormat")
+local judgedUserId = require("./judgedUserId")
 local subjectOf = require("./subjectOf")
 
 local function checkTargetId(id: unknown, isStudio: boolean): string?
     if type(id) == "number" then
-        local size = if isStudio then math.abs(id) else id
+        local size = judgedUserId(id, isStudio)
         if id % 1 == 0 and size >= 1 and size <= NamingFormat.LONGEST_USER_ID then
             return nil
         end

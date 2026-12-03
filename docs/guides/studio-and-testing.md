@@ -160,7 +160,7 @@ Errors the library reports start with `[kura]` in the output.
 
 ## Test players in Studio
 
-A local server test with several players names them with negative user ids (-1, -2, ...). The library accepts them in the `studio` environment only, under keys `u-1`, `u-2`, ...; anywhere else a negative user id is refused. **Play** uses your own account and id.
+A local server test with several players names them with negative user ids (-1, -2, ...). The library accepts them in the `studio` environment only, under keys `u-1`, `u-2`, ...; anywhere else a negative user id is refused. A gift or a transfer to another test player follows the same rule, so check in your handlers that an id is a whole number, not that it is positive. **Play** uses your own account and id.
 
 In those runs, a solo playtest teleported to another place of the experience, and a local multiplayer test refused to teleport.
 

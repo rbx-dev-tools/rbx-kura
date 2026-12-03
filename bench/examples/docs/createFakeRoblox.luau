@@ -79,9 +79,9 @@ local function createFakeRoblox(world: TestingTypes.MemoryWorld, jobId: string):
         GetPlayerByUserId = function(_: any, userId: number): any
             return playerOf(userId)
         end,
-        -- Every id under 2^32 is an account; a bigger one raises, as Roblox does for none.
+        -- Every id from 1 to 2^32 is an account; another one raises, as for no account.
         GetNameFromUserIdAsync = function(_: any, userId: number): string
-            assert(userId < 2 ^ 32, "HTTP 400 (Bad Request)")
+            assert(userId >= 1 and userId < 2 ^ 32, "HTTP 400 (Bad Request)")
             return `Player{userId}`
         end,
         GetPlayers = function(_: any): { any }

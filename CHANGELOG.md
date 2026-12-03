@@ -12,7 +12,7 @@ What changes for a game that uses the library. The requirements have their own c
   data had now says which field and what to write
   ([Migrations](docs/guides/migrations.md#adding-a-field)).
 - `inbox.send`, `gifts.prepareAsync`, `drops.pickUp`, `transactions.transact` and the calls of
-  `orders` answer `Invalid` for an id no player can have (`0`, `-5`, `1.5`, NaN, more than
+  `orders` answer `Invalid` for an id no player can have (`0`, `1.5`, NaN, a negative id outside Studio, more than
   twelve digits, a number sent as a string, nothing), where they raised or sent value to nobody.
 - **What the library changes on its own is visible**, with `debug` off too:
   - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;

@@ -27,9 +27,12 @@ local BAD: { { label: string, id: unknown } } = {
     { label = "13 digits", id = 1234567890123 },
 }
 
-local function setUp()
+local function setUp(isStudio: boolean?)
     local world = createMemoryWorld()
-    local store = createStore({ services = world.server("a"), storeName = "spec" })
+    local services = table.clone(world.server("a"))
+    services.server = table.clone(services.server)
+    services.server.isStudio = isStudio == true
+    local store = createStore({ services = services, storeName = "spec" })
     local bag = store.slice<<Bag>>({ key = "bag", default = { coins = 50, items = { sword = true } } })
     local give = bag.operation({
         name = "Bag.give",
@@ -88,6 +91,23 @@ local function reasonOf(result: unknown): string
 end
 
 return function(spec: SpecTypes.Spec)
+    spec.test("a Studio test player's negative id is accepted in Studio and refused on a live server", function(expect)
+        local studio, live = setUp(true), setUp(false)
+        local sent = studio.inbox.send(USER, -2, studio.gift, 10)
+        local result = sent.result()
+        expect.truthy(result == nil or result.ok, "accepted in Studio")
+        expect.equal(studio.store.read(USER, studio.bag), { coins = 40, items = { sword = true } })
+        expect.equal(studio.gifts.prepareAsync(USER, -2, PRODUCT).ok, true)
+        expect.equal(reasonOf(live.inbox.send(USER, -2, live.gift, 10).result()), "Invalid")
+        expect.equal(reasonOf(live.gifts.prepareAsync(USER, -2, PRODUCT)), "Invalid")
+        for _, bad in BAD do
+            if bad.label ~= "-5" then
+                local id = bad.id :: KuraTypes.Id
+                expect.equal(reasonOf(studio.inbox.send(USER, id, studio.gift, 10).result()), "Invalid", bad.label)
+            end
+        end
+    end)
+
     spec.test("a bad id of another player is answered Invalid by every call, with nothing written", function(expect)
         local game = setUp()
         local before = game.stored()
