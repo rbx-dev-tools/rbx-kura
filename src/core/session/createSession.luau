@@ -2,6 +2,7 @@
 -- Each load makes a new session with a new id, "<jobId>#<n>" with n counting the loads of this
 -- server, so a release can name the session it ends and never the one that came after.
 local LibraryTypes = require("../../libraries/LibraryTypes")
+local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("./SessionTypes")
 local buildSessionId = require("../naming/buildSessionId")
 local createGate = require("../../libraries/createGate")
@@ -18,8 +19,13 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
     local services = context.services
     local isStudio = services.server.isStudio
     local name = nameRecord(context.naming, id, isStudio)
-    context.loads += 1
-    local sessionId = buildSessionId(services.server.jobId, context.loads)
+    -- Counted on the window every instance of this server shares (`createStore` hands it on),
+    -- never per instance: two instances of one store name would otherwise name two sessions alike.
+    local window: ServiceTypes.WriteWindow = services.writes or { sent = {}, pausedUntil = 0 }
+    services.writes = window
+    local load = (window.loads or 0) + 1
+    window.loads = load
+    local sessionId = buildSessionId(services.server.jobId, load)
     return {
         id = id,
         name = name,

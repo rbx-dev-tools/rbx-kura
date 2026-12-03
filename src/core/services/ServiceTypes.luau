@@ -184,7 +184,18 @@ export type BudgetPort = {
 -- and until when a throttle code holds back the writes that can wait (E3). Kept in the services,
 -- so every instance made over the same services counts against one allowance: the allowance is
 -- the server's, not an instance's. `createBudget` makes it on first use.
-export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
+--
+-- Being the one table every instance of a server shares, it also carries the counters that name
+-- what the server starts: the loads, for the session ids "<jobId>#<n>" (`createSession`), and
+-- the transactions, for their ids "<jobId>:<n>" (`startTransaction`). Counted per instance, two
+-- instances of one store name (or two sharing a decision store) would give two sessions, or two
+-- transactions, one id, and one would adopt the lease or the decision of the other.
+export type WriteWindow = {
+    sent: { [number]: number },
+    pausedUntil: number,
+    loads: number?,
+    transactions: number?,
+}
 
 -- What the instances over one engine share when each builds its own services (`serverShareOf`).
 export type ServerShare = { writes: WriteWindow, memoryStores: DataStores }

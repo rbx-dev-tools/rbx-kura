@@ -812,8 +812,14 @@ released by the game or the shutdown like a held one.
 | `Releasing` | `NotOwned` | | ended | `released("NotOwned")` |
 
 Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting the loads of this
-server. A release takes the session, not the key, so the handler of an old visit can never release
-the session of a new one (scenario `rejoinOldPlayerReferenced`).
+server, every instance together: the count lives on the write window the instances of a server
+share (`services.writes`, 23.4), never in one instance. Two instances of one store name on one
+server (two feature scripts that each call `createStore`) would otherwise both name their first
+load `"<jobId>#1"`, and the second would adopt the lease of the first as its own: two holders of
+one record, each told its saves landed while the other's revision check dropped them
+(`createSession.spec.luau`). With distinct ids they meet as two servers do: the second asks for a
+release and waits. A release takes the session, not the key, so the handler of an old visit can
+never release the session of a new one (scenario `rejoinOldPlayerReferenced`).
 
 **A release and the collectors.** The save that releases is the last call of the `beforeSave`
 collectors, and a slice a plug-in reserves is not collected (11.1). So the first write of a

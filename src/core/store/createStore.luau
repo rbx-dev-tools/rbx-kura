@@ -81,12 +81,15 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         environment,
         { store = naming.storeName, key = StorageFormat.PROBE_KEY }
     )
+    -- The window is made before the copy, so the copy carries the very table the other instances of
+    -- the server count on: their writes, and the loads that number their session ids.
+    local budget = createBudget(services, settings.budgetReserve)
     local stored: ServiceTypes.Services = table.clone(services)
     stored.dataStores = storage.dataStores
     local context: SessionTypes.Context = {
         noAccess = createNoAccessCheck(environment, services.report.warn),
         services = stored,
-        budget = createBudget(services, settings.budgetReserve),
+        budget = budget,
         naming = naming,
         slices = {
             slices = {},
@@ -104,7 +107,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         acquired = {},
         plugins = {},
         endListeners = {},
-        loads = 0,
         closing = false,
         closeStart = nil,
         averageWarned = false,
