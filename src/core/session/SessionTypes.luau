@@ -258,6 +258,8 @@ export type Context = {
     strictUpdates: boolean,
     -- Game code runs through the yield check (A12).
     detectYields: boolean,
+    -- Whether a load refused as "MissingField" raised already, in Studio and tests (A2).
+    missingFieldRaised: boolean,
     -- The slices whose slow copy Studio already warned of (design 19.2): once per slice.
     slowCopyWarned: { [string]: boolean },
     -- The slices whose plain update lowered a total in production, warned of once each (A3).

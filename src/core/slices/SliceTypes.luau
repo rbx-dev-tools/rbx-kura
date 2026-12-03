@@ -173,9 +173,9 @@ export type Registry = {
 }
 
 -- Why a load refuses a record it read: written by a newer format, a migration that threw, or a
--- value that is not what the slice declares: the problems of a record, and one of the slices; or
+-- value that is not what the slice declares or lacks a field of its default: the problems of a record, and one of the slices; or
 -- game code (a serializer, a migration, a validator) that yielded (A12).
-export type LoadRefusal = RecordTypes.Problem | "MigrationFailed" | "Yielded" | "UnknownKeys"
+export type LoadRefusal = RecordTypes.Problem | "MissingField" | "MigrationFailed" | "Yielded" | "UnknownKeys"
 
 -- Why a new value of a slice is not kept (`checkSlice`).
 export type CheckRefusal = "Invalid" | "TooLarge"

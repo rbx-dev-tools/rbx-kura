@@ -96,18 +96,14 @@ return function(spec: SpecTypes.Spec)
             expect.equal(older.releaseAsync(first.value), "Saved")
         end
 
-        -- Without the option, the old record misses the field its inferred validator asks for: the
-        -- load is refused, and its warning names the option.
+        -- Without the option, the old record misses a field of the default: the load is refused
+        -- (`reportMissingField.spec`), and raised once, which this test world records.
         local strict = createStore({ services = world.server("job-c"), storeName = "spec" })
         strict.slice<<Settings>>({ key = "settings", default = { audio = { music = true, volume = 1, sfx = true } } })
         local result = strict.loadAsync(USER_ID)
-        expect.equal(if result.ok then "Loaded" else result.reason, "Corrupt")
-        local warning = world.warnings[1] or ""
-        expect.truthy(
-            string.find(warning, "reconcile = true", 1, true) ~= nil,
-            `the refusal names the option: {warning}`
-        )
+        expect.equal(if result.ok then "Loaded" else result.reason, "MissingField")
         table.clear(world.warnings)
+        table.clear(world.failures)
 
         local newer = createStore({ services = world.server("job-b"), storeName = "spec" })
         local settings = newer.slice<<Settings>>({

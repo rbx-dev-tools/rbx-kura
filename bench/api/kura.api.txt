@@ -861,7 +861,7 @@ member transactions.Transactions.transact :: (steps: {Kura.OperationStep}) -> Ku
 member transactions.Zone.count :: number
 member transactions.Zone.pending :: unknown
 member transactions.Zone.resolved :: {[string]: Recorded}
-type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode" | "Held" | "Unresolved"
+type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode" | "Held" | "Unresolved"
 type Kura.AllowHook :: (request: Request) -> AllowReason?
 type Kura.AllowReason :: "Limited" | "Closed" | "Refused"
 type Kura.AnySerializer :: Serializer<any>
@@ -919,7 +919,7 @@ type Kura.PlayersStage :: table
 type Kura.Plugin :: table
 type Kura.QuarantineCopy :: table
 type Kura.QuarantineReason :: "Closing" | "ReadFailed"
-type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "WrongKind" | "NotListed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
+type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "WrongKind" | "NotListed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
 type Kura.RecordHolder :: table
 type Kura.RecordInfo :: table
 type Kura.RecordKind :: "player" | "world" | "slot" | "member"
@@ -974,7 +974,7 @@ type Kura.UpdateStep :: table
 type Kura.VersionInfo :: table
 type Kura.VersionsReason :: "Closing" | "ReadFailed"
 type Kura.View :: table
-type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
+type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
 type Kura.WaitReason :: LoadReason | "Left"
 type audit.Analytics :: table
 type audit.AnalyticsConfig :: table

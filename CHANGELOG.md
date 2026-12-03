@@ -17,6 +17,11 @@ What changes for a game that uses the library. The requirements have their own c
 - `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
   support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
   (`allow.ignored`).
+- The reason `MissingField`: a stored slice that lacks a field of its default inside a nested
+  table, without `reconcile` or a step that sets it, is no longer refused as `Corrupt`. Nothing is
+  written nor copied to quarantine; Studio and tests also raise it once. A match over every reason
+  gains a branch. The question `reconcile` asks about a table of only booleans or numbers is now
+  asked in Studio and tests only.
 - **`reconcile = true`**, a slice option off by default: a load fills the fields the stored value
   lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. For a record
   such as `settings` that gains a field later. A `reconcile` slice whose default holds a nested
