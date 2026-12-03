@@ -9,8 +9,9 @@ stands. The requirement ids (T2, T6, E2, I1, P1) are those of
 
 ## What a game writes
 
+<!-- example: transactions/whatAGameWrites -->
 ```luau
-local transactions = createTransactions(store)
+local transactions = Transactions.create(store)
 
 local trade = transactions.transact({
     transactions.step(sellerId, giveSword, { id = swordId }),
@@ -22,6 +23,7 @@ trade.settled(function(result)
     -- { ok = true }: every record holds the trade, durably
     -- { ok = false, reason = "Aborted" }: no record holds it, and none ever will
     -- { ok = false, reason = "Unresolved" }: the records cannot say yet
+    print(result)
 end)
 ```
 
@@ -35,7 +37,9 @@ end)
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, what an `allow` hook of the game answers,
   the refusal of an operation (`Refused` with its detail), `Invalid`.
 - In version 1 **every record of a transaction is held by the server that runs it** (requirement
-  T2). Value that must cross servers goes through the inbox.
+  T2), in the store the module was created on or in any other store of that server given to it
+  (`Transactions.create(players, { instances = { worlds, chests } })`, [below](#players-and-worlds)).
+  Value that must cross servers goes through the inbox.
 - `transactions.outcomeAsync(id, ids)` reads what the records of a transaction hold about it:
   `"applied"`, `"aborted"`, or nil while none says. It is how a transaction that settled as
   `unresolved` is settled later.
@@ -44,6 +48,131 @@ end)
   is known.
 - `sweepTransactionsAsync(ports, ids)` is the tool side of requirement T6: it is given decision keys and
   clears them through short sessions.
+
+## What a trade costs
+
+**A trade costs two writes per participant record and two calls on the decision store, whatever
+the number of its steps** (design 36.9): a prepare and a resolve per record, the decision and its
+removal. Each is one request of the write budget (an `UpdateAsync` also draws a read, from the
+larger read budget, section 0 of [`requirements.md`](requirements.md)). Measured by
+`lune run transactions -- cost` and proved by `measureTradeCost.spec`, with one, ten and forty
+items:
+
+| Participants (instances) | Record writes | Decision calls | Write requests per trade |
+|---|---|---|---|
+| 2 | 4 | 2 | 6 |
+| 3 | 6 | 2 | 8 |
+| 4 | 8 | 2 | 10 |
+
+These are gross counts: each record write is a full save that renews the lease and moves the
+next renewal of its session a period later, so the net cost over a minute is lower. The table
+below plans with the gross count.
+
+What that buys, against the experience's write budget of 300 + 20 per connected player a minute
+(section 0), the binding one at scale (a server's own rate is 60 + 40 per player). Renewals take
+6 of each player's 20 (E10); `budgetReserve` leaves the game half of what players bring, so plan
+on **10 writes per player a minute** for everything the game itself writes, trades included:
+
+| Players in the experience | Writes a minute for the game | Trades a minute, 2 participants | 3 participants | 4 participants |
+|---|---|---|---|---|
+| 10 | 100 | 16 | 12 | 10 |
+| 50 | 500 | 83 | 62 | 50 |
+| 100 | 1,000 | 166 | 125 | 100 |
+| 1,000 | 10,000 | 1,666 | 1,250 | 1,000 |
+
+That is about **1.6 two-party trades per player a minute**, on average over the experience. A
+trade per click is fine for trades; it is not for a chest that players empty item by item. Three
+patterns keep the count down:
+
+**Many items in one trade.** Forty items cost the writes of one: one step per item, one call.
+
+<!-- example: transactions/costPatterns.manyItems -->
+```luau
+-- Forty items cost the writes of one: one step per item, one trade.
+local function putAllInChest(userId: number, worldId: string, items: { string }): Kura.Pending<nil>
+    local steps: { Kura.OperationStep } = {}
+    for _, item in items do
+        table.insert(steps, transactions.step(userId, give, item))
+        table.insert(steps, transactions.step(worldId, stash, item))
+    end
+    return transactions.transact(steps)
+end
+```
+
+A death that drops a whole inventory on the ground of a world is one trade of two participants,
+6 writes, for 40 items or 400 (scenario `deathDrop`).
+
+**A batched chest session.** The moves of an open chest pile up and go as one trade when the
+chest closes and every few seconds from the game's loop; a move undone before the commit costs
+nothing.
+
+<!-- example: transactions/costPatterns.chestSession -->
+```luau
+-- The moves of an open chest pile up, and go as ONE trade when the chest closes and every few
+-- seconds from the game's loop. A move undone before the commit costs nothing.
+local function openChest(userId: number, worldId: string)
+    local moves: { [string]: "take" | "put" } = {}
+    local session = {}
+    function session.take(item: string)
+        if moves[item] == "put" then
+            moves[item] = nil
+        else
+            moves[item] = "take"
+        end
+    end
+    function session.put(item: string)
+        if moves[item] == "take" then
+            moves[item] = nil
+        else
+            moves[item] = "put"
+        end
+    end
+    -- Nil when there is nothing to commit. A refused commit applies none of its moves.
+    function session.commit(): Kura.Pending<nil>?
+        local steps: { Kura.OperationStep } = {}
+        for item, move in moves do
+            if move == "take" then
+                table.insert(steps, transactions.step(worldId, pick, item))
+                table.insert(steps, transactions.step(userId, receive, item))
+            else
+                table.insert(steps, transactions.step(userId, give, item))
+                table.insert(steps, transactions.step(worldId, stash, item))
+            end
+        end
+        table.clear(moves)
+        return if #steps > 0 then transactions.transact(steps) else nil
+    end
+    return session
+end
+```
+
+What is at risk: **on a crash, the moves not yet committed, never an item.** Until its commit an
+item has not left its record, so nothing is lost or copied; the player sees the moves undone. And
+a commit is all or nothing: when two players race for the same item, the one whose commit comes
+second is refused whole, the moves it held that did not conflict included, and the game shows the
+chest as it is. `chestFrenzy` runs two and three players grabbing the same item in a random order
+both ways, under crashes, Unknown answers, players leaving mid-move and shutdowns: nothing copied,
+lost or stuck in either. Batching is safe; what it trades away is the moves of a refused or
+uncommitted pile. A game that cannot accept that commits **one trade per move**, 6 writes each,
+the same safety at the full price. Either way, a chest takes one trade at a time: a second one
+started while the first is in flight (about a second) is refused with `Busy`, and the game tries
+again.
+
+**A ground drop that stays in the dropper's record.** The [drops module](modules/transfers.md)
+marks the item as dropped in the dropper's own record (one save, no trade) and a pick-up is one
+transfer of the inbox; the item goes back to the dropper when they leave. Moving it into the
+world record instead (to keep it on the ground after the dropper leaves) is a trade, 6 writes.
+
+<!-- example: modules/drops.calls -->
+```luau
+-- The item id first, then the arguments the four operations are given.
+drop = function(userId: number, swordId: string): Kura.Result<nil>
+    return drops.drop(userId, sword, swordId, { id = swordId })
+end,
+pickUp = function(pickerId: number, swordId: string): Kura.Pending<nil>
+    return drops.pickUp(pickerId, swordId)
+end,
+```
 
 ## The protocol, as built
 
@@ -172,21 +301,78 @@ transaction (out of version 1).
 A game whose worlds are records held by a server, often with no player left on it (requirement
 T4, [recipes](guides/recipes.md#records-that-are-not-players)), moves value between a player and
 a world: a world chest, an item dropped on the ground of the world, the creation of a world
-listed in its owner's record. What the modules do with that today, as the scenarios below prove
-it:
+listed in its owner's record.
 
-| Move | One instance for players and worlds | Two instances (a store of players, a store of worlds) |
+**The two-store way, the one to use: a store of players, a store of worlds, one module over
+both.** `config.instances` lists the other stores of the server a trade may touch (worlds,
+chests, loot tables, any number, design 36). Each step goes to the store that declares its
+operation; when two stores declare it, to the one holding the step's record. One call, the same
+outcomes, the same guarantees as between two players:
+
+<!-- example: transactions/twoStores -->
+```luau
+-- One module over both stores, created before any record is loaded.
+local transactions = Transactions.create(players, { instances = { worlds } })
+
+local bag = players.slice<<Items>>({ key = "bag", default = { items = {} } })
+local chest = worlds.slice<<Items>>({ key = "chest", default = { items = {} } })
+local give = bag.operation({
+    name = "Bag.give",
+    run = function(data, item: string): (Items?, string?)
+        if not data.items[item] then
+            return nil, "NotThere"
+        end
+        data.items[item] = nil
+        return data, nil
+    end,
+})
+local stash = chest.operation({
+    name = "Chest.stash",
+    run = function(data, item: string): (Items?, string?)
+        data.items[item] = true
+        return data, nil
+    end,
+})
+
+-- Never yields. The player loses the item and the chest gets it, or neither.
+local function putInChest(userId: number, worldId: string, item: string): Kura.Pending<nil>
+    return transactions.transact({
+        transactions.step(userId, give, item),
+        transactions.step(worldId, stash, item),
+    })
+end
+```
+
+- **The decisions go to the first store's decision store** (`<players storeName>.decisions`). A
+  record of another store names that store in the trade (`<storeName>:<record>`), so a record
+  that loads on a server where the first store is not open is still resolved: the decision is
+  found by the record's own pending state, which names its group. Keep the same first store for
+  as long as a record of the group may hold a pending trade; a record whose pending state names
+  another group is refused at its load (`transactions.loadForeign`), never resolved against the
+  wrong decision store.
+- **Closing**: a trade is not committed while the store of any of its participants is closing.
+- **Refused at once**: an operation no store declares (`UnknownOperation`), a record no store of
+  the group holds (`NotLoaded`), a step two stores both declare and both hold (`Invalid`,
+  `Ambiguous`). Nothing else is assumed about the kind of a record: no `player/` or `world/`
+  rule. Up to `maxParticipants` records (4) across all the stores.
+- **The inbox does not cross two store names**: its counters of partners are kept by record name,
+  so a transfer between two stores of different names would need a change of its stored form
+  (design 36.11). Between stores of different names, use a trade.
+
+**The one-store way**: players and worlds in one store. A player and a world held by the server
+are two participants like two players. It costs this: the slices are declared once for both kinds
+of record, and a record stores the default of every slice, so a world carries the players' slices
+(an empty bag, zero coins) and a player the worlds' (measured on the bench: `ww1001-1` holds
+`bag`, `coins`, `mail` and `realm`). Every migration of a slice runs on both kinds, the names of
+operations share one namespace, and a `valuables` count runs on worlds too. Nothing is lost by
+it; it is bytes and care. The inbox crosses two instances only in this setup, both with the same
+`storeName`.
+
+| Move | One store for players and worlds | Two stores, one module over both |
 |---|---|---|
-| A transaction (`transact`) | Yes: a player and a world held by the server are two participants like two players | **No.** Every participant must be held by the instance the module was created on (`Transactions.create(store)` takes one instance; `startTransaction` finds each session through that instance's host only, and refuses the others with `NotLoaded`) |
-| A transfer of the inbox (`send`) | Yes | Yes, **only when both instances name the world's key the same**: the same `storeName` for both (the bench does this), so that the record name `world/ww-1` locates the key the worlds instance holds. With a store name of its own for the worlds, the entry goes into a key of `<players store>.world` that nobody holds, and stays there. Both instances create the inbox, and each declares the transfers it sends, with the operation of the other side as a bare name (`{ name = "Bag.receive" }`) when it declares it only there |
-| The drops module | An item stays in the dropper's record and goes back to the dropper when they leave: the ground is not saved in the world. To keep it on the ground, move it into the world record (a transaction or a transfer), as `groundDrop` does | The same, from the instance of the players |
-
-**One store for both costs this**: the slices are declared once for both kinds of record, and a
-record stores the default of every slice, so a world carries the players' slices (an empty bag,
-zero coins) and a player the worlds' (measured on the bench: `ww1001-1` holds `bag`, `coins`,
-`mail` and `realm`). Every migration of a slice runs on both kinds, the names of operations share
-one namespace, and a `valuables` count runs on worlds too. Nothing is lost by it; it is bytes and
-care.
+| A transaction (`transact`) | Yes | Yes, one call (`instances`) |
+| A transfer of the inbox (`send`) | Yes | Only when both instances share the `storeName`; otherwise use a trade |
+| The drops module | An item stays in the dropper's record and goes back to the dropper when they leave. To keep it on the ground, move it into the world record by a trade, as `groundDrop` does | The same |
 
 ### A world and its index
 
@@ -198,26 +384,25 @@ never a world created twice:
   anything is written: `w<userId>-<n>`, with `n` a number the player's index keeps. A retry after
   a crash or an Unknown answer uses the same id, never a fresh one; a fresh id per attempt is
   how a world gets created twice.
-- **One instance: one transaction**, `claim` on the player (lists the world, refuses one already
-  listed) and `found` on the world (refuses one already created). The world is held first, which
-  writes an empty record: an empty record is no world to the game (the bench counts them, never
-  a breach). A creation that settles `unresolved` is asked again with `outcomeAsync`, or simply
-  retried with the same id: a second attempt is refused.
-- **Two instances: the intent first.** 1. The player's index lists the world as `creating`, and
-  that save is confirmed (`saveAsync` returns `Saved`) before the world is touched. 2. The world
-  is created for its owner by an idempotent operation (already created for the same owner: left
-  as it is; for another: refused), and that save is confirmed. 3. The entry turns `ready`. The
-  game shows only `ready` entries, and at every load of a player finishes the `creating` ones by
-  steps 2 and 3 again, with the same id. A crash anywhere leaves at worst a `creating` entry for
-  the next load. Writing the index first as `ready`, or the world first with no intent, is what
-  the naive library of the scenario does, and it is caught.
+- **One transaction**, `claim` on the player (lists the world, refuses one already listed) and
+  `found` on the world (refuses one already created), in one store or across two. The world is
+  held first, which writes an empty record: an empty record is no world to the game (the bench
+  counts them, never a breach). A creation that settles `unresolved` is asked again with
+  `outcomeAsync`, or simply retried with the same id: a second attempt is refused.
+- **Without a module over both stores** (two stores and no `instances`), the intent first: 1. the
+  player's index lists the world as `creating`, and that save is confirmed (`saveAsync` returns
+  `Saved`) before the world is touched; 2. the world is created for its owner by an idempotent
+  operation, and that save is confirmed; 3. the entry turns `ready`. The game shows only `ready`
+  entries, and at every load of a player finishes the `creating` ones by steps 2 and 3 again.
+  Writing the index first as `ready`, or the world first with no intent, is what the naive
+  library of the scenario does, and it is caught. (This form was proved by `worldCreationSplit`
+  before groups existed, results of 2026-12-03 at commit `2114634`; the scenario now runs the one
+  transaction across two stores.)
 
-A chest and the ground follow the same rule: on one instance each move is one transaction (the
-item and the coins leave the player and enter the world record, or neither); on two, each move
-is a transfer of the inbox, debited in one write with its outbox entry and credited once by the
-holder of the target. The last player leaving with a move in flight, the server shutting down,
-the next server taking the world: the move is finished or undone by whoever loads the record
-next, as between two players.
+A chest and the ground follow the same rule: each move is one transaction, the item and the coins
+leave the player and enter the world record, or neither, in one store or across two. The last
+player leaving with a move in flight, the server shutting down, the next server taking the world:
+the move is finished or undone by whoever loads the record next, as between two players.
 
 ## Proof
 
@@ -236,7 +421,7 @@ that loads the record next; the sweep, with dead and with live holders.
 
 On one server of a memory world (`createTransactionBench`), where a spec calls one function with
 a state it made: the pure functions (`mergeTransaction`, `decideTransform`,
-`acknowledgeTransform`, `groupSteps`) value by value; `settleSave` given a save that did not
+`acknowledgeTransform`, `routeSteps`) value by value; `settleSave` given a save that did not
 write; steps that throw; a pending state no build here can read, from the merge to the load; the
 second resolve of a load whose session ended; a core that lacks the hook; `sweepTransaction` on
 ports whose session still holds the pending state; and each check that another check backs,
@@ -262,9 +447,8 @@ two players of one server. Every scenario runs with two libraries on the same ho
 `naive`, a transaction made of one write per record, with whole future values and no decision.
 The world scenarios move an item and coins between a player and a world record (string id, no
 player of its own); their `Split` forms put players and worlds in two instances of each server,
-where `naive` is what a game writes by hand there: the debit saved, then the credit saved, and for
-a creation the index before the world.
-`naive`, a transaction made of one write per record, with whole future values and no decision.
+where the module runs one group over both (design 36) and `naive` is what a game writes by hand
+there: the debit saved, then the credit saved, and for a creation the index before the world.
 
 | Scenario | For | Plays | Story |
 |---|---|---|---|
@@ -279,11 +463,15 @@ a creation the index before the world.
 | `decisionStoreDown` | T2, E2, T6 | | The built-in decision store, a data store beside the records, fails while six trades run: every call, the removals, the reads, or the writes that land and raise, from seconds to past the abort timeout. The players then change server, and the rest phase sweeps what is left |
 | `tradeSoup` | several | | Fifteen minutes of everything on three servers and eight players: trades, gifts, changes of server, failing writes in either store, a freeze, a crash |
 | `worldCreation` | T4, T2, P1, T6 | | Four players create worlds, each an index entry and a world record in one transaction, while the server crashes at the write the seed picks, writes fail or land and raise in the stores of players, worlds and decisions, and players leave mid-creation; a shutdown sometimes ends it |
-| `worldCreationSplit` | T4, P1 | | The same on servers with two instances: the intent first, then the world, then the entry ready; each player's arrival on the other server finishes the pending entries |
+| `worldCreationSplit` | T4, T2, P1, T6 | | The same on servers with two instances, one group: one transaction across the two stores for the index and the world |
 | `worldChest` | T4, T2, T1, I1, P1, T6 | | A server holds a world with no player; three players put items and coins into its chest and take some out, one transaction per move; crash at the write the seed picks, Unknown answers, a player and then every player leaving with a move in flight (the server then holds only the world), a shutdown; the next server takes the world |
-| `worldChestSplit` | T4, T3, T1, I1, P1 | | The same with two instances, each move a transfer of the inbox |
+| `worldChestSplit` | T4, T2, T1, I1, P1, T6 | | The same with two instances, one group: each move one transaction across the two stores |
 | `groundDrop` | T4, T2, T1, I1, P1, T6 | | A player drops an item into the world record, two others race for it at the same instant, the dropper leaves mid-drop, crash at the write the seed picks, and a crash with every player gone; the next server takes the world and the item is picked up there |
-| `groundDropSplit` | T4, T3, T1, I1, P1 | | The same with two instances, each move a transfer of the inbox |
+| `groundDropSplit` | T4, T2, T1, I1, P1, T6 | | The same with two instances, one group: each move one transaction across the two stores |
+| `chestFrenzy` | T2, T1, I1, E2, T6 | | Two or three players grab the same item of one world chest in a random order, a few hundredths of a second apart, across two instances, one trade per move; crash at the write the seed picks, Unknown answers, a player and the last player leaving mid-move, a shutdown; the next server takes the chest |
+| `chestFrenzyBatched` | T2, T1, I1, E2, T6 | | The same with each player's moves batched into one trade per chest session (on close, on leaving, every 5 seconds); a crash loses the uncommitted pile |
+| `deathDrop` | T2, T1, I1, E2, T6 | | A player dies and 40 to 48 items fall to the ground of a world in one trade across two instances; the killer first, then one or two others race for each item, the dead player rage quits or respawns; crash right after the death, during pick-ups, or with nobody left; after a timer what lies there despawns, a declared destruction |
+| `storeSpan` | T2, T1, I1, E2, T6 | | Trades over three and four stores of one server (players, a world, a chest, a loot table), each one call; crash at the write the seed picks in any store, Unknown answers on every store and on the decisions, players leaving mid-trade, a shutdown; the next server takes the three records |
 
 Every broken variant of [`spec/broken`](../spec/broken) that concerns the transaction has its
 scenario, which the naive transaction fails and the module passes
@@ -375,25 +563,34 @@ seeds of 40; it was not measured again on the core.
 ### Results with worlds
 
 Forty seeds of each world scenario, with each library, on the core (`lune run transactions --
-sweep --seeds 40 --scenario <name> --library both`, 2026-12-03, commit `2114634`). "Moves" counts
-the transactions of a scenario on one instance, and the inbox legs (an item or coins) of its
-`Split` form.
+sweep --seeds 40 --scenario <name> --library both`, 2026-12-03, on the branch
+`feat/cross-instance-trades`, at the `test(bench)` commit that adds the scenarios across
+instances of one group, design 36). The module's counts on one instance are those of commit
+`2114634`, to the unit. "Moves" counts
+the transactions started; "Failed" is high by design: players race for the same item, and a record
+takes one transaction at a time (`Busy`).
 
-| Scenario | Module: seeds breached | Moves | Done | Failed | Unresolved | Worlds created | Naive: seeds breached |
-|---|---|---|---|---|---|---|---|
-| `worldCreation` | 0 of 40 | | | | | 638 (56 empty records) | 10 (T4, T2) |
-| `worldCreationSplit` | 0 of 40 | | | | | 1,082 | 26 (T4) |
-| `worldChest` | 0 of 40 | 4,263 | 1,181 | 2,845 | 216 | | 32 (T2, T3, T1, I1) |
-| `worldChestSplit` | 0 of 40 | 8,196 legs | | | | | 40 (T3, I1) |
-| `groundDrop` | 0 of 40 | 2,244 | 401 | 1,780 | 41 | | 40 (T2, T1, T3, I1) |
-| `groundDropSplit` | 0 of 40 | 4,500 legs | | | | | 20 (T3, I1) |
+| Scenario | Instances | Module: seeds breached | Moves | Done | Failed | Unresolved | Worlds created | Naive: seeds breached |
+|---|---|---|---|---|---|---|---|---|
+| `worldCreation` | 1 | 0 of 40 | | | | | 638 (56 empty records) | 9 (T4) |
+| `worldCreationSplit` | 2 | 0 of 40 | | | | | 635 (56 empty records) | 26 (T4) |
+| `worldChest` | 1 | 0 of 40 | 4,263 | 1,181 | 2,845 | 216 | | 32 (T2, T3, T1, I1) |
+| `worldChestSplit` | 2 | 0 of 40 | 4,287 | 1,282 | 2,844 | 144 | | 30 (T2, T3, T1, I1) |
+| `groundDrop` | 1 | 0 of 40 | 2,244 | 401 | 1,780 | 41 | | 40 (T2, T1, T3, I1) |
+| `groundDropSplit` | 2 | 0 of 40 | 2,246 | 425 | 1,785 | 13 | | 40 (T2, T1, T3, I1) |
+| `chestFrenzy` | 2 | 0 of 40 | 3,521 | 1,511 | 1,876 | 111 | | 40 (T2, T3, I1) |
+| `chestFrenzyBatched` | 2 | 0 of 40 | 1,464 | 721 | 655 | 70 | | 40 (T2, T3, I1) |
+| `deathDrop` | 2 | 0 of 40 | 1,620 | 879 | 705 | 12 | | 28 (T3, I1, T2) |
+| `storeSpan` | 4 | 0 of 40 | 1,938 | 1,494 | 360 | 55 | | 20 (T3, T2, I1) |
 
 **No coin or item copied or lost, no index entry pointing to no world, no world created twice,
-nothing left pending, in 240 runs of the module.** The naive forms are caught in every scenario:
-an index `ready` for a world never created, a move applied on one side, a coin or an item lost
-between a debit saved and a credit never written. "Failed" is high by design: the stories move
-items the script only believes are there, two players race for every dropped item, and moves
-reach players who just left (`Refused`, `Busy`, `NotLoaded`).
+nothing left pending, in 400 runs of the module, over every record of every store.** The naive
+forms are caught in every scenario: an index `ready` for a world never created, a move applied on
+one side, a coin or an item lost between a debit saved and a credit never written. The batched
+chest session moves the same items with 1,464 trades where one trade per move takes 3,521. In
+`deathDrop` each death is one trade of 40 to 48 items; what lies on the ground at the timer
+despawns as a declared destruction and stays counted. The scenarios between players of the table
+of results above were run again for 40 seeds on this branch: 0 breached in each.
 
 ### Results with the built-in decision store
 
@@ -520,8 +717,6 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
 - A trial on the real service with several servers racing for one decision key: the core suite
   plays one trade on one server, with no race. The decision key is the first value of the library
   written by a compare and set that several servers may race for.
-- A transaction between records of two instances (a store of players and a store of worlds):
-  refused today with `NotLoaded`. A design proposal waits for the owner's decision (the module
-  created over several instances, each participant routed to the instance that holds its kind of
-  record, one decision store); until then a game moves value between its two stores through the
-  inbox, with one store name for both (see "Players and worlds").
+- The inbox between two stores of different names (design 36.11): its counters of partners are
+  kept by record name, so it needs a change of its stored form. Trades cross them today.
+- The real-service run of a trade across two instances: the core suite plays a trade on one store.
