@@ -246,8 +246,6 @@ export type Services = {
     -- The request budget (E3). When absent (a memory world), nothing is read and no write waits
     -- for a budget.
     budget: BudgetPort?,
-    -- Reserved. Version 1 sends and receives no message (P5).
-    messaging: unknown?,
 }
 
 export type RobloxEngine = {

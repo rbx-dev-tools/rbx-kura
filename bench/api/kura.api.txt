@@ -201,7 +201,6 @@ member Kura.Services.clocks :: {clock: () -> number, time: () -> number}
 member Kura.Services.dataStores :: DataStores
 member Kura.Services.json :: Json?
 member Kura.Services.memoryStores :: DataStores?
-member Kura.Services.messaging :: unknown?
 member Kura.Services.players :: PlayersPort?
 member Kura.Services.random :: {next: () -> number}
 member Kura.Services.report :: {warn: (message: string) -> (), fail: (message: string) -> (), count: (name: string, amount: number) -> (), log: ((event: LogEvent) -> ())?}

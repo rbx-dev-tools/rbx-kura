@@ -50,6 +50,7 @@ What changes for a game that uses the library. The requirements have their own c
   one record. `ExportedRecord` loses `id` (the `userId` beside it) and `kind` (always
   `"player"`), and the type `Kura.RecordKind`, which nothing public used any more, leaves the
   entry.
+- The reserved field `Services.messaging`: the library sends and receives no message (P5).
 
 ### Fixed
 

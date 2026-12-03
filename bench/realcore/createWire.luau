@@ -84,7 +84,6 @@ local function createWire(services: ServiceTypes.Services): CoreRunTypes.Wire
             random = services.random,
             report = services.report,
             players = services.players,
-            messaging = services.messaging,
             budget = services.budget,
         },
         cut = function(store: string, key: string, isCut: boolean)

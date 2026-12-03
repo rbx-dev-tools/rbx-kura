@@ -81,7 +81,6 @@ local function createStage(
             end,
         },
         players = services.players,
-        messaging = services.messaging,
         -- Only the role of the budget measurement lets its core read the budget (E3).
         budget = if CoreRunFormat.BUDGET_ROLES[options.role] then services.budget else nil,
     }

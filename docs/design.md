@@ -302,8 +302,8 @@ export type Services = {
     -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
     -- checked is the size Roblox computes; without it (a memory world) the size is estimated.
     json: { serialize: (value: unknown) -> string }?,
-    -- Reserved. Version 1 sends and receives no message (P5).
-    messaging: MessagingPort?,
+    -- Removed 03/12, owner: the reserved `messaging` field (P5: no message is sent).
+    -- messaging: MessagingPort?,
 }
 
 export type PlayersPort = {
