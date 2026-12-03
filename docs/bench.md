@@ -984,8 +984,8 @@ over the engine (`createRobloxServices`) only against a fake engine.
 The runner builds the same place as the conformance suite, now with `src` and `bench/realcore` in
 it, saves it as a version of the test place, and runs **six Luau execution tasks** on that version,
 one per role: real servers of one universe, on the same data stores. They start in **waves of at
-most five** (`planWaves`, `TASKS_AT_ONCE`), since Open Cloud runs no more at once (requirements,
-section 0): A, B, C and D first, then E and F once every task of the first wave has ended. Two roles
+most five** (`planWaves`, `TASKS_AT_ONCE`), since Open Cloud refused a sixth task at once in two runs of three
+(requirements, section 0): A, B, C and D first, then E and F once every task of the first wave has ended. Two roles
 that wait for each other before they start are always in the same wave. Each task runs
 `bench/cloud/task/realcore.luau`, which builds the ports with the core's own
 `createRobloxServices()`, over the engine the library finds itself (design 3.1), and hands them to
@@ -1092,7 +1092,7 @@ gh run download --name core-results
 
 It reads the same three secrets and needs the same key as the conformance suite. One run is one
 saved place version, six tasks in two waves (the first up to about 240 s, the second about 30 s, so
-about five minutes in all, inside the 10 minutes of the step), about 200 data store requests a
+about five minutes in all, inside the 15 minutes of the step), about 200 data store requests a
 server, and three small stores that are deleted. Locally, with the key in the environment:
 `lune run realcore`; without one, `lune run realcore -- simulate [--seed <n>]`.
 
