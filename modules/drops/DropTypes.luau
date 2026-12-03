@@ -55,12 +55,14 @@ export type State = {
     kinds: { [string]: Stored },
     -- By item id. Server memory only: what it holds is also in the dropper's record.
     ground: { [string]: Dropped },
-    returnSeconds: number,
     -- Items one record may have on the ground at once.
     maxItems: number,
 }
 
-export type Config = { returnSeconds: number?, maxItems: number? }
+-- The bound of what one record has on the ground (a safeguard of the record's size, E7). How long
+-- an item lies there before it goes back is no option: a library constant,
+-- `DropFormat.DROP_RETURN_SECONDS`, so no setting can keep an item away from its owner.
+export type Config = { maxItems: number? }
 
 export type Drops = {
     kind: <A, D, R>(definition: KindDefinition<A, D, R>) -> Kind<A>,

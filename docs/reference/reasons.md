@@ -16,7 +16,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 
 | Call | Answers |
 |---|---|
-| `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoadAsync`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
+| `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoadAsync`, `teleportAsync`, `viewAsync` | a `Result` |
 | `drops.drop`, `drops.takeBack` | a `Result` |
 | `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `awaitAsync()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
@@ -31,40 +31,36 @@ The library checks every answer against these lists in its tests, so a call neve
 <!-- reasons by call: written from ReasonFormat, checked by reasonsPerCall.spec -->
 | Reason | Answered by |
 |---|---|
-| `NotLoaded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync` |
+| `NotLoaded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `teleportAsync` |
 | `Releasing` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `teleportAsync`, `resetAsync` |
-| `Closing` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `repairCorruptAsync`, `exportAsync`, `listVersionsAsync`, `restoreAsync` |
+| `Closing` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `teleportAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `repairCorruptAsync`, `exportAsync`, `listVersionsAsync`, `restoreAsync` |
 | `Refused` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, an allow hook |
 | `NotConfirmed` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
-| `Busy` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync`, a plug-in's moveBlocked, changeBlocked or allow |
+| `Busy` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `teleportAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync`, a plug-in's moveBlocked, changeBlocked or allow |
 | `Closed` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, an allow hook, a plug-in's moveBlocked, changeBlocked or allow |
 | `Limited` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `viewAsync`, an allow hook, a plug-in's moveBlocked, changeBlocked or allow |
 | `Invalid` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `repairCorruptAsync`, `restoreAsync` |
 | `TooLarge` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
-| `Duplicate` | `createRecordAsync` |
 | `SeveralRecords` | `applyAll`, `forPlayer().applyAll` |
-| `Raised` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `createRecordAsync`, `deleteRecordAsync` |
-| `Yielded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Raised` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
+| `Yielded` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
 | `UnknownOperation` | `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
 | `PluginFailed` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll` |
-| `Cancelled` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `Timeout` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `Corrupt` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `MissingField` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `NewerData` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `MigrationFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `exportAsync`, `restoreAsync` |
-| `UnknownKeys` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `Erased` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `Unresolved` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `OtherMode` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `Held` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
+| `Cancelled` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Timeout` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Corrupt` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `MissingField` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `NewerData` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `MigrationFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `exportAsync`, `restoreAsync` |
+| `UnknownKeys` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Erased` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Unresolved` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `OtherMode` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `Held` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
 | `Left` | `waitForLoadAsync`, `forPlayer().waitForLoadAsync` |
-| `ReadFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `createRecordAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `listVersionsAsync`, `restoreAsync` |
-| `WrongKind` | `slice.update`, `apply`, `forPlayer().apply`, `applyAll`, `forPlayer().applyAll`, `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `NotListed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `createRecordAsync`, `deleteRecordAsync` |
-| `TooMany` | `createRecordAsync` |
-| `SaveFailed` | `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
-| `SaveUnknown` | `teleportAsync`, `createRecordAsync`, `deleteRecordAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
+| `ReadFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `listVersionsAsync`, `restoreAsync` |
+| `SaveFailed` | `teleportAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
+| `SaveUnknown` | `teleportAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
 | `NotOwned` | `teleportAsync` |
 | `SendFailed` | `teleportAsync` |
 | `ReloadFailed` | `teleportAsync` |
@@ -181,17 +177,13 @@ A transfer whose target record was erased also settles as `"unresolved"`, with `
 | `OnHold` | A support order holds the record: value may not leave it until a `lift` order. | Tell the player their account is under review. |
 | `NotGranted` | A refund order names a purchase the record never granted. The order is kept among the refused, and nothing was taken. | Operator: the refund may belong to another player. |
 
-The calls of the orders module (`apply`, `hold`, `lift`, `refund`) also answer `Duplicate` (the id is in the record already, pending or done: a retry lands here, so it counts as placed), `TooMany` (the quota of pending orders, or of one sender), `TooLarge`, `Invalid`, `Erased`, `Corrupt`, `NewerData`, `WrongKind` and `SaveFailed` (try again with the same id).
+The calls of the orders module (`apply`, `hold`, `lift`, `refund`) also answer `Duplicate` (the id is in the record already, pending or done: a retry lands here, so it counts as placed), `TooMany` (the quota of pending orders, or of one sender), `TooLarge`, `Invalid`, `Erased`, `Corrupt`, `NewerData` and `SaveFailed` (try again with the same id).
 
-### Slots and member records
+### Bounds of a record
 
 | Reason | When | What the game does |
 |---|---|---|
-| `WrongKind` | The slice belongs to another kind of record than the record's, or the id names a kind the instance does not declare in `kinds`. | Fix: read a slot's slices on the slot's id, and declare the kind. |
-| `NotListed` | A slot or a member record the index of the profile does not list as `ready`: never created, being deleted, or the profile is not held here. | Tell the player that save does not exist; create it with `createRecordAsync`. |
-| `TooMany` | The player has as many records of that kind as `kinds` allows; or a drop met 50 items of the record on the ground (`detail` is `"ground"`). | Tell the player to delete one first, or to pick up an item. |
-
-`createRecordAsync` and `deleteRecordAsync` also answer `NotLoaded` (the profile is not held here), `Busy` (value is in flight) and `Held` (another server lives on the record).
+| `TooMany` | A drop met 50 items of the record on the ground (`detail` is `"ground"`), or the orders of a record met their quota. | Tell the player to pick up an item first. |
 
 ### For module authors
 

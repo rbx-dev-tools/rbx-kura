@@ -83,7 +83,7 @@ return function(spec: SpecTypes.Spec)
             answers += select(2, string.gsub(block, "%->%s*ApplyResult<", ""))
             answers += select(2, string.gsub(block, "%->%s*StepsResult", ""))
         end
-        expect.equal(answers, 19, "the calls of Store, Slice and PlayerHandle that answer a result")
+        expect.equal(answers, 17, "the calls of Store, Slice and PlayerHandle that answer a result")
         local results = read("src/ResultTypes.luau")
         expect.truthy(
             string.find(results, "export type ApplyResult<R, T> =[^\n]*reason: ApplyReason") ~= nil,
@@ -110,7 +110,7 @@ return function(spec: SpecTypes.Spec)
         end
         -- No public call is the plumbing itself, whose reasons are any `Reason`: each is given
         -- through `createCheckedCalls`.
-        for _, plumbing in { "admin%.%w+Async,", "tools%.%w+Async,", "records%.%w+Async,", "createViews%(context%)," } do
+        for _, plumbing in { "admin%.%w+Async,", "tools%.%w+Async,", "createViews%(context%)," } do
             expect.equal(string.match(store, `\n        %w+ = {plumbing}`), nil, `a call is given as {plumbing}`)
         end
         -- The hooks of the game and of the plug-ins are asked with the reasons they may give.

@@ -7,9 +7,9 @@ local GoldenTypes = require("./GoldenTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 local asTable = require("../../src/libraries/asTable")
-local compactSerializer = require("../../src/serializers/compact/compactSerializer")
+local bytesSerializer = require("../../src/serializers/bytesSerializer")
 local createStore = require("../../src/core/store/createStore")
-local plainSerializer = require("../../src/serializers/compact/plainSerializer")
+local recordSerializer = require("../../src/serializers/recordSerializer")
 
 -- A bag of items sold and bought: any table with a table of owned items and a list.
 local function validBag(value: unknown): boolean
@@ -22,7 +22,6 @@ local function declareGolden(world: TestingTypes.MemoryWorld, jobId: string, leg
     local store = createStore({
         services = services,
         storeName = GoldenFormat.STORE_NAME,
-        kinds = { slot = { maxSlots = 2 }, member = {} },
     })
     local coins = store.slice<<GoldenTypes.Coins>>({
         key = "coins",
@@ -60,23 +59,19 @@ local function declareGolden(world: TestingTypes.MemoryWorld, jobId: string, leg
             },
         })
     end
-    local shape: GoldenTypes.Packed = { stars = 0, title = "" }
-    local packed = store.slice<<GoldenTypes.Packed>>({
-        key = "packed",
+    local shape: GoldenTypes.Badge = { stars = 0, image = "" }
+    local badge = store.slice<<GoldenTypes.Badge>>({
+        key = "badge",
         default = shape,
-        serializer = compactSerializer(plainSerializer(shape)),
+        serializer = recordSerializer(shape, { image = bytesSerializer }),
     })
-    local build = store.slice<<GoldenTypes.Build>>({ key = "build", default = { blocks = 0 }, kind = "slot" })
-    local plot = store.slice<<GoldenTypes.Plot>>({ key = "plot", default = { score = 0 }, kind = "member" })
     return {
         services = services,
         store = store,
         coins = coins,
         bag = bag,
         settings = settings,
-        packed = packed,
-        build = build,
-        plot = plot,
+        badge = badge,
         level = level,
         legacyLevel = legacyLevel,
     }

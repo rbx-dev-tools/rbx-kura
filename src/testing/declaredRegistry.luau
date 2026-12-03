@@ -2,8 +2,7 @@
 -- and `checkMigrations` (design 30.8). The game's `declare` runs on an instance of the memory
 -- world, so every check of a declaration runs as in the game; each slice and retired slice is also
 -- declared, in the same order, on a registry these checks own, which a load of their own can seal
--- and step without touching the instance. The instance declares every kind of record (N7): the
--- game's configuration is not known here, and a slice of a kind it lacks fails `checkDeclarations`.
+-- and step without touching the instance.
 local ControlTypes = require("../core/control/ControlTypes")
 local KuraTypes = require("../KuraTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
@@ -21,7 +20,6 @@ local function declaredRegistry(
     local store = createStore({
         services = world.server(TestingFormat.CHECK_SERVER),
         storeName = TestingFormat.CHECK_GAME,
-        kinds = TestingFormat.SNAPSHOT_KINDS,
     })
     local registry: SliceTypes.Registry = {
         slices = {},

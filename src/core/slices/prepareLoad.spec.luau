@@ -5,7 +5,6 @@ local SliceFormat = require("./SliceFormat")
 local SliceTypes = require("./SliceTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
-local declareRetired = require("./declareRetired")
 local declareSlice = require("./declareSlice")
 local encodeSlices = require("./encodeSlices")
 local prepareLoad = require("./prepareLoad")
@@ -351,46 +350,5 @@ return function(spec: SpecTypes.Spec)
         expect.equal(again.data.home, { x = 10, y = 5 })
         local newer = prepareLoad(slices, recordWith({ home = { 1000, 500 } }, nil, { home = 4 }))
         expect.equal(newer.reason, "NewerData", "a serializer version above the list")
-    end)
-
-    spec.test("a record of one kind runs the steps of its own slices only (N7)", function(expect)
-        local slices: SliceTypes.Registry = { slices = {}, order = {} }
-        declareSlice(slices, {
-            key = "coins",
-            default = 0,
-            migrations = {
-                {
-                    up = function(old: unknown): unknown
-                        return old
-                    end,
-                },
-            },
-        })
-        declareRetired(slices, { key = "slotGold", kind = "slot" }, nil)
-        declareSlice(slices, {
-            key = "slotCoins",
-            kind = "slot",
-            default = 0,
-            migrations = {
-                {
-                    reads = { slotGold = SliceFormat.RETIRED_LABEL },
-                    move = function(_old: unknown, sources: { [string]: unknown }): unknown
-                        return sources.slotGold
-                    end,
-                },
-            },
-        })
-        local slot = prepareLoad(slices, recordWith({ slotGold = 40 }, { coins = 9 }), "slot")
-        expect.equal(slot.ok, true, slot.detail)
-        expect.equal(slot.data, { slotCoins = 40 }, "the move of the slot runs, the profile slice is not filled")
-        expect.equal(slot.versions, { slotGold = 1, slotCoins = 1 }, "numbers of the slot's slices only")
-        expect.equal(slot.removed, { "slotGold" })
-        local player = prepareLoad(slices, recordWith({ coins = 3 }), "player")
-        expect.equal(player.ok, true, player.detail)
-        expect.equal(player.data, { coins = 3 })
-        expect.equal(player.versions, { coins = 1 })
-        expect.equal(player.removed, nil, "a retired slot slice is not removed from a profile")
-        local tool = prepareLoad(slices, recordWith({ slotGold = 40 }, { coins = 9 }))
-        expect.equal(tool.reason, "NewerData", "with no kind, every slice is looked at")
     end)
 end

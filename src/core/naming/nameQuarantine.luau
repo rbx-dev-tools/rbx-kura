@@ -8,7 +8,7 @@ local subjectOf = require("./subjectOf")
 local function nameQuarantine(context: NamingTypes.Context, id: number | string, isStudio: boolean): NamingTypes.Name
     local subject = subjectOf(id)
     if subject == nil then
-        error(`"{id}" is not the id of a record: a slot or a member record is named with idOf`, 0)
+        error(`"{id}" is not the id of a record: a user id or a world id is expected`, 0)
     end
     return buildName(context, NamingFormat.QUARANTINE_KIND, subject, isStudio)
 end

@@ -31,14 +31,9 @@ local function failed(reason: KuraTypes.Reason, detail: unknown): Result
 end
 
 -- The answer a read that answered gives: the view, or the refusal a load would give.
-local function answerOf(
-    context: SessionTypes.Context,
-    value: unknown,
-    kind: NamingTypes.RecordKind?,
-    info: ServiceTypes.KeyInfo?
-): Result
+local function answerOf(context: SessionTypes.Context, value: unknown, info: ServiceTypes.KeyInfo?): Result
     local registry = context.slices
-    local decoded = decodeView(registry, context.mode, value, kind, readKeyFacts(info))
+    local decoded = decodeView(registry, context.mode, value, readKeyFacts(info))
     if decoded.kind == "absent" then
         return { ok = true, value = buildView(registry, false, false, {}, nil) }
     elseif decoded.kind == "found" then
@@ -52,8 +47,7 @@ end
 local function readView(
     context: SessionTypes.Context,
     views: ViewTypes.Views,
-    name: NamingTypes.Name,
-    kind: NamingTypes.RecordKind?
+    name: NamingTypes.Name
 ): (Result, boolean)
     local refused: KuraTypes.Reason? = viewRefusal(context, views)
     if refused ~= nil then
@@ -75,7 +69,7 @@ local function readView(
     )
     tellCall(context, answer)
     if answer.status == "returned" then
-        return answerOf(context, answer.value.value, kind, answer.value.info), true
+        return answerOf(context, answer.value.value, answer.value.info), true
     elseif answer.status == "raised" then
         local level = classifyThrottle(answer.failure.message)
         if level ~= nil then

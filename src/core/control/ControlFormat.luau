@@ -95,7 +95,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     instance = {
         storeName = true,
         storeNames = true,
-        kinds = true,
         services = true,
         rolloutSwitch = true,
     },
@@ -105,7 +104,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         validate = true,
         migrations = true,
         serializer = true,
-        kind = true,
         valuables = true,
         reconcile = true,
     },
@@ -122,11 +120,6 @@ local ROWS: { ControlTypes.Row } = {
     { row = "Freeze of values handed out (A10)", kind = "options", options = { "freezeValues" } },
     { row = "Writing mode, `writes` (A10)", kind = "options", options = { "writes" } },
     { row = "Serializer of a slice (A2, S4)", kind = "elsewhere", where = "the `serializer` field of a slice" },
-    {
-        row = "Compact stored form",
-        kind = "elsewhere",
-        where = "the serializer `serializers.compact` given as the `serializer` field of a slice",
-    },
     {
         row = "Deep fill from the default, `reconcile` (A2)",
         kind = "elsewhere",
@@ -201,11 +194,6 @@ local ROWS: { ControlTypes.Row } = {
         row = "Reads of the views per minute, `viewReadsPerMinute` (A17)",
         kind = "options",
         options = { "viewReadsPerMinute" },
-    },
-    {
-        row = "Kinds of records and their bounds, `kinds` (N7, N8)",
-        kind = "elsewhere",
-        where = "the field `kinds` of the instance, and `kind` of a slice",
     },
     { row = "Storage in Studio, `storage` (A18)", kind = "options", options = { "storage" } },
     {

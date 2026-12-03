@@ -128,31 +128,6 @@ export type Game = {
     teleportFailed: (userId: number, instance: string) -> (),
     -- PlayerRemoving for everyone, then BindToClose. Yields until the server is gone.
     shutdown: () -> (),
-    -- The records of the library beyond the profiles (N7, N8), nil until it booted or when it
-    -- has none.
-    records: () -> RecordsPort?,
-}
-
--- The two kinds of records a player has beyond the profile (requirement N7): a save slot, and
--- what the player has in one world.
-export type RecordKindName = "slot" | "member"
-
--- What a library offers on the records of a player beyond the profile (requirements N7, N8),
--- as the scenarios of `records` drive it on one server. A record is named by its kind, its player
--- and its name: the slot name, or the world id of a member record. Each call yields and answers
--- "ok" or the library's reason.
-export type RecordsPort = {
-    create: (userId: number, kind: RecordKindName, name: string) -> string,
-    delete: (userId: number, kind: RecordKindName, name: string) -> string,
-    -- Loads a record that exists, as when the player picks it; `close` releases it.
-    open: (userId: number, kind: RecordKindName, name: string) -> string,
-    close: (userId: number, kind: RecordKindName, name: string) -> string,
-    -- A change of the record's data, as play makes.
-    edit: (userId: number, kind: RecordKindName, name: string) -> string,
-    -- The names of the player's records of a kind that are ready, from the profile held here.
-    list: (userId: number, kind: RecordKindName) -> { string },
-    -- The world record, held by the server that runs the world.
-    openWorld: (worldId: string) -> string,
 }
 
 -- The Roblox platform around the servers: where each player really is, and the receipts it owes.

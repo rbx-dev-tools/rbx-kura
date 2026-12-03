@@ -25,7 +25,6 @@ member Kura.Config.detectYields :: boolean?
 member Kura.Config.doubleRun :: boolean?
 member Kura.Config.freezeValues :: boolean?
 member Kura.Config.freshOnJoin :: boolean?
-member Kura.Config.kinds :: RecordsTypes.KindsConfig?
 member Kura.Config.maxBytes :: number?
 member Kura.Config.mode :: ControlTypes.Mode?
 member Kura.Config.renewSeconds :: number?
@@ -48,8 +47,6 @@ member Kura.DataStores.get :: (name: string) -> DataStore
 member Kura.DataStores.getFresh :: (name: string, key: string) -> (unknown, KeyInfo?)
 member Kura.DataStores.listVersions :: ((name: string, key: string, minMs: number, maxMs: number) -> LibraryTypes.Pages<VersionInfo>)?
 member Kura.DataStores.versionAt :: ((name: string, key: string, atMs: number) -> (unknown, KeyInfo?))?
-member Kura.ErasureTemplates.keys :: {Name}
-member Kura.ErasureTemplates.stores :: {string}
 member Kura.ExportedRecord.data :: {[string]: unknown}
 member Kura.ExportedRecord.detail :: string?
 member Kura.ExportedRecord.id :: number | string
@@ -70,9 +67,6 @@ member Kura.KeyInfo.GetMetadata :: (self: KeyInfo) -> {[string]: unknown}
 member Kura.KeyInfo.GetUserIds :: (self: KeyInfo) -> {number}
 member Kura.KeyInfo.UpdatedTime :: number
 member Kura.KeyInfo.Version :: string
-member Kura.ListedRecord.id :: string
-member Kura.ListedRecord.state :: IndexState
-member Kura.ListedRecord.subject :: NamingTypes.Subject
 member Kura.LogEvent.counterpart :: string?
 member Kura.LogEvent.durations :: {[string]: number}?
 member Kura.LogEvent.epoch :: number?
@@ -85,8 +79,6 @@ member Kura.LogEvent.session :: string?
 member Kura.LogEvent.step :: LogStep
 member Kura.LogEvent.transaction :: string?
 member Kura.LogEvent.user :: (number | string)?
-member Kura.Member.state :: MemberState
-member Kura.Member.userId :: number
 member Kura.MemoryWorld.advance :: (seconds: number) -> ()
 member Kura.MemoryWorld.announceRestart :: (jobId: string, seconds: number) -> ()
 member Kura.MemoryWorld.close :: (jobId: string) -> ()
@@ -237,7 +229,6 @@ member Kura.SliceDefinition.default :: T
 member Kura.SliceDefinition.doubleRun :: boolean?
 member Kura.SliceDefinition.freezeValues :: boolean?
 member Kura.SliceDefinition.key :: string
-member Kura.SliceDefinition.kind :: NamingTypes.RecordKind?
 member Kura.SliceDefinition.maxBytes :: number?
 member Kura.SliceDefinition.migrations :: {Migration}?
 member Kura.SliceDefinition.reconcile :: boolean?
@@ -270,17 +261,12 @@ member Kura.Store.applyAll :: (steps: {Step}) -> StepsResult
 member Kura.Store.beforeSave :: (hook: (id: Id, last: boolean, reason: EndReason?) -> ()) -> Cleanup
 member Kura.Store.canMoveValue :: (id: Id) -> boolean
 member Kura.Store.closing :: () -> boolean
-member Kura.Store.createRecordAsync :: (id: Id) -> ResultOf<Session, CreateRecordReason>
-member Kura.Store.deleteRecordAsync :: (id: Id) -> ResultOf<nil, DeleteRecordReason>
 member Kura.Store.edit :: <T>(id: Id, slice: Slice<T>, edit: (data: T) -> T?) -> Step
 member Kura.Store.eraseAsync :: (id: Id) -> ResultOf<nil, EraseReason>
 member Kura.Store.exportAsync :: (userId: number) -> ResultOf<PlayerExport, ExportReason>
 member Kura.Store.forPlayer :: (player: unknown) -> PlayerHandle
 member Kura.Store.health :: () -> Health
-member Kura.Store.idOf :: (subject: Subject) -> Id
 member Kura.Store.info :: (id: Id) -> RecordInfo?
-member Kura.Store.listMembers :: (worldId: string) -> {Member}
-member Kura.Store.listRecords :: (userId: number) -> {ListedRecord}
 member Kura.Store.listVersionsAsync :: (id: Id, fromMs: number?, toMs: number?) -> ResultOf<{RecordVersion}, VersionsReason>
 member Kura.Store.loadAsync :: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> ResultOf<Session, LoadReason>
 member Kura.Store.nameOf :: (id: Id) -> NamingTypes.Name
@@ -302,11 +288,9 @@ member Kura.Store.slice :: <T>(definition: SliceDefinition<T>) -> Slice<T>
 member Kura.Store.state :: (id: Id) -> (RecordState, LoadPhase?)
 member Kura.Store.step :: <A, R>(id: Id, operation: Operation<A, R>, args: A) -> Step
 member Kura.Store.storage :: () -> ServiceTypes.StorageState
-member Kura.Store.subjectOf :: (id: Id) -> Subject?
 member Kura.Store.teleportAsync :: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> ResultOf<nil, TeleportRefusal>
 member Kura.Store.viewAsync :: (id: Id) -> ResultOf<View, ViewReason>
 member Kura.Store.waitForLoadAsync :: (id: Id, maxSeconds: number?) -> ResultOf<Session, WaitReason>
-member Kura.StoreNames.own :: string?
 member Kura.StoreNames.quarantine :: string?
 member Kura.StoreNames.world :: string?
 member Kura.StoredRecord.data :: {[string]: unknown}
@@ -329,7 +313,6 @@ member Kura.View.held :: boolean
 member Kura.View.info :: RecordInfo?
 member Kura.View.read :: <T>(slice: Slice<T>) -> T?
 member drops.Config.maxItems :: number?
-member drops.Config.returnSeconds :: number?
 member drops.Dropped.args :: unknown
 member drops.Dropped.cancel :: () -> ()
 member drops.Dropped.id :: Kura.Id
@@ -354,7 +337,6 @@ member drops.State.ground :: {[string]: Dropped}
 member drops.State.inbox :: Inbox.Inbox
 member drops.State.kinds :: {[string]: Stored}
 member drops.State.maxItems :: number
-member drops.State.returnSeconds :: number
 member drops.Stored.drop :: string
 member drops.Stored.name :: string
 member drops.Stored.restore :: string
@@ -541,7 +523,6 @@ member shared.Sent.retry :: boolean
 member shared.Sent.seen :: number
 member shared.Sent.seq :: number
 member shared.Sent.writer :: string
-member shared.Shared.apply :: <A, R>(sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
 member shared.Shared.applyFor :: <A, R>(id: Id, sharedId: string, operation: Operation<A, R, T>, args: A) -> Pending<nil>
 member shared.Shared.default :: T
 member shared.Shared.eraseAsync :: (sharedId: string) -> Result<nil>
@@ -669,13 +650,10 @@ type Kura.BudgetPort :: table
 type Kura.CheckMigrationsOptions :: table
 type Kura.Cleanup :: () -> ()
 type Kura.Config :: table
-type Kura.CreateRecordReason :: LoadReason | "Busy" | "Duplicate" | "TooMany" | "Raised" | "SaveFailed" | "SaveUnknown"
 type Kura.DataStore :: table
 type Kura.DataStores :: table
-type Kura.DeleteRecordReason :: "WrongKind" | "Closing" | "NotLoaded" | "Busy" | "NotListed" | "Raised" | "SaveFailed" | "SaveUnknown"
 type Kura.EndReason :: "Left" | "Released" | "Shutdown" | "Teleported" | "Requested" | "Replaced" | "Erased" | "LoadStopped"
-type Kura.EraseReason :: AcquireReason | "WrongKind" | "Busy" | "SaveFailed" | "SaveUnknown"
-type Kura.ErasureTemplates :: table
+type Kura.EraseReason :: AcquireReason | "Busy" | "SaveFailed" | "SaveUnknown"
 type Kura.ExportReason :: "Closing" | "MigrationFailed"
 type Kura.ExportStatus :: "found" | "absent" | "refused"
 type Kura.ExportedRecord :: table
@@ -688,14 +666,12 @@ type Kura.Health :: "Healthy" | "Degraded" | "Outage"
 type Kura.Id :: number | string
 type Kura.Json :: table
 type Kura.KeyInfo :: table
-type Kura.ListedRecord :: table
 type Kura.LoadMode :: "ask" | "quiet"
 type Kura.LoadPhase :: "Reading" | "Waiting" | "Resolving"
-type Kura.LoadReason :: AcquireReason | "WrongKind" | "NotLoaded" | "NotListed"
+type Kura.LoadReason :: AcquireReason | "NotLoaded"
 type Kura.LogEvent :: table
 type Kura.LogLevel :: "debug" | "info" | "warn" | "error"
-type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save" | "release" | "canMoveValue" | "transfer" | "transaction" | "storage" | "collect" | "fresh" | "lowered" | "repair"
-type Kura.Member :: table
+type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save" | "release" | "canMoveValue" | "transfer" | "transaction" | "storage" | "collect" | "fresh" | "lowered"
 type Kura.MemoryWorld :: table
 type Kura.Migration :: table
 type Kura.Name :: table
@@ -711,10 +687,10 @@ type Kura.PlayersPort :: table
 type Kura.PlayersStage :: table
 type Kura.QuarantineCopy :: table
 type Kura.QuarantineReason :: "Closing" | "ReadFailed"
-type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "WrongKind" | "NotListed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
+type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
 type Kura.RecordHolder :: table
 type Kura.RecordInfo :: table
-type Kura.RecordKind :: "player" | "world" | "slot" | "member"
+type Kura.RecordKind :: "player" | "world"
 type Kura.RecordProblem :: "Corrupt" | "NewerData"
 type Kura.RecordState :: "None" | "Loading" | "Held" | "Teleporting" | "Releasing"
 type Kura.RecordVersion :: table
@@ -722,9 +698,9 @@ type Kura.RecordWritten :: table
 type Kura.RepairReason :: "Closing" | "Invalid" | "SaveFailed" | "Held" | "Busy"
 type Kura.Request :: table
 type Kura.RequestType :: "GetAsync" | "SetIncrementAsync" | "UpdateAsync"
-type Kura.ResetReason :: AcquireReason | "WrongKind" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
+type Kura.ResetReason :: AcquireReason | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
 type Kura.RestoreOptions :: table
-type Kura.RestoreReason :: AcquireReason | "WrongKind" | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
+type Kura.RestoreReason :: AcquireReason | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
 type Kura.Result<R> :: {ok: true, value: R} | {ok: false, reason: Reason, detail: unknown?}
 type Kura.ResultOf<R, E> :: {ok: true, value: R} | {ok: false, reason: E, detail: unknown?}
 type Kura.Resume :: (waiter: thread, arrived: boolean) -> ()
@@ -753,12 +729,11 @@ type Kura.StorageState :: "probing" | StorageChoice
 type Kura.Store :: table
 type Kura.StoreNames :: table
 type Kura.StoredRecord :: table
-type Kura.Subject :: {kind: "player", userId: number} | {kind: "world", id: string} | {kind: "slot", userId: number, slot: string} | {kind: "member", userId: number, world: string}
 type Kura.Tasks :: table
 type Kura.TeleportRefusal :: "NotLoaded" | "Closing" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed"
 type Kura.TeleportResult :: "Success" | "Failure" | "GameNotFound" | "GameEnded" | "GameFull" | "Unauthorized" | "Flooded" | "IsTeleporting"
 type Kura.Transform :: (value: unknown, info: KeyInfo?) -> (unknown, {number}?, {[string]: unknown}?)
-type Kura.UpdateReason :: "NotLoaded" | "Releasing" | "WrongKind" | "Busy" | "Closed" | "OnHold" | "PluginFailed" | "Limited" | "Refused" | "Raised" | "Yielded" | "Invalid" | "TooLarge"
+type Kura.UpdateReason :: "NotLoaded" | "Releasing" | "Busy" | "Closed" | "OnHold" | "PluginFailed" | "Limited" | "Refused" | "Raised" | "Yielded" | "Invalid" | "TooLarge"
 type Kura.UpdateStep :: table
 type Kura.VersionInfo :: table
 type Kura.VersionsReason :: "Closing" | "ReadFailed"
@@ -861,8 +836,6 @@ value Kura.containsBuffer :: containsBuffer
 value Kura.createRobloxServices :: createRobloxServices
 value Kura.createStore :: createStore
 value Kura.erasurePatterns :: erasurePatterns
-value Kura.generateErasureTemplates :: generateErasureTemplates
-value Kura.idOf :: idOf
 value Kura.loadTesting :: loadTesting
 value Kura.parseName :: parseName
 value Kura.perItem :: perItem
@@ -870,11 +843,8 @@ value Kura.readPagesAsync :: readPagesAsync
 value Kura.serializers :: serializers
 value Kura.serializers.array :: arraySerializer
 value Kura.serializers.bytes :: bytesSerializer
-value Kura.serializers.compact :: compactSerializer
 value Kura.serializers.map :: mapSerializer
-value Kura.serializers.plain :: plainSerializer
 value Kura.serializers.record :: recordSerializer
-value Kura.subjectOf :: subjectOf
 value drops.create :: createDrops
 value gifts.create :: createGifts
 value inbox.create :: createInbox

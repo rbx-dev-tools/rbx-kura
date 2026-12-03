@@ -6,7 +6,6 @@ return table.freeze({
     ROOT = "bench/golden",
     STORE_NAME = "golden",
     PLAYER = 1234567890,
-    WORLD = "plot-17",
     -- How long a load may wait for a record a crashed server left held: past its lease.
     WAIT_SECONDS = 120,
 })

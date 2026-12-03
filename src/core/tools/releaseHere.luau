@@ -1,5 +1,5 @@
 -- Releases the session this server has on a record, whatever its state, and waits for the end
--- (N8): nil when there was none or it ended with the record saved, otherwise the reason a step
+-- (X5): nil when there was none or it ended with the record saved, otherwise the reason a step
 -- that needs the record free cannot go on. Yields.
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")

@@ -42,7 +42,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(prepared.ok, false)
         expect.equal(prepared.reason, "UnknownKeys")
         expect.equal(prepared.detail, 'the record holds the slice "gems", which this build does not declare')
-        expect.equal(findUnknownKeys(recordWith(data), registry("refuse"), nil), { slice = "gems" })
+        expect.equal(findUnknownKeys(recordWith(data), registry("refuse")), { slice = "gems" })
         expect.equal(load(registry("keep"), data).ok, true, "keep is today's behaviour")
     end)
 

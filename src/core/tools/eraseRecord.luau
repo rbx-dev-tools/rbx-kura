@@ -1,5 +1,4 @@
--- Erases one record for good (N8, X5, design 29.3, 31.9): the steps a deletion of a slot shares
--- with the erasure of any record. Yields. Nil once the key is gone, or the reason it stops:
+-- Erases one record for good (X5, design 31.9). Yields. Nil once the key is gone, or the reason it stops:
 --
 --   1. The record is released here if this server holds it ("Busy" when value is on its way).
 --   2. It is fenced: the erasure mark of X5 is written in one conditional write (`fenceRecord`),
@@ -11,8 +10,8 @@
 --
 -- `userId` is the player the key belongs to, carried in its key info until it is removed.
 local KuraTypes = require("../../KuraTypes")
-local RecordsTypes = require("./RecordsTypes")
 local SessionTypes = require("../session/SessionTypes")
+local ToolTypes = require("./ToolTypes")
 local deletionBlocked = require("./deletionBlocked")
 local fenceRecord = require("./fenceRecord")
 local loadSession = require("../session/loadSession")
@@ -32,7 +31,7 @@ local function eraseRecord(context: SessionTypes.Context, id: KuraTypes.Id, user
     if unreleased ~= nil then
         return unreleased
     end
-    local fenced: RecordsTypes.Fenced = fenceRecord(context, name, userId)
+    local fenced: ToolTypes.Fenced = fenceRecord(context, name, userId)
     if fenced == "Held" then
         -- Another server holds it, or did and stopped: a quiet load takes it once its holder is
         -- gone, and gives it back at once.

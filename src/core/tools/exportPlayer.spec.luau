@@ -1,5 +1,5 @@
--- The export of a player's data (requirement X5, design 32.8): every record of the player, the
--- profile and what its index lists, each in the stored form of its slices; read only, from memory
+-- The export of a player's data (requirement X5, design 32.8): the profile, in the stored form of
+-- its slices; read only, from memory
 -- when held here, from the key otherwise.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
@@ -13,14 +13,12 @@ type Point = { x: number, y: number }
 type Game = {
     store: KuraTypes.Store,
     earn: KuraTypes.Operation<number, number>,
-    build: KuraTypes.Operation<number, nil>,
 }
 
 local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
     local store = createStore({
         services = world.server(jobId),
         storeName = "spec",
-        kinds = { slot = { maxSlots = 2 } },
     })
     local coins = store.slice({ key = "coins", default = { balance = 0 } })
     local origin: Point = { x = 0, y = 0 }
@@ -37,7 +35,6 @@ local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
             end,
         },
     })
-    local plot = store.slice({ key = "plot", default = { blocks = 0 }, kind = "slot" })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
@@ -50,26 +47,16 @@ local function createGame(world: TestingTypes.MemoryWorld, jobId: string): Game
             return to, nil
         end,
     })
-    local build = plot.operation({
-        name = "Plot.build",
-        run = function(data, blocks: number)
-            return { blocks = data.blocks + blocks }, nil
-        end,
-    })
-    return { store = store, earn = earn, build = build }
+    return { store = store, earn = earn }
 end
 
 return function(spec: SpecTypes.Spec)
-    spec.test("every record of a player, from the key on another server and from memory here", function(expect)
+    spec.test("the record of a player, from the key on another server and from memory here", function(expect)
         local world = createMemoryWorld()
         local game = createGame(world, "job-a")
         local store = game.store
         expect.truthy(store.loadAsync(USER_ID).ok, "loaded")
         store.apply(USER_ID, game.earn, 30)
-        local slot = store.idOf({ kind = "slot", userId = USER_ID, slot = "main" })
-        expect.truthy(store.createRecordAsync(slot).ok, "a slot")
-        store.apply(slot, game.build, 5)
-        expect.equal(store.saveAsync(slot), "Saved")
         expect.equal(store.saveAsync(USER_ID), "Saved")
         store.apply(USER_ID, game.earn, 10)
 
@@ -81,8 +68,7 @@ return function(spec: SpecTypes.Spec)
             status = "found",
             data = { coins = { balance = 30 }, spawn = "0;0" },
         }
-        local slotRecord: unknown = { id = slot, kind = "slot", status = "found", data = { plot = { blocks = 5 } } }
-        local expected: unknown = { ok = true, value = { userId = USER_ID, records = { profile, slotRecord } } }
+        local expected: unknown = { ok = true, value = { userId = USER_ID, records = { profile } } }
         expect.equal(stored, expected, "what was saved, the serializer's stored form included")
         expect.equal(admin.store.sessionOf(USER_ID), nil, "nothing taken")
 

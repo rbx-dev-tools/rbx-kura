@@ -1,7 +1,7 @@
 -- The player uses the shared values of the game (capability `shared`, design 34), as a scenario
 -- asks with `args.text`: "deposit" or "withdraw" coins of the guild's bank, "toggle" (join the
 -- guild, or leave it when the record says the player is in it), or "hatch" an egg, which the
--- server counts. Recorded when the library accepts it (`bankDeposit` for a deposit, the coins
+-- counter of the game counts through the player's record. Recorded when the library accepts it (`bankDeposit` for a deposit, the coins
 -- leaving the record; `shared` otherwise) and again when it settles (`sharedEnd`, the result).
 local GameContextTypes = require("./GameContextTypes")
 local GameFormat = require("./GameFormat")
@@ -22,7 +22,7 @@ local useShared: GameContextTypes.Action = function(context, slot, session, args
     local operation, kind = what, "shared"
     local amount: number? = nil
     if what == "hatch" then
-        refused = port.apply(settled)
+        refused = port.applyFor(session, what, { id = id }, settled)
     else
         local data = session.read()
         local mark: string? = nil

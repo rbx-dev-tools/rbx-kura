@@ -4,21 +4,17 @@
 -- runs it at each run.
 --
 --   by "handoff" (a profile)          cleared unless the release that freed it was a teleport's
---   by "visit" (a slot, a member)     cleared unless it started fresh in the visit given
 --
 -- The zones of the modules stay: a purchase granted, a transfer under way and a transaction are
 -- facts of the record, not data of a slice, and clearing them would break exactly once.
 local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
 local SessionTypes = require("./SessionTypes")
-local readVisit = require("../record/readVisit")
 
 local function freshStart(rule: SessionTypes.FreshRule?, record: RecordTypes.Record): RecordTypes.Record?
     if rule == nil then
         return nil
     elseif rule.by == "handoff" and record.meta.owner.handoff == true then
-        return nil
-    elseif rule.by == "visit" and readVisit(record.zones) == rule.visit then
         return nil
     end
     local zones = table.clone(record.zones)

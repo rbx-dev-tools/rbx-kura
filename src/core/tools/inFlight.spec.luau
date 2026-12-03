@@ -9,7 +9,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(inFlight({ inbox = { ["player/u2#5"] = { seq = 5 } } }), true)
         expect.equal(inFlight({ parked = { ["player/u2#5"] = { seq = 5 } } }), true)
         expect.equal(inFlight({ inbox = "unreadable" }), true, "a zone this build cannot read")
-        expect.equal(inFlight({ index = { slot = true } }), false, "a zone that carries no value")
+        expect.equal(inFlight({ notes = { a = true } }), false, "a zone that carries no value")
     end)
 
     spec.test("a transactions zone is on its way only while a transaction is pending", function(expect)

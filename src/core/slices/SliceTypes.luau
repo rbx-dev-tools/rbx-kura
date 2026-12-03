@@ -2,7 +2,6 @@
 -- holds the slices of every feature. The typed handle a game uses is `KuraTypes.Slice<T>`.
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
-local NamingTypes = require("../naming/NamingTypes")
 local RecordTypes = require("../record/RecordTypes")
 
 -- A slice declaration as the registry receives it: `KuraTypes.SliceDefinition<T>` with T
@@ -29,16 +28,11 @@ export type Definition = {
     -- What a player can buy, trade or lose, by name (A3, I1, design 35.7): each function gives an
     -- amount or a set of ids, its type erased.
     valuables: { [string]: KuraTypes.Valuable<unknown> }?,
-    -- The kind of record that holds the slice (N7); nil for a profile and a world record.
-    kind: NamingTypes.RecordKind?,
 }
 
 -- A declared slice, every optional part resolved.
 export type Entry = {
     key: string,
-    -- The kind of record that holds the slice (N7): nil for a profile and a world record, as
-    -- before version 8 (`holdsSlice`).
-    kind: NamingTypes.RecordKind?,
     site: string?,
     default: unknown,
     validate: (value: unknown) -> boolean,
@@ -87,17 +81,14 @@ export type Serializer = { serialize: (value: unknown) -> unknown, deserialize: 
 -- that stores the result of its moves, its migration version one above its list.
 export type Retired = {
     key: string,
-    kind: NamingTypes.RecordKind?,
     site: string?,
     migrations: { KuraTypes.Migration },
     serializers: { Serializer },
 }
 
--- What a load needs of a declared slice, live or retired: its two lists, and the kind of record
--- that holds it (N7, `holdsSlice`).
+-- What a load needs of a declared slice, live or retired: its two lists.
 export type Lists = {
     key: string,
-    kind: NamingTypes.RecordKind?,
     migrations: { KuraTypes.Migration },
     serializers: { Serializer },
 }

@@ -236,10 +236,6 @@ local function createGame(
     return {
         server = server.name,
         join = join,
-        records = function(): GameTypes.RecordsPort?
-            local library = context.library
-            return if library ~= nil then library.records else nil
-        end,
         leave = leave,
         teleport = teleport,
         teleportFailed = join,

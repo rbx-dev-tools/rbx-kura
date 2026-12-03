@@ -3594,6 +3594,10 @@ kicks with `loadFailed`), and `checkManifest` answers `Unchecked` without a retr
 
 ### 29.3 Several records per player: slots and member records (N7, N8, N6)
 
+**Removed 03/12 by the owner**: a player has one record, the profile; slots, member records,
+`kinds`, the index and the members of a world are gone from the code (N7, N8). This section and
+29.3.1 are history.
+
 **The question.** A save slot is "player × slot name"; a player's record inside a world is
 "player × world id". Both are a second record of a player, so they get one design. What decides
 it is erasure (section 0 of the requirements): a key template is a static string around
@@ -3707,6 +3711,8 @@ cases `storePerPlayer` and `erasureTemplates`, and a role that creates, releases
 deletes a slot across two servers.
 
 #### 29.3.1 As built, and the members of a world
+
+**Removed 03/12 by the owner** (history, see 29.3).
 
 The code is in `src/core/naming` and `src/core/records`. What it adds to the plan above, and
 where it differs:
@@ -5932,6 +5938,10 @@ the requirements).
 
 ## 34. The shared mode
 
+**The server path with no player (`apply`, a global counter) was removed 03/12 by the owner**: a
+shared value is written through a player's record (`applyFor`), and only `forgetAsync` keeps
+the server path inside the module. What follows on `apply` is history.
+
 Requirement P6, deferred since version 1 (29.7). Data several servers write at once with no
 single owner: a guild (its members, its bank), a global counter (eggs hatched), a custom
 leaderboard, the pot of a world event. Version 8 moved world state, a player's part of a world
@@ -6031,7 +6041,7 @@ local fresh = guilds.readAsync(guildId)                               -- Result<
   crashes. Settles `done` when the shared write applied and `give` ran; `failed` with `Refused`
   and the operation's detail, or with the reason `take` answered; `unresolved` with
   `SessionEnded` when the session ended first (the next load of the record finishes it).
-- `apply(sharedId, operation, args)`: the server path, for what no player owns (a counter, an
+- **Removed 03/12** (history): `apply(sharedId, operation, args)`: the server path, for what no player owns (a counter, an
   event pot fed by the server). At most once: an operation still queued when the server crashes
   is lost, and one that was sent may or may not have landed. An operation with `take`, `give` or
   `giveBack` raises there: value never enters a shared value from nowhere.

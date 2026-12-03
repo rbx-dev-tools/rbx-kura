@@ -1,6 +1,7 @@
 -- The shared values of the test game on the core (capability `shared`, requirement P6, design 34):
 -- a guild whose bank takes deposits and gives withdrawals, and whose members join and leave, all
--- from the players' records; and a counter of eggs every server adds to. The bank keeps a ledger
+-- from the players' records; and a counter of eggs the players add to, each hatch through the
+-- record of its player (the server path with no player was removed on 2026-12-03). The bank keeps a ledger
 -- by move id, which the checker compares with the players' records: each id is added once per
 -- application, so a move applied twice shows as twice its amount.
 local AdapterTypes = require("./AdapterTypes")
@@ -122,14 +123,16 @@ local function createCoreShared(
             settled: (result: string) -> ()
         ): string?
             local userId = userOf(session)
+            if userId == nil then
+                return "NotLoaded"
+            elseif operation == "hatch" then
+                return watch(eggs.applyFor(userId, CoreAdapterFormat.EGGS_ID, hatch, nil), settled)
+            end
             local declared = named[operation]
-            if userId == nil or declared == nil then
+            if declared == nil then
                 return "NotLoaded"
             end
             return watch(guilds.applyFor(userId, CoreAdapterFormat.GUILD_ID, declared, args), settled)
-        end,
-        apply = function(settled: (result: string) -> ()): string?
-            return watch(eggs.apply(CoreAdapterFormat.EGGS_ID, hatch, nil), settled)
         end,
     }
 end

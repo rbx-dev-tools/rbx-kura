@@ -20,8 +20,7 @@ export type Owner = {
 
 -- The zone `meta.fresh` (design 35.4), written by write 1 only, under `freshOnJoin`: the visit
 -- the slices of the record started from their defaults in, named by the session id of the load
--- that cleared the player's profile when they joined. A teleport keeps it; a slot or a member
--- record is cleared again when its visit is not the one of the profile held.
+-- that cleared the player's profile when they joined. A teleport keeps it.
 export type Fresh = { visit: string }
 
 -- The last write of an owner, so an owner can recognise its own write after an error (E1).

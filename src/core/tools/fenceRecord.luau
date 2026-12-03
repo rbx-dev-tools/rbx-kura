@@ -1,5 +1,5 @@
--- Writes the erasure mark of X5 into a record nobody holds (N8, design 29.3): the step of a
--- deletion that fences every session that may still believe it holds the record. A session's
+-- Writes the erasure mark of X5 into a record nobody holds (X5): the step of an
+-- erasure that fences every session that may still believe it holds the record. A session's
 -- save then answers `NotOwned` and a load answers `Erased`, as for an erased record
 -- (`acquireTransform`, `saveTransform`), before the key is removed. One conditional write: the
 -- transform cancels on an absent key, on a value that is not a record, and on a record a session
@@ -11,9 +11,9 @@
 --   "Busy"     the record holds value on its way (`inFlight`): it must not go
 --   "Failed"   the call failed or gave no answer in time; nothing is known
 local NamingTypes = require("../naming/NamingTypes")
-local RecordsTypes = require("./RecordsTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
+local ToolTypes = require("./ToolTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local foldClock = require("../record/foldClock")
@@ -21,10 +21,10 @@ local inFlight = require("./inFlight")
 local readRecord = require("../record/readRecord")
 local writeRecord = require("../record/writeRecord")
 
-local function fenceRecord(context: SessionTypes.Context, name: NamingTypes.Name, userId: number?): RecordsTypes.Fenced
+local function fenceRecord(context: SessionTypes.Context, name: NamingTypes.Name, userId: number?): ToolTypes.Fenced
     local services = context.services
     local store = services.dataStores.get(name.store)
-    local seen: { outcome: RecordsTypes.Fenced? } = { outcome = nil }
+    local seen: { outcome: ToolTypes.Fenced? } = { outcome = nil }
     local now = services.clocks.time()
     context.budget.spend()
     local answer = callWithin(
@@ -66,7 +66,7 @@ local function fenceRecord(context: SessionTypes.Context, name: NamingTypes.Name
             return true
         end
     )
-    local outcome: RecordsTypes.Fenced? = seen.outcome
+    local outcome: ToolTypes.Fenced? = seen.outcome
     if answer.status ~= "returned" or outcome == nil then
         return "Failed"
     end

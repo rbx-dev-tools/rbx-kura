@@ -73,7 +73,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, kinds, maxBytes, mode, renewSeconds, replayCheck, rollout, rolloutSwitch, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
+createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, maxBytes, mode, renewSeconds, replayCheck, rollout, rolloutSwitch, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -92,7 +92,7 @@ The call answers `TooLarge`, and `detail` says by how much:
 slice "bag" takes 111 bytes, over its 40
 ```
 
-Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller: `Kura.serializers.compact` packs a slice into one buffer ([values](../values.md)).
+Nothing is printed: read `result.reason` and `result.detail`. The limit of a slice is 262,144 bytes by default. Raise it for a slice that is meant to grow, or store it smaller with a serializer of your own ([saving Roblox types](roblox-serializers.md)).
 
 <!-- example: troubleshooting/bigSlice -->
 ```luau

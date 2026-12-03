@@ -78,7 +78,7 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
         end
         local where = host.locate(host.recordOf(id))
         if where == nil then
-            return { ok = false, reason = "WrongKind" }
+            return { ok = false, reason = "Invalid", detail = "the id names no record" }
         end
         return placeOrder(host.services, where, orderId, order, state.limits)
     end
@@ -124,7 +124,7 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
             end
             local where = host.locate(host.recordOf(id))
             if where == nil then
-                return { ok = false, reason = "WrongKind" }
+                return { ok = false, reason = "Invalid", detail = "the id names no record" }
             end
             return listOrders(host.services, where)
         end,

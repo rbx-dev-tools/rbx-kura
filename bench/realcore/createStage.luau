@@ -135,6 +135,9 @@ local function createStage(
     for scenario, userId in CoreRunFormat.PLAYERS do
         scenarios[userId] = scenario
     end
+    for _, userId in CoreRunFormat.SHARED_PLAYERS do
+        scenarios[userId] = CoreRunFormat.SHARED
+    end
     for _, first in CoreRunFormat.RENEWAL_FIRST_ID do
         for index = 0, CoreRunFormat.RENEWAL_RECORDS - 1 do
             scenarios[first + index] = CoreRunFormat.RENEWALS

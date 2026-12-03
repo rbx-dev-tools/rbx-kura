@@ -14,13 +14,7 @@ export type CoreOperations = { [string]: KuraTypes.Operation<GameTypes.Operation
 export type Start = (
     server: WorldTypes.Server,
     options: AdapterTypes.BootOptions
-) -> (
-    ServiceTypes.Services,
-    KuraTypes.Store,
-    KuraTypes.Slice<GameTypes.GameData>,
-    CoreOperations,
-    GameTypes.RecordsPort?
-)
+) -> (ServiceTypes.Services, KuraTypes.Store, KuraTypes.Slice<GameTypes.GameData>, CoreOperations)
 
 -- The members of the library the modules that move value give it (`createCoreModules`).
 export type CoreModules = {

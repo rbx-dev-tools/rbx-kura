@@ -1,13 +1,11 @@
 -- Where the record named "<kind>/<key>" is stored, in the stores of this server's context: the
 -- inverse of `recordName`. Nil for a name this game cannot place: a kind the naming does not
--- know, or a key `buildName` could not have made. A slot or a member record (N7) in its player's own store.
+-- know, or a key `buildName` could not have made.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local buildName = require("./buildName")
 local nameRecord = require("./nameRecord")
-local ownerOf = require("./ownerOf")
 local parseName = require("./parseName")
-local subjectOf = require("./subjectOf")
 
 local function locateRecord(context: NamingTypes.Context, record: string, isStudio: boolean): NamingTypes.Name?
     local cut = string.find(record, NamingFormat.RECORD_SEPARATOR, 1, true)
@@ -15,16 +13,7 @@ local function locateRecord(context: NamingTypes.Context, record: string, isStud
         return nil
     end
     local kind, key = string.sub(record, 1, cut - 1), string.sub(record, cut + 1)
-    if kind == NamingFormat.SLOT_KIND or kind == NamingFormat.MEMBER_KIND then
-        local userId = ownerOf(subjectOf(record))
-        if userId == nil then
-            return nil
-        elseif userId < 0 and not isStudio then
-            -- A Studio test player has no record anywhere else.
-            return nil
-        end
-        return nameRecord(context, record, isStudio)
-    elseif kind ~= NamingFormat.PLAYER_KIND and kind ~= NamingFormat.WORLD_KIND then
+    if kind ~= NamingFormat.PLAYER_KIND and kind ~= NamingFormat.WORLD_KIND then
         return nil
     end
     local name: NamingTypes.Name = { store = buildName(context, kind, nil, isStudio).store, key = key }

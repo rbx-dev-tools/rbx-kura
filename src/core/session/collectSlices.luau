@@ -64,7 +64,7 @@ local function collectSlices(
             collectors == nil
             or #collectors == 0
             or (only ~= nil and table.find(only, key) == nil)
-            -- A slice of another kind of record (N7): this record does not hold it.
+            -- A slice this record does not hold.
             or session.data[key] == nil
         then
             continue

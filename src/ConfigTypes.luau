@@ -2,7 +2,6 @@
 -- as `Kura.Config`, through `KuraTypes`, which exports it under the same name.
 local ControlTypes = require("./core/control/ControlTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
-local RecordsTypes = require("./core/records/RecordsTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 
 export type Config = {
@@ -19,15 +18,10 @@ export type Config = {
     -- "PlayerData-studio" else "PlayerData"`.
     storeName: string,
     -- The names of the stores derived from `storeName`, chosen by the game, each used as is:
-    -- `{ world = "PD-w", quarantine = "PD-q", own = "PD-o" }`. A store left out keeps
+    -- `{ world = "PD-w", quarantine = "PD-q" }`. A store left out keeps
     -- `<storeName>.<kind>`. Same characters as `storeName`; no two stores may share a name. When
     -- `storeName` changes (Studio, a reset), the chosen names must change with it.
     storeNames: NamingTypes.StoreNames?,
-    -- The kinds of records beyond the profile and the world a game uses (N7, N8), with their
-    -- bounds: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`. Absent: none, and no
-    -- index nor members zone exists. Every record of a kind renews at the period of the instance
-    -- (`renewSeconds`); a period of its own per kind is not built yet.
-    kinds: RecordsTypes.KindsConfig?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
     -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
@@ -42,8 +36,7 @@ export type Config = {
     storage: ControlTypes.StorageOption?,
     -- A player who joins starts from the defaults of every slice (design 35.4): the load that
     -- takes their record clears its slices, unless the record was released by a teleport of one
-    -- of the game's servers, so what they do is kept across teleports. A slot or a member record
-    -- follows the profile this server holds. The game decides where, for a test place:
+    -- of the game's servers, so what they do is kept across teleports. The game decides where, for a test place:
     -- `freshOnJoin = game.PlaceId == DEV_PLACE_ID`. Off by default; refused with "unlocked".
     freshOnJoin: boolean?,
     -- How new serializer entries and migration steps reach the stored data (S3, design 30.5): "atOnce",

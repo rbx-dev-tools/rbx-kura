@@ -16,6 +16,10 @@ local PLAYERS: { [string]: number } = {
 }
 table.freeze(PLAYERS)
 
+-- The record each writer of `shared` adds to the counter through (the player path, design 34.5).
+local SHARED_PLAYERS: { [string]: number } = { A = 1234567880, B = 1234567881, C = 1234567882 }
+table.freeze(SHARED_PLAYERS)
+
 -- The role whose mark a role waits for before it starts, so tasks queued apart begin together.
 local BARRIER: { [string]: string } = { A = "B", B = "A", E = "F", F = "E" }
 table.freeze(BARRIER)
@@ -159,12 +163,14 @@ return table.freeze({
     -- milliseconds at least.
     KEPT_VIEW_SECONDS = 0.01,
     -- The `shared` scenario (requirement P6): the kind and the id of the counter, the roles that
-    -- write it at once, how many additions each makes and how far apart, and how long the role
-    -- that reads it waits for the others. Its key is read again at most a second after it was seen.
+    -- write it at once and the record each writes through, how many additions each makes and how
+    -- far apart, and how long the role that reads it waits for the others. Its key is read again at
+    -- most a second after it was seen.
     SHARED = "shared",
     SHARED_KIND = "ctr",
     SHARED_ID = "c1",
     SHARED_ROLES = table.freeze({ "A", "B", "C" }),
+    SHARED_PLAYERS = SHARED_PLAYERS,
     SHARED_WRITES = 5,
     SHARED_GAP_SECONDS = 0.3,
     SHARED_FLUSH_SECONDS = 1,

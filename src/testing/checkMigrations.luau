@@ -2,26 +2,21 @@
 -- Lune spec of a game, next to `snapshot`. For each `v<m>.json` the snapshot test kept, oldest
 -- first, each sample is loaded as a real load would: a record of format 2 assembled from the file
 -- and, for each slice of its `others`, the kept sample of that slice at that version
--- (`assembleRecord`), given to the library's own `prepareLoad` for the kind of record that holds
--- the slice (N7): the serializer entry of each stored version, then the missing steps and moves in the
+-- (`assembleRecord`), given to the library's own `prepareLoad`: the serializer entry of each stored version, then the missing steps and moves in the
 -- sealed order. It fails when the load is refused (a step that raises, a validator that refuses,
 -- a value a data store would not take), and when a slice of the result does not survive a save and
 -- a load (`checkRoundTrips`). With `down` steps, each loaded value is also written back in every
 -- older pair the files show a build wrote, and loaded again from it (`checkWayBack`, S3). A file
 -- of a slice below one of its moves, written while the source was already past the move's label,
 -- is the late move of design 30.4, named with both files.
--- Then a new record of each kind the game declares slices for is loaded from the defaults, and
--- checked the same way. Declarations that cannot work together raise
+-- Then a new record is loaded from the defaults, and checked the same way. Declarations that cannot work together raise
 -- first. Raises once, with every failure, each naming its file and its sample.
-local NamingTypes = require("../core/naming/NamingTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
 local TestingTypes = require("./TestingTypes")
 local assembleRecord = require("./assembleRecord")
 local checkRoundTrips = require("./checkRoundTrips")
 local checkWayBack = require("./checkWayBack")
 local declaredRegistry = require("./declaredRegistry")
-local holdsSlice = require("../core/slices/holdsSlice")
-local listsOf = require("../core/slices/listsOf")
 local prepareLoad = require("../core/slices/prepareLoad")
 local readSnapshotFile = require("./readSnapshotFile")
 local sealDeclarations = require("../core/slices/sealDeclarations")
@@ -69,10 +64,7 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
     end
 
     for _, key in sliceKeys(registry) do
-        -- Every key of `sliceKeys` is declared in the registry.
-        local lists = listsOf(registry, key) :: SliceTypes.Lists
         local entry = registry.slices[key]
-        local kind: NamingTypes.RecordKind = lists.kind or "player"
         local versions = sliceFiles(files, `{options.folder}/{key}`).versions
         -- The pairs builds wrote the slice in, from its files: a save with `rollout = "twoStep"`
         -- may write any of them again (S3).
@@ -98,11 +90,11 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
             end
             for position in file.stored do
                 local where = `{file.name}, sample {position}`
-                local prepared = prepareLoad(registry, assembleRecord(file, position, kept), kind)
+                local prepared = prepareLoad(registry, assembleRecord(file, position, kept))
                 if prepared.ok then
                     checkRoundTrips(registry, prepared.data, json, where, problems)
                     if entry ~= nil then
-                        checkWayBack(registry, entry, prepared.data[key], older, kind, json, where, problems)
+                        checkWayBack(registry, entry, prepared.data[key], older, json, where, problems)
                     end
                 else
                     table.insert(problems, `{where}: the load is refused ({prepared.reason}): {prepared.detail or ""}`)
@@ -111,27 +103,13 @@ local function checkMigrations(options: TestingTypes.CheckMigrationsOptions)
         end
     end
 
-    -- A new record of a kind, from the defaults, when the game declares slices for that kind.
-    local function loadNew(kind: NamingTypes.RecordKind)
-        local holds = false
-        for _, key in registry.order do
-            holds = holds or holdsSlice(registry.slices[key].kind, kind)
-        end
-        if not holds then
-            return
-        end
-        local where = `a new {kind} record`
-        local prepared = prepareLoad(registry, assembleRecord(nil, 0, kept), kind)
-        if prepared.ok then
-            checkRoundTrips(registry, prepared.data, json, where, problems)
-        else
-            table.insert(problems, `{where}: the load is refused ({prepared.reason}): {prepared.detail or ""}`)
-        end
+    -- A new record, from the defaults.
+    local fresh = prepareLoad(registry, assembleRecord(nil, 0, kept))
+    if fresh.ok then
+        checkRoundTrips(registry, fresh.data, json, "a new record", problems)
+    else
+        table.insert(problems, `a new record: the load is refused ({fresh.reason}): {fresh.detail or ""}`)
     end
-    -- A world record holds the slices a profile holds (`holdsSlice`): it would add nothing.
-    loadNew("player")
-    loadNew("slot")
-    loadNew("member")
     if #problems > 0 then
         error(`checkMigrations failed:\n{table.concat(problems, "\n")}`, 0)
     end

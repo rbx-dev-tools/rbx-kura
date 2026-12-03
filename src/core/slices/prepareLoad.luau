@@ -24,12 +24,7 @@
 -- One failed step refuses the load with "MigrationFailed" (S2, S5, S6). A slice is never reset
 -- to its default. Slices this build does not declare are not looked at, nor are their numbers. A
 -- serializer, a step, a total or a validator that yields refuses the load with "Yielded" (A12).
---
--- `kind` is the kind of the record (N7): every step above runs on the slices, live and retired,
--- that records of that kind hold (`holdsSlice`), and on no other; nil takes every slice, as a
--- tool does. A move never crosses kinds (the seal refuses it), so the sealed order restricted to
--- one kind is an order of that kind (design 30.13).
-local NamingTypes = require("../naming/NamingTypes")
+
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
@@ -37,7 +32,6 @@ local deepCopy = require("../../libraries/deepCopy")
 local findNewerData = require("./findNewerData")
 local findUnknownKeys = require("./findUnknownKeys")
 local finishSlice = require("./finishSlice")
-local holdsSlice = require("./holdsSlice")
 local listsOf = require("./listsOf")
 local runSteps = require("./runSteps")
 local sealDeclarations = require("./sealDeclarations")
@@ -73,25 +67,20 @@ local function startOf(entry: SliceTypes.Entry, seal: SliceTypes.Seal, walk: Sli
     return #entry.migrations
 end
 
-local function prepareLoad(
-    registry: SliceTypes.Registry,
-    record: RecordTypes.Record,
-    kind: NamingTypes.RecordKind?
-): SliceTypes.Prepared
+local function prepareLoad(registry: SliceTypes.Registry, record: RecordTypes.Record): SliceTypes.Prepared
     local unsealed = sealDeclarations(registry, "a load")
     local seal = registry.seal
     if unsealed ~= nil or seal == nil then
         return refuse("MigrationFailed", `the declarations of the slices cannot work together: {unsealed or "?"}`)
     end
-    local newer = findNewerData(registry, record.meta, kind)
+    local newer = findNewerData(registry, record.meta)
     if newer ~= nil then
         return refuse("NewerData", newer)
     end
 
-    -- The slices of this kind of record, retired ones first as the seal orders them.
+    -- The declared slices, retired ones first as the seal orders them.
     local function ofKind(key: string): boolean
-        local lists = listsOf(registry, key)
-        return lists ~= nil and (kind == nil or holdsSlice(lists.kind, kind))
+        return listsOf(registry, key) ~= nil
     end
     local retiredKeys: { string } = {}
     local declaredRetired: { string } = registry.retiredOrder or {}
@@ -204,7 +193,7 @@ local function prepareLoad(
             table.insert(migrated, key)
         end
     end
-    local unknown = findUnknownKeys(record, registry, kind)
+    local unknown = findUnknownKeys(record, registry)
     if unknown ~= nil then
         return refuse("UnknownKeys", `the record holds the slice "{unknown.slice}", which this build does not declare`)
     end

@@ -5,7 +5,7 @@ local ResultTypes = require("./ResultTypes")
 
 type SaveOutcome = ResultTypes.SaveOutcome
 
--- A user id, a world id, or the id of a slot or a member record (`idOf`, N7).
+-- A user id, or a world id.
 export type Id = number | string
 -- One hold of this server on one record. A release takes the session, not the id, so the handler
 -- of an old visit can never release the session of a new one. One table per session: two handles

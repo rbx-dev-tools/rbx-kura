@@ -46,9 +46,13 @@ local function judgeRun(events: { CoreRunTypes.Event }): CoreRunTypes.Judgement
     for _, scenario in CoreRunFormat.SCENARIOS do
         local findings = createFindings(scenario)
         CHECKS[scenario](events, findings)
-        -- In `renewals` each role holds records of its own, which the events name alike: there
-        -- is no record two servers share to judge.
-        if scenario ~= CoreRunFormat.RENEWALS and scenario ~= CoreRunFormat.BUDGET_HOLD and scenario ~= "unlocked" then
+        -- In `renewals` and `shared` each role holds records of its own, which the events name
+        -- alike: there is no record two servers share to judge.
+        local apart = scenario == CoreRunFormat.RENEWALS
+            or scenario == CoreRunFormat.BUDGET_HOLD
+            or scenario == CoreRunFormat.SHARED
+            or scenario == "unlocked"
+        if not apart then
             checkOwners(events, scenario, findings)
             checkRecords(events, scenario, findings)
         end

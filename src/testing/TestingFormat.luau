@@ -1,5 +1,4 @@
 -- Constants of the testing helpers.
-local RecordsTypes = require("../core/records/RecordsTypes")
 local TestingTypes = require("./TestingTypes")
 
 -- The zones of the record each official module owns (A15): a slice may not take one of these
@@ -37,8 +36,6 @@ for _, entry in MODULE_ZONE_PREFIXES do
 end
 table.freeze(MODULE_ZONE_PREFIXES)
 
-local SNAPSHOT_KINDS: RecordsTypes.KindsConfig = { slot = {}, member = {} }
-
 return table.freeze({
     MODULE_ZONES = MODULE_ZONES,
     MODULE_ZONE_PREFIXES = MODULE_ZONE_PREFIXES,
@@ -51,9 +48,6 @@ return table.freeze({
     CHECK_USER = 1234567890,
     -- How long the visit of `checkGameCode` may take on the clock of the world.
     CHECK_VISIT_SECONDS = 600,
-    -- The kinds of records the instance of the snapshot test declares, so a slice of any kind is
-    -- accepted (N7): `declare` is the game's own, its configuration is not.
-    SNAPSHOT_KINDS = SNAPSHOT_KINDS,
     -- The names of the snapshot files of a slice (design 30.8), and the one key of the JSON form
     -- of a buffer.
     SERIALIZER_FILE = "^serializer(%d+)%.json$",

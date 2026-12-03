@@ -31,12 +31,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "exportAsync",
                         "forPlayer",
                         "health",
-                        "createRecordAsync",
-                        "deleteRecordAsync",
-                        "idOf",
                         "info",
-                        "listMembers",
-                        "listRecords",
                         "listVersionsAsync",
                         "loadAsync",
                         "nameOf",
@@ -58,7 +53,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "state",
                         "step",
                         "storage",
-                        "subjectOf",
                         "teleportAsync",
                         "viewAsync",
                         "waitForLoadAsync",
@@ -489,7 +483,6 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the calls of a shared kind (design 34.2)",
                 expect = {
                     items = {
-                        "apply",
                         "applyFor",
                         "default",
                         "eraseAsync",

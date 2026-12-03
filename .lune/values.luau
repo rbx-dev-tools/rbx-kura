@@ -1,18 +1,16 @@
--- The value measures of docs/values.md: the size of the compact form against JSON, and the cost of
--- freezing every value handed out. Run it from the repository root:
+-- The value measures of docs/values.md: the cost of freezing every value handed out. Run it from
+-- the repository root:
 --
 --   lune run values               every measure, with the rounds of the published figures
 --   lune run values -- --quick    fewer rounds, to check that it runs
 --
--- It prints markdown tables. Sizes are exact and the same on every machine; times are CPU time on
--- the machine that runs it, so compare the columns of one run, not runs of two machines.
+-- It prints markdown tables. Times are CPU time on the machine that runs it, so compare the columns
+-- of one run, not runs of two machines.
 local ValuesTypes = require("../bench/values/ValuesTypes")
-local benchProfiles = require("../bench/values/benchProfiles")
 local createPrng = require("../bench/sim/createPrng")
 local gameProfile = require("../bench/values/gameProfile")
 local measureFreeze = require("../bench/values/measureFreeze")
 local measureSessions = require("../bench/values/measureSessions")
-local measureSizes = require("../bench/values/measureSizes")
 local process = require("@lune/process")
 local stdio = require("@lune/stdio")
 
@@ -33,27 +31,8 @@ for _, size in sizes do
         value = gameProfile(createPrng(7, size.items), size.items),
     })
 end
-local soup = benchProfiles(1)
-local fromBench: { ValuesTypes.Profile } = { soup[1], soup[math.max(1, #soup // 2)], soup[#soup] }
 
-stdio.write(
-    "## Sizes\n\n| Profile | Source | JSON | Packed | Packed in base64 | Packed as stored | Stored / JSON |\n"
-        .. "|---|---|---|---|---|---|---|\n"
-)
-local all = table.clone(games)
-for _, profile in fromBench do
-    table.insert(all, profile)
-end
-for _, row in measureSizes(all) do
-    stdio.write(
-        `| {row.name} | {row.source} | {row.json} | {row.packed} | {row.base64} | {row.stored} | {string.format(
-            "%.2f",
-            row.stored / row.json
-        )} |\n`
-    )
-end
-
-stdio.write("\n## Freeze, microseconds per call\n\n")
+stdio.write("## Freeze, microseconds per call\n\n")
 stdio.write(
     "| Profile | Tables | Freeze all (load) | Freeze one edit | Check of that edit | The edit |\n|---|---|---|---|---|---|\n"
 )

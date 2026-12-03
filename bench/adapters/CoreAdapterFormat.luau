@@ -30,7 +30,7 @@ local CoreAdapterFormat = {
     PICK_UP_TRANSFER = "pickUp",
     DECISION_STORE = buildName({ storeName = GAME }, TransactionFormat.DECISION_KIND, nil, false).store,
     -- The shared values of the test game (capability `shared`, design 34): one guild, its bank and
-    -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs.
+    -- its members, which holds at most `GUILD_MAX_MEMBERS`, and one counter of eggs the players add to.
     GUILD_KIND = "guild",
     GUILD_ID = "g1",
     GUILD_MAX_MEMBERS = 6,
@@ -40,12 +40,6 @@ local CoreAdapterFormat = {
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.
     MIXED_STEP_EVERY = 3,
-    -- The bounds of the kinds of records the adapter declares in the session mode (N7, N8), and
-    -- the keys of their one slice each.
-    MAX_SLOTS = 3,
-    MAX_MEMBER_RECORDS = 10,
-    SLOT_SLICE_KEY = "build",
-    MEMBER_SLICE_KEY = "plot",
 }
 
 return table.freeze(CoreAdapterFormat)

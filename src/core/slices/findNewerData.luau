@@ -1,25 +1,18 @@
 -- Why a record was written by a newer build, or nil (S3, design 30.3): a slice this build declares
 -- whose stored migration version is above its list of steps, or whose stored serializer version is
--- above its list of serializers. With a `kind` (N7), only the slices records of that kind hold are
--- looked at; nil looks at every slice, as a tool does. For a retired slice the migration limit is one above its list, the
--- number its removal stores (S6). A slice this build does not declare is not looked at (S1).
-local NamingTypes = require("../naming/NamingTypes")
+-- above its list of serializers. For a retired slice the migration limit is one above its list,
+-- the number its removal stores (S6). A slice this build does not declare is not looked at (S1).
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
-local holdsSlice = require("./holdsSlice")
 local listsOf = require("./listsOf")
 
-local function findNewerData(
-    registry: SliceTypes.Registry,
-    meta: RecordTypes.Meta,
-    kind: NamingTypes.RecordKind?
-): string?
+local function findNewerData(registry: SliceTypes.Registry, meta: RecordTypes.Meta): string?
     local versions, serializers = meta.versions or {}, meta.serializers or {}
     local keys: { string } = table.clone(registry.order)
     table.move(registry.retiredOrder or {}, 1, #(registry.retiredOrder or {}), #keys + 1, keys)
     for _, key in keys do
         local lists = listsOf(registry, key)
-        if lists == nil or (kind ~= nil and not holdsSlice(lists.kind, kind)) then
+        if lists == nil then
             continue
         end
         local retired = registry.slices[key] == nil

@@ -9,7 +9,7 @@ local writeGolden = require("./writeGolden")
 return function(spec: SpecTypes.Spec)
     spec.test("every golden record loads on today's build, nothing lost", function(expect)
         local cases = listGolden()
-        expect.truthy(#cases >= 4, "this version's records are written: lune run golden -- --write")
+        expect.truthy(#cases >= 3, "this version's records are written: lune run golden -- --write")
         for _, case in cases do
             expect.equal(checkGolden(case), {}, case.name)
         end
@@ -21,7 +21,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(names, case.name)
             expect.equal(checkGolden(case), {}, case.name)
         end
-        expect.equal(names, { "released", "held", "migration", "records" })
+        expect.equal(names, { "released", "held", "migration" })
     end)
 
     spec.test("a lost field or element is found, an added field is not", function(expect)

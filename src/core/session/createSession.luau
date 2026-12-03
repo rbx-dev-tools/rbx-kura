@@ -25,7 +25,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         name = name,
         path = name.store .. "/" .. name.key,
         store = services.dataStores.get(name.store),
-        -- The player whose data the record holds: named in the key info of every write (N6, N7).
+        -- The player whose data the record holds: named in the key info of every write (N6).
         userId = ownerOf(subjectOf(id)),
         sessionId = sessionId,
         handle = { id = id, sessionId = sessionId, record = recordName(context.naming, id, isStudio) },

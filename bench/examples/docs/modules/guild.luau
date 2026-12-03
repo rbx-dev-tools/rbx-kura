@@ -1,11 +1,10 @@
--- Shared data page: a guild bank and a global counter with the shared mode, on every server.
+-- Shared data page: a guild bank and its members with the shared mode, on every server.
 local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
 local Shared = require("../../../../modules/shared") -- shown: local Shared = require(game:GetService("ServerStorage").Packages.Shared)
 
 --- page
 type Coins = { balance: number }
 type Guild = { bank: number, members: { [string]: boolean } }
-type Hatched = { count: number }
 
 local MAX_MEMBERS = 50
 local NO_GUILD: Guild = { bank = 0, members = {} }
@@ -74,16 +73,6 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
         return guild
     end)
 
-    -- A global counter written by every server, at most once per call: nothing moves with it.
-    local eggs = Shared.create(store, { kind = "eggs", default = { count = 0 } :: Hatched })
-    local hatch = eggs.operation({
-        name = "Eggs.hatch",
-        run = function(counter, _: nil)
-            counter.count += 1
-            return counter, nil
-        end,
-    })
-
     return {
         -- Never yields: the Pending settles once the guild answered and the record saved it.
         deposit = function(userId: number, guildId: string, amount: number)
@@ -92,20 +81,14 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
         withdraw = function(userId: number, guildId: string, amount: number)
             return guilds.applyFor(userId, guildId, withdraw, amount)
         end,
-        join = function(guildId: string, userId: number)
-            return guilds.apply(guildId, join, userId)
+        -- No player side: exactly once all the same, through the player's record.
+        join = function(userId: number, guildId: string)
+            return guilds.applyFor(userId, guildId, join, userId)
         end,
         -- What this server last saw, read again when older than `readSeconds`. Yields then.
         bank = function(guildId: string): number?
             local read = guilds.readAsync(guildId)
             return if read.ok then read.value.bank else nil
-        end,
-        hatched = function()
-            eggs.apply("eggs", hatch, nil)
-        end,
-        eggs = function(): number?
-            local read = eggs.readAsync("eggs")
-            return if read.ok then read.value.count else nil
         end,
     }
 end

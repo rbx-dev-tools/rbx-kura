@@ -2,7 +2,7 @@
 -- used as is, and the names it chose for the stores derived from it (`storeNames`). Raises on a
 -- store name that is missing or holds a character a name cannot; and on a chosen name that is not
 -- one, names a kind the game cannot name, or is the name of another store of the instance. The
--- lengths are checked once the kinds are known (`checkDerivedNames`).
+-- lengths are checked by `checkDerivedNames`.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
 local asTable = require("../../libraries/asTable")
@@ -13,7 +13,7 @@ local function readNames(value: unknown, storeName: string): NamingTypes.StoreNa
     end
     local entries = asTable(value)
     if entries == nil then
-        error("storeNames must be a table: { world = ..., quarantine = ..., own = ... }", 0)
+        error("storeNames must be a table: { world = ..., quarantine = ... }", 0)
     end
     local kinds = table.concat(NamingFormat.CHOSEN_KINDS, ", ")
     -- Every name of the instance so far, to the kind it names: no two stores may share one.
@@ -37,10 +37,8 @@ local function readNames(value: unknown, storeName: string): NamingTypes.StoreNa
         taken[chosen] = kind
         if kind == NamingFormat.WORLD_KIND then
             names.world = chosen
-        elseif kind == NamingFormat.QUARANTINE_KIND then
-            names.quarantine = chosen
         else
-            names.own = chosen
+            names.quarantine = chosen
         end
     end
     return names
