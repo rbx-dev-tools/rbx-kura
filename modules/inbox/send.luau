@@ -9,7 +9,8 @@
 -- write (T1). A save is asked for at once, and nothing leaves the source before a save that
 -- carried the entry is `Saved`.
 --
--- Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
+-- A `toId` that cannot name a record (`host.checkTarget`: 0, -5, 1.5, NaN, a number sent as a
+-- string, nil) answers "Invalid", never raises. Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
 -- once: "SameRecord", "NotLoaded", "NoTarget", "NotConfirmed", what `allow` answers (a closed
 -- switch, the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse, or that
 -- hold a buffer), or what the debit itself answered.
@@ -47,7 +48,12 @@ local function send(
     if state.transfers[transfer.name] ~= transfer then
         error(`the transfer "{transfer.name}" was not declared by this inbox`, 0)
     end
-    local from, to = host.recordOf(fromId), host.recordOf(toId)
+    local from = host.recordOf(fromId)
+    local badTarget = host.checkTarget(toId)
+    if badTarget ~= nil then
+        return refused(state, from, "Invalid", badTarget)
+    end
+    local to = host.recordOf(toId)
     local label = `{from}>{to}`
     local session = host.sessionOf(from)
     if from == to then

@@ -1,7 +1,8 @@
 -- Keeps the receiver a giver chose for a gift product in the giver's record, and saves it, before
 -- the game prompts the purchase (design 32.6, requirement A33). Yields while the save runs.
 --
--- Every check comes before the change, so a refusal changes nothing: "NotLoaded" (the giver has no
+-- Every check comes before the change, so a refusal changes nothing: "Invalid" (a receiver id
+-- that cannot name a record, `host.checkTarget`), "NotLoaded" (the giver has no
 -- session here), "SameRecord", "NoTarget", "NotConfirmed" (value may not leave the record now),
 -- what `allow` answers for the transfer's channel (a closed switch). The intent is then one change
 -- of a zone, and the save is the game's forced save (`saveAsync`), with its limit per record (E6):
@@ -24,7 +25,12 @@ local function prepareGift(
     if product == nil then
         error(`gifts: the product {productId} is not sold as a gift: call gifts.product first`, 3)
     end
-    local from, to = host.recordOf(giverId), host.recordOf(receiverId)
+    local from = host.recordOf(giverId)
+    local badTarget = host.checkTarget(receiverId)
+    if badTarget ~= nil then
+        return { ok = false, reason = "Invalid", detail = badTarget }
+    end
+    local to = host.recordOf(receiverId)
     local session = host.sessionOf(from)
     if session == nil then
         return { ok = false, reason = "NotLoaded" }

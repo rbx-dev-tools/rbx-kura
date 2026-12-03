@@ -28,6 +28,12 @@ local function startTransaction(state: TransactionTypes.State, steps: { Kura.Ope
     if host.closing() then
         return refuse("Closing")
     end
+    for _, step in steps do
+        local badTarget = host.checkTarget(step.id)
+        if badTarget ~= nil then
+            return refuse("Invalid", badTarget)
+        end
+    end
     local grouped = groupSteps(host.recordOf, steps)
     if #grouped.participants == 0 or #grouped.participants > state.limits.maxParticipants then
         return refuse("Invalid")

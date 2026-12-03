@@ -16,6 +16,7 @@ local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
 local askHook = require("../session/askHook")
 local buildName = require("../naming/buildName")
+local checkTargetId = require("../naming/checkTargetId")
 local claimStoreName = require("../naming/claimStoreName")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
@@ -112,6 +113,9 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
         end,
         supports = function(hook: string): boolean
             return StoreFormat.PLUGIN_HOOKS[hook] == true
+        end,
+        checkTarget = function(id: unknown): string?
+            return checkTargetId(id, isStudio)
         end,
         recordOf = function(id: KuraTypes.Id): string
             return recordName(context.naming, id, isStudio)

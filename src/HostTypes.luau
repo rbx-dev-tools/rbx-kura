@@ -142,6 +142,10 @@ export type Host = {
     -- The record of an id, "<kind>/<key>", and where a record is stored. Nil for a name this
     -- game cannot place.
     recordOf: (id: Id) -> string,
+    -- Why `id` cannot name the record a call gives value to or writes into (another player, a
+    -- record of the world), in words, or nil: what a module asks before `recordOf` of an id the
+    -- game may have taken from a client, which `recordOf` raises on.
+    checkTarget: (id: unknown) -> string?,
     locate: (record: string) -> NamingTypes.Name?,
     -- The store and key of a kind of data that is not a record of this instance (the shared mode,
     -- design 34.3), in the stores of this server's context: `buildName` with that store kind.

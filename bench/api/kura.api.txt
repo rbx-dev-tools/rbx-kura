@@ -1077,6 +1077,7 @@ value transactions.sweepTransactionsAsync :: sweepTransactionsAsync
 member Kura.Host.allow :: (session: Session, channel: string) -> BlockReason?
 member Kura.Host.apply :: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved
 member Kura.Host.canMoveValue :: (session: Session) -> boolean
+member Kura.Host.checkTarget :: (id: unknown) -> string?
 member Kura.Host.closing :: () -> boolean
 member Kura.Host.ended :: (listener: (session: Session) -> ()) -> Cleanup
 member Kura.Host.isHeld :: (session: Session) -> boolean
