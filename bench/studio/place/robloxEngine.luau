@@ -47,7 +47,10 @@ local function robloxEngine()
     local sink = nil
     return {
         makeServices = function()
-            return createRobloxServices({ engine = { game = game, task = task, Instance = Instance, warn = warn } })
+            -- `Enum` too: without it the services have no budget port (review m145, point 6).
+            return createRobloxServices({
+                engine = { game = game, task = task, Instance = Instance, Enum = Enum, warn = warn },
+            })
         end,
         reachDataStores = function()
             local ok, problem = pcall(function()
