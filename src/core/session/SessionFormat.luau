@@ -21,7 +21,7 @@ table.freeze(CLOSE_ORDER)
 -- 10 s the renewals of a full server would take more than `RENEW_BUDGET_SHARE` of the writes a
 -- player brings; over 30 s a player whose server crashed waits more than 100 s to load.
 local RENEW_PERIOD_MIN_SECONDS = 10
-local RENEW_PERIOD_MAX_SECONDS = 30
+local RENEW_PERIOD_MAX_SECONDS = 60
 -- The default period: the most a crash loses, and the longest a holder takes to see a release
 -- request.
 local RENEW_PERIOD_SECONDS = 10
