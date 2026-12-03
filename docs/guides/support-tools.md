@@ -48,7 +48,7 @@ end
 
     The key holds nothing: `GetAsync` answers `nil`. A player who joins again starts from the defaults.
 
-An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the key templates of `erasurePatterns` ([the core](../reference/api.md#the-core)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
+An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the key templates of `erasurePatterns` ([the core](../reference/api.md#kuraerasurepatterns)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
 
 ## From an Open Cloud task
 
