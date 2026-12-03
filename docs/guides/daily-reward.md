@@ -37,9 +37,9 @@ end
 === "Answer"
 
     ```lua
-    -- The first claim of the day: one result per step, in order (`claim` returns no value),
+    -- The first claim of the day: the results of the steps (neither returns one),
     -- and in `data` the value each step left in its slice.
-    { ok = true, value = { [2] = 100 }, data = { { lastDay = 20833 }, { balance = 100 } } }
+    { ok = true, value = {}, data = { { lastDay = 20833 }, { balance = 100 } } }
     -- A second claim the same day: nothing changed, and `step` says which step refused.
     {
         ok = false,
