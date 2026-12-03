@@ -5,8 +5,9 @@
 -- the last assignment only.
 --
 -- Kept across instances on purpose: the modules of two stores share nothing else. Keyed by the
--- window and weak, so nothing is kept for a server no one holds, and two servers of a test world
--- never meet.
+-- window and weak, and each list weak in its values too: a module reaches the window through its
+-- host, so a strong list would keep its own key alive, and a bench worker would keep every server
+-- it ever ran. Two servers of a test world never meet.
 local ReceiptTypes = require("./ReceiptTypes")
 
 local byServer: { [unknown]: { ReceiptTypes.Context } } = {}

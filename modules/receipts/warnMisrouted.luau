@@ -13,7 +13,8 @@ local function warnMisrouted(context: ReceiptTypes.Context, receipt: ReceiptType
     if others == nil then
         return
     end
-    for _, other in others do
+    -- `pairs`: a weak list may have lost a module whose store is gone.
+    for _, other in pairs(others) do
         if other ~= context and other.grants[receipt.ProductId] ~= nil then
             local handler = other.store.nameOf(receipt.PlayerId).store
             local called = context.store.nameOf(receipt.PlayerId).store

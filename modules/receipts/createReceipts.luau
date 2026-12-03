@@ -64,9 +64,11 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
     -- wrong one (`warnMisrouted`).
     local window = host.services.writes
     if window ~= nil then
-        local mates = serverReceipts[window] or {}
-        serverReceipts[window] = mates
-        table.insert(mates, context)
+        if serverReceipts[window] == nil then
+            serverReceipts[window] = {}
+            setmetatable(serverReceipts[window], { __mode = "v" })
+        end
+        table.insert(serverReceipts[window], context)
     end
 
     host.register({
