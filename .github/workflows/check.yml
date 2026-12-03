@@ -143,7 +143,7 @@ jobs:
             exit 0
           fi
           failed=0
-          for adapter in kura kura-unlocked profilestore naive-modules; do
+          for adapter in kura kura-unfrozen profilestore naive-modules; do
             if ! grep -Eq "^\s+(\[\"$adapter\"\]|$adapter) = function" bench/adapters/adapterFactories.luau; then
               echo "::notice::no adapter $adapter on this branch: skipped"
               continue
