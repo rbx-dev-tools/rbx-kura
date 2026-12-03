@@ -3,7 +3,7 @@
 -- at its bound with entries of the stored shape the module's types give: 500 purchase ids, the
 -- partners `sent` and `applied` keep with their floors, a full outbox, inbox and `parked`, 100
 -- pending orders of the largest size allowed, 500 done and 50 refused, a hold, a prepared
--- transaction of four participants with 20 outcomes, slots, 50 items on the ground, and the zones bounded by the game's catalogue at the counts
+-- transaction of four participants with 20 outcomes, 50 items on the ground, and the zones bounded by the game's catalogue at the counts
 -- `OverheadFormat` states. Arguments of gifts are those of the hour (`{ amount }`): the inbox
 -- bounds the count of its entries, not their size. Pure.
 local DropFormat = require("../../modules/drops/DropFormat")
@@ -16,8 +16,6 @@ local OrdersTypes = require("../../modules/orders/OrdersTypes")
 local OverheadFormat = require("./OverheadFormat")
 local ReceiptFormat = require("../../modules/receipts/ReceiptFormat")
 local RecordTypes = require("../../src/core/record/RecordTypes")
-local RecordsFormat = require("../../src/core/records/RecordsFormat")
-local RecordsTypes = require("../../src/core/records/RecordsTypes")
 local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local asTable = require("../../src/libraries/asTable")
@@ -150,11 +148,6 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
             { kind = "Swords.drop", args = { id = string.format("sword-%08x", n) } }
     end
     meta.ground = ground
-    local index: RecordsTypes.Index = {}
-    for n = 1, RecordsFormat.DEFAULT_MAX_SLOTS do
-        index[string.format("u%d.s%d", OverheadFormat.PLAYER, n)] = { state = "ready", order = n }
-    end
-    meta[RecordsFormat.INDEX_ZONE] = index
     return record
 end
 

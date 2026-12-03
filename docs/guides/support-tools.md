@@ -10,27 +10,6 @@ An admin resets a player to the defaults with `resetAsync`, and a request to era
 ```luau
 -- Yields. Call it from the tool or the webhook handler that receives the request.
 local function erasePlayer(store: Kura.Store, userId: number): string
-    -- The profile lists the player's slots and member records, which go first: erasing it without
-    -- having read that list would leave them behind for ever.
-    local taken: Kura.Session? = nil
-    if store.sessionOf(userId) == nil then
-        local loaded = store.loadAsync(userId, nil, "quiet")
-        if loaded.ok then
-            taken = loaded.value
-        elseif loaded.reason ~= "Erased" then
-            return `Not erased: the profile did not load ({loaded.reason}), so nothing was erased.`
-        end
-        -- "Erased": an earlier run stopped on the profile, which it erases after every other record.
-    end
-    for _, listed in store.listRecords(userId) do
-        local erased = store.eraseAsync(listed.id)
-        if not erased.ok then
-            if taken ~= nil then
-                store.releaseAsync(taken) -- the player is not kept waiting for this tool
-            end
-            return `Not erased: {erased.reason}, try again later.`
-        end
-    end
     local erased = store.eraseAsync(userId)
     if not erased.ok then
         return `Not erased: {erased.reason}, try again later.` -- "Held": playing on another server
@@ -69,9 +48,7 @@ end
 
     The key holds nothing: `GetAsync` answers `nil`. A player who joins again starts from the defaults.
 
-A player's slots and member records are erased before the profile, which lists them. When the profile does not load (`Held`, `ReadFailed`, `NewerData`, `Corrupt`...), the recipe erases nothing and says why: erasing the profile alone would leave those records behind for ever. Fix the cause and run it again (a newer build for `NewerData`, [a repair](#repair-a-corrupt-record) for `Corrupt`). A run that stopped half way is finished by the next one.
-
-An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the templates of `generateErasureTemplates` ([Several records per player](../reference/api.md#several-records-per-player)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
+An erasure writes the erasure mark first, so a server that still believes it holds the record cannot write it back, then removes the key. Roblox's automatic erasure stays the first path: declare the key templates of `erasurePatterns` ([the core](../reference/api.md#the-core)); `eraseAsync` is for what a template cannot reach and for the `RightToErasureRequest` webhook.
 
 ## From an Open Cloud task
 
@@ -153,7 +130,7 @@ end
 
 ## Export a player's data
 
-A request to see one's data is answered with `exportAsync`: every record of the player, the profile then the slots and member records it lists, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the serializers decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
+A request to see one's data is answered with `exportAsync`: the record of the player, the profile, each slice in its stored form, the plain tables a data store keeps, so `HttpService:JSONEncode` takes it whatever the serializers decode to. It reads and never takes: the player may be playing on any server, and a record held elsewhere gives what that server last saved.
 
 <!-- example: recipes/exportOnRequest -->
 ```luau

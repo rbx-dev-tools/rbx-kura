@@ -4,7 +4,7 @@ local NamingTypes = require("../naming/NamingTypes")
 local ResultTypes = require("../../ResultTypes")
 
 -- What one record of an export is: "found", with its slices; "absent", its key holds nothing (a
--- slot listed while it was being created, or a key removed); "refused", it could not be read or
+-- new player, or a key removed); "refused", it could not be read or
 -- decoded, and `reason` says why, as a load or a view would.
 export type ExportStatus = "found" | "absent" | "refused"
 
@@ -20,8 +20,7 @@ export type ExportedRecord = {
     detail: string?,
 }
 
--- Every record of a player (a data-access request, X5): the profile first, then the slots and
--- member records its index lists, in the order they were created.
+-- Every record of a player (a data-access request, X5): the profile, the one record of a player.
 export type PlayerExport = { userId: number, records: { ExportedRecord } }
 
 -- One version a record's key keeps (X2): its name, when it was made, in milliseconds since the
@@ -33,6 +32,12 @@ export type RecordVersion = { version: string, createdMs: number, deleted: boole
 -- which alone lets a key that holds nothing now be restored (X2, X5): Roblox's automatic erasure
 -- leaves no mark.
 export type RestoreOptions = { notErased: boolean? }
+
+-- What the fence of an erasure found in the key (`fenceRecord`).
+export type Fenced = "Fenced" | "Absent" | "Held" | "Busy" | "Failed"
+
+-- What the write of a repair found in the key (`repairCorruptRecord`).
+export type RepairSeen = "Repaired" | "Absent" | "NotCorrupt"
 
 -- The calls of an instance for an admin command (`createToolsApi`).
 export type ToolsApi = {

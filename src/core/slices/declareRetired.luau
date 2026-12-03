@@ -18,9 +18,9 @@ local function declareRetired(
     local key = definition.key
     local fields: { [unknown]: unknown } = asTable(definition) or {}
     for name in fields do
-        if name ~= "key" and name ~= "serializer" and name ~= "migrations" and name ~= "kind" then
+        if name ~= "key" and name ~= "serializer" and name ~= "migrations" then
             error(
-                `the retired slice "{tostring(key)}" has the field "{tostring(name)}": it takes key, kind, serializer and migrations`,
+                `the retired slice "{tostring(key)}" has the field "{tostring(name)}": it takes key, serializer and migrations`,
                 0
             )
         end
@@ -28,7 +28,6 @@ local function declareRetired(
     checkNewKey(registry, key, site)
     local retired: SliceTypes.Retired = {
         key = key,
-        kind = definition.kind,
         site = site,
         migrations = checkSteps(key, definition.migrations),
         serializers = serializerList(key, definition.serializer),

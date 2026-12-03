@@ -20,7 +20,7 @@ export type Reason =
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
-    | "Duplicate" -- the id is there already: a slot that exists (`createRecordAsync`), an order (orders)
+    | "Duplicate" -- the id is there already: an order (orders)
     | "SeveralRecords" -- the steps of `applyAll` name more than one record
     | "Raised" -- game code raised; `detail` is the `Failure` with its traceback
     | "Yielded" -- game code yielded where it must not (A12)
@@ -42,11 +42,9 @@ export type Reason =
     | "Left" -- the player left before their record was loaded (`waitForLoadAsync`)
     -- The core, on a view (A17).
     | "ReadFailed" -- the one read of a view raised or gave no answer in time: nothing was kept
-    -- The core, on the records of a player (N7, N8).
-    | "WrongKind" -- the slice belongs to another kind of record, or the kind is not declared
-    | "NotListed" -- the index of the player's profile has no ready entry for the record
-    | "TooMany" -- the player has as many records of that kind as the game allows; also a record
-    -- that holds as many items on the ground as it keeps (drops), `detail` saying which
+    -- The modules, on a bound of a record (E7).
+    | "TooMany" -- a record holds as many items on the ground (drops) or orders (orders) as it
+    -- keeps, `detail` saying which
     -- The core, on a teleport (E9); `TeleportRefusal` says which reasons `teleportAsync` answers.
     | "SaveFailed" -- the write that saves and releases did not land: the session goes on
     | "SaveUnknown" -- that write may have landed: read-only until the next write tells
@@ -86,7 +84,6 @@ export type BlockReason = "Busy" | "Closed" | "OnHold" | "Limited"
 export type UpdateReason =
     "NotLoaded"
     | "Releasing"
-    | "WrongKind"
     | "Busy"
     | "Closed"
     | "OnHold"
@@ -118,8 +115,8 @@ export type AcquireReason =
     | "OtherMode"
     | "Held"
     | "Unresolved"
--- `loadAsync`: an acquisition's reasons, and a slot or member record the profile does not list.
-export type LoadReason = AcquireReason | "WrongKind" | "NotLoaded" | "NotListed"
+-- `loadAsync`: an acquisition's reasons.
+export type LoadReason = AcquireReason | "NotLoaded"
 -- `waitForLoadAsync`: what the load it waits for refused with, the player who left, a time limit.
 export type WaitReason = LoadReason | "Left"
 -- `viewAsync` (A17): a load's reasons on what the one read found, the read budget, a failed read.
@@ -135,22 +132,10 @@ export type ViewReason =
     | "UnknownKeys"
     | "Erased"
     | "OtherMode"
--- `createRecordAsync` (N7): the profile, the index, the quota, and the load of the new record.
-export type CreateRecordReason = LoadReason | "Busy" | "Duplicate" | "TooMany" | "Raised" | "SaveFailed" | "SaveUnknown"
--- `deleteRecordAsync` (N7).
-export type DeleteRecordReason =
-    "WrongKind"
-    | "Closing"
-    | "NotLoaded"
-    | "Busy"
-    | "NotListed"
-    | "Raised"
-    | "SaveFailed"
-    | "SaveUnknown"
 -- `resetAsync` (A28): a quiet load and a release when no session is held here.
-export type ResetReason = AcquireReason | "WrongKind" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
+export type ResetReason = AcquireReason | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown"
 -- `eraseAsync` (X5).
-export type EraseReason = AcquireReason | "WrongKind" | "Busy" | "SaveFailed" | "SaveUnknown"
+export type EraseReason = AcquireReason | "Busy" | "SaveFailed" | "SaveUnknown"
 -- `readQuarantineAsync` (I4).
 export type QuarantineReason = "Closing" | "ReadFailed"
 -- `repairCorruptAsync` (I4).
@@ -160,7 +145,7 @@ export type ExportReason = "Closing" | "MigrationFailed"
 -- `listVersionsAsync` (X2).
 export type VersionsReason = "Closing" | "ReadFailed"
 -- `restoreAsync` (X2): a quiet load, the version read, and a release.
-export type RestoreReason = AcquireReason | "WrongKind" | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
+export type RestoreReason = AcquireReason | "Invalid" | "Busy" | "SaveFailed" | "SaveUnknown"
 
 -- The answer of every call that can be refused, for the core and for every module (A6). The
 -- match is on `reason`, never on the table: the old solver narrows a tag and not a table.
@@ -200,8 +185,7 @@ export type Failure = LibraryTypes.Failure
 --              operation declared, which the erased step cannot carry
 --   "failed"   game code raised or yielded (`Raised`, `Yielded`): the failure, with its stack
 --   "invalid"  the slice refused the new value (`Invalid`, `TooLarge`): what is wrong, in words
---   "rule"     a rule refused the step before it ran: an `allow` hook, or a slice of another
---              kind of record (`WrongKind`); `reason` says which
+--   "rule"     a rule refused the step before it ran: an `allow` hook; `reason` says which
 -- Each member has its own shape, so both solvers keep `kind` a literal; a match on it ends with
 -- `exhaustiveMatch(cause.kind)`.
 export type StepCause =

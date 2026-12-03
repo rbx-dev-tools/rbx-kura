@@ -20,7 +20,6 @@ local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
 local findNewerData = require("../slices/findNewerData")
-local kindOf = require("../naming/kindOf")
 local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -143,7 +142,7 @@ local function saveSession(
             versions = versions,
             serializers = serializers,
             isNewerData = function(meta: RecordTypes.Meta): boolean
-                return findNewerData(context.slices, meta, kindOf(session.id)) ~= nil
+                return findNewerData(context.slices, meta) ~= nil
             end,
             removed = session.removed,
             release = release,

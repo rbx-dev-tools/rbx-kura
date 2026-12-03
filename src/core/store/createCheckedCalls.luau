@@ -10,10 +10,8 @@ local answerLoadRefused = require("../session/answerLoadRefused")
 local createAdminApi = require("./createAdminApi")
 local createToolsApi = require("../tools/createToolsApi")
 local createViews = require("../view/createViews")
-local loadRefusal = require("../records/loadRefusal")
 local loadSession = require("../session/loadSession")
 local narrowResult = require("../../libraries/narrowResult")
-local releaseOwned = require("../records/releaseOwned")
 local teleportSession = require("../session/teleportSession")
 local unexpectedReason = require("./unexpectedReason")
 local waitForLoadAsync = require("../session/waitForLoad")
@@ -23,8 +21,7 @@ type Result<R> = KuraTypes.Result<R>
 
 local function createCheckedCalls(
     context: SessionTypes.Context,
-    saveAsync: (id: Id) -> KuraTypes.SaveOutcome,
-    records: StoreTypes.RecordsCalls
+    saveAsync: (id: Id) -> KuraTypes.SaveOutcome
 ): StoreTypes.CheckedCalls
     local unexpected = unexpectedReason(context)
     local admin = createAdminApi(context, saveAsync)
@@ -32,11 +29,6 @@ local function createCheckedCalls(
     local views = createViews(context)
 
     local function loadAny(id: Id, cancelled: (() -> boolean)?, mode: KuraTypes.LoadMode?): Result<KuraTypes.Session>
-        local refused: KuraTypes.Reason? = loadRefusal(context, id, mode or "ask")
-        if refused ~= nil then
-            answerLoadRefused(context, id, refused, false)
-            return { ok = false, reason = refused }
-        end
         local session, reason: KuraTypes.Reason?, detail: string? = loadSession(context, id, cancelled, mode or "ask")
         if session == nil then
             answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled(), detail)
@@ -46,15 +38,6 @@ local function createCheckedCalls(
     end
 
     local function teleport(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
-        if
-            context.kinds ~= nil
-            and type(id) == "number"
-            and context.held[id] ~= nil
-            and not releaseOwned(context, id, "Teleported")
-        then
-            -- A slot or a member record of the player did not save: nobody is sent (N7).
-            return { ok = false, reason = "SaveFailed" }
-        end
         return teleportSession(context, id, send, cancelled)
     end
 
@@ -89,22 +72,6 @@ local function createCheckedCalls(
                 waited,
                 ReasonFormat.WAIT,
                 "waitForLoadAsync",
-                unexpected
-            )
-        end,
-        createRecordAsync = function(id: Id)
-            return narrowResult<<KuraTypes.Session, KuraTypes.CreateRecordReason>>(
-                records.createRecordAsync(id),
-                ReasonFormat.CREATE_RECORD,
-                "createRecordAsync",
-                unexpected
-            )
-        end,
-        deleteRecordAsync = function(id: Id)
-            return narrowResult<<nil, KuraTypes.DeleteRecordReason>>(
-                records.deleteRecordAsync(id),
-                ReasonFormat.DELETE_RECORD,
-                "deleteRecordAsync",
                 unexpected
             )
         end,

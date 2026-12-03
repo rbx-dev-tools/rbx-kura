@@ -3594,6 +3594,10 @@ kicks with `loadFailed`), and `checkManifest` answers `Unchecked` without a retr
 
 ### 29.3 Several records per player: slots and member records (N7, N8, N6)
 
+**Removed 03/12 by the owner**: a player has one record, the profile; slots, member records,
+`kinds`, the index and the members of a world are gone from the code (N7, N8). This section and
+29.3.1 are history.
+
 **The question.** A save slot is "player × slot name"; a player's record inside a world is
 "player × world id". Both are a second record of a player, so they get one design. What decides
 it is erasure (section 0 of the requirements): a key template is a static string around
@@ -3707,6 +3711,8 @@ cases `storePerPlayer` and `erasureTemplates`, and a role that creates, releases
 deletes a slot across two servers.
 
 #### 29.3.1 As built, and the members of a world
+
+**Removed 03/12 by the owner** (history, see 29.3).
 
 The code is in `src/core/naming` and `src/core/records`. What it adds to the plan above, and
 where it differs:

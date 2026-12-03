@@ -16,7 +16,6 @@
 -- `v<m>.json` files are the history `checkMigrations` replays; this test does not compare them.
 -- A retired slice writes nothing (it has no samples) but its kept files are checked. Raises once,
 -- with every failure.
-local NamingTypes = require("../core/naming/NamingTypes")
 local SliceTypes = require("../core/slices/SliceTypes")
 local TestingTypes = require("./TestingTypes")
 local checkSerializerFile = require("./checkSerializerFile")
@@ -69,7 +68,6 @@ local function snapshot(options: TestingTypes.SnapshotOptions)
         -- Every key of `sliceKeys` is declared in the registry.
         local lists = listsOf(registry, key) :: SliceTypes.Lists
         local entry = registry.slices[key]
-        local kind: NamingTypes.RecordKind = lists.kind or "player"
         local folder = `{options.folder}/{key}`
         local found = sliceFiles(files, folder)
         local newest, version = #lists.serializers, #lists.migrations
@@ -117,7 +115,7 @@ local function snapshot(options: TestingTypes.SnapshotOptions)
                 slice = key,
                 version = version,
                 serializer = newest,
-                others = othersOf(registry, key, kind),
+                others = othersOf(registry, key),
                 stored = stored,
             })
         end

@@ -10,27 +10,16 @@ export type Context = {
 
 -- The names a game may choose for the stores the core derives from `storeName` (N3), each the
 -- full name used as is, with the character rule of `storeName`: `world`, the records of worlds;
--- `quarantine`, the copies of records a load refused as corrupt (I4), kept for an operator;
--- `own`, the start of the store of one player's slots and member records, which `buildName`
--- closes with the user id (N7). A kind left out keeps `<storeName>.<kind>`.
-export type StoreNames = { world: string?, quarantine: string?, own: string? }
+-- `quarantine`, the copies of records a load refused as corrupt (I4), kept for an operator. A kind
+-- left out keeps `<storeName>.<kind>`.
+export type StoreNames = { world: string?, quarantine: string? }
 
--- The kinds of records (N7): a player's profile, a world, a save slot of a player, and what a
--- player has in one world (a member record). A slot and a member record live in the player's own
--- store, so one data store template erases them all (N6).
-export type RecordKind = "player" | "world" | "slot" | "member"
+-- The kinds of records: a player's profile and a world. One record per player (the kinds of
+-- records beyond them, slots and member records, were removed on 2026-12-03 by the owner).
+export type RecordKind = "player" | "world"
 
--- What a record is about. `idOf` turns it into the id the API takes, `subjectOf` back.
-export type Subject =
-    { kind: "player", userId: number }
-    | { kind: "world", id: string }
-    | { kind: "slot", userId: number, slot: string }
-    | { kind: "member", userId: number, world: string }
-
--- The templates a game declares for Roblox's automatic erasure (N6, requirements section 0): key
--- templates (a store and a key holding `{UserId}`), and data store templates (a store name
--- holding `{UserId}`, every key of such a store).
-export type ErasureTemplates = { keys: { Name }, stores: { string } }
+-- What a record is about: `subjectOf` reads it from the id the API takes.
+export type Subject = { kind: "player", userId: number } | { kind: "world", id: string }
 
 export type Name = { store: string, key: string }
 

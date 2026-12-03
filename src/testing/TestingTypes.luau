@@ -146,30 +146,4 @@ export type NotesPlugin = {
     ended: { string },
 }
 
--- The slices of `createRecordsGame` (N7): coins in a profile, a build in a slot, a plot score in
--- a member record.
-export type RecordsCoins = { balance: number }
-export type RecordsBuild = { blocks: number }
-export type RecordsPlot = { score: number }
-
--- A game with several records per player, for the specs of the core (`createRecordsGame`).
-export type RecordsGame = {
-    store: KuraTypes.Store,
-    coins: KuraTypes.Slice<RecordsCoins>,
-    build: KuraTypes.Slice<RecordsBuild>,
-    plot: KuraTypes.Slice<RecordsPlot>,
-    -- The id of a slot and of a member record of a player.
-    slot: (userId: number, slot: string) -> KuraTypes.Id,
-    member: (userId: number, world: string) -> KuraTypes.Id,
-    -- Runs a call that may yield in its own thread. Returns the function that gives its result,
-    -- nil while it is still running.
-    start: <R>(call: () -> R) -> () -> R?,
-    -- What the key of a record holds, and one zone of its `meta`, as stored.
-    storedKey: (id: KuraTypes.Id) -> unknown,
-    storedZone: (id: KuraTypes.Id, zone: string) -> unknown,
-}
-
--- The kinds `createRecordsGame` declares, two slots and fifty member records when not given.
-export type RecordsKinds = { slot: { maxSlots: number? }?, member: { maxRecords: number? }? }
-
 return nil

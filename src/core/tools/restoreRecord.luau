@@ -23,21 +23,19 @@
 --      the index, so a restore grants no purchase a second time.
 --      The epoch went up with the load. Then the release, whose save is the answer.
 local KuraTypes = require("../../KuraTypes")
-local NamingTypes = require("../naming/NamingTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local ToolTypes = require("./ToolTypes")
 local decodeView = require("../view/decodeView")
 local deepCopy = require("../../libraries/deepCopy")
-local inFlight = require("../records/inFlight")
-local kindOf = require("../naming/kindOf")
-local loadRefusal = require("../records/loadRefusal")
+local inFlight = require("./inFlight")
 local loadSession = require("../session/loadSession")
 local nameRecord = require("../naming/nameRecord")
 local readKey = require("./readKey")
-local releaseHere = require("../records/releaseHere")
+local releaseHere = require("./releaseHere")
 local replaceSlices = require("../store/replaceSlices")
 local sealOrRefuse = require("../session/sealOrRefuse")
+local subjectOf = require("../naming/subjectOf")
 
 type Result = KuraTypes.Result<KuraTypes.SaveOutcome>
 
@@ -65,8 +63,7 @@ local function restoreRecord(
     atMs: number,
     options: ToolTypes.RestoreOptions?
 ): Result
-    local kind: NamingTypes.RecordKind? = kindOf(id)
-    if kind == nil then
+    if subjectOf(id) == nil then
         error(`restoreAsync: {tostring(id)} is not the id of a record`, 0)
     elseif type(atMs) ~= "number" or atMs ~= atMs or atMs < 0 or atMs == math.huge then
         error(`restoreAsync: the time is in milliseconds since the Unix epoch, got {tostring(atMs)}`, 0)
@@ -77,10 +74,6 @@ local function restoreRecord(
         return refuse("Held", "this server holds the record: release it first")
     elseif sealOrRefuse(context, `the first restore, of {id}`) then
         return refuse("MigrationFailed", "the declarations of the slices cannot work together")
-    end
-    local wrong: KuraTypes.Reason? = loadRefusal(context, id, "quiet")
-    if wrong ~= nil then
-        return refuse(wrong, nil)
     end
     local services = context.services
     local dataStores = services.dataStores
@@ -113,7 +106,7 @@ local function restoreRecord(
         end
         old = version
     end
-    local decoded = decodeView(context.slices, context.mode, old, kind)
+    local decoded = decodeView(context.slices, context.mode, old)
     if decoded.kind == "absent" then
         return refuse("Invalid", "the key held nothing at that time")
     elseif decoded.kind == "refused" then

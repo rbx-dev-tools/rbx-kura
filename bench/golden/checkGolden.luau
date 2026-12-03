@@ -1,7 +1,7 @@
 -- Loads one golden case on the golden build of today (requirement A35): its keys put in a new
--- memory world, the profile loaded (past the lease of a crashed server when it is held), the
--- world when the case has members, then every record a read names. Answers the problems: a load
--- refused, a value that lost something (`findLost`), a record no longer listed, a failure reported.
+-- memory world, the profile loaded (past the lease of a crashed server when it is held), then
+-- every record a read names. Answers the problems: a load refused, a value that lost something
+-- (`findLost`), a failure reported.
 local GoldenFormat = require("./GoldenFormat")
 local GoldenTypes = require("./GoldenTypes")
 local KuraTypes = require("../../src/KuraTypes")
@@ -20,10 +20,6 @@ local function readSlice(golden: GoldenTypes.Golden, id: KuraTypes.Id, slice: st
         return store.read(id, golden.settings)
     elseif slice == "badge" then
         return store.read(id, golden.badge)
-    elseif slice == "build" then
-        return store.read(id, golden.build)
-    elseif slice == "plot" then
-        return store.read(id, golden.plot)
     elseif slice == "level" then
         local level = golden.level
         return if level ~= nil then store.read(id, level) else nil
@@ -62,27 +58,6 @@ local function checkGolden(case: GoldenTypes.Case): { string }
         end
     end
     load(GoldenFormat.PLAYER)
-    if #case.members > 0 then
-        load(GoldenFormat.WORLD)
-        local members: { number } = {}
-        for _, member in store.listMembers(GoldenFormat.WORLD) do
-            table.insert(members, member.userId)
-        end
-        for _, userId in case.members do
-            if table.find(members, userId) == nil then
-                table.insert(problems, `{case.name}: {userId} is no longer a member of the world`)
-            end
-        end
-    end
-    local listed: { string } = {}
-    for _, record in store.listRecords(GoldenFormat.PLAYER) do
-        table.insert(listed, tostring(record.id))
-    end
-    for _, id in case.listed do
-        if table.find(listed, id) == nil then
-            table.insert(problems, `{case.name}: {id} is no longer listed by the profile`)
-        end
-    end
     for _, read in case.reads do
         local id: KuraTypes.Id = tonumber(read.id) or read.id
         load(id)

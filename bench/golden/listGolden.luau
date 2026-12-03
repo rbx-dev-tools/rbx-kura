@@ -11,16 +11,7 @@ local function asCase(decoded: unknown, path: string): GoldenTypes.Case
     local fields = asTable(decoded)
     local keys = if fields ~= nil then asTable(fields.keys) else nil
     local reads = if fields ~= nil then asTable(fields.reads) else nil
-    local listed = if fields ~= nil then asTable(fields.listed) else nil
-    local members = if fields ~= nil then asTable(fields.members) else nil
-    if
-        fields == nil
-        or type(fields.name) ~= "string"
-        or keys == nil
-        or reads == nil
-        or listed == nil
-        or members == nil
-    then
+    if fields == nil or type(fields.name) ~= "string" or keys == nil or reads == nil then
         error(`{path} is not a golden case`, 0)
     end
     local case: GoldenTypes.Case = {
@@ -28,8 +19,6 @@ local function asCase(decoded: unknown, path: string): GoldenTypes.Case
         about = if type(fields.about) == "string" then fields.about else "",
         keys = {},
         reads = {},
-        listed = {},
-        members = {},
     }
     for _, entry in keys do
         local key = asTable(entry)
@@ -44,14 +33,6 @@ local function asCase(decoded: unknown, path: string): GoldenTypes.Case
             error(`{path} holds a read with no id or no slice`, 0)
         end
         table.insert(case.reads, { id = read.id, slice = read.slice, value = read.value })
-    end
-    for _, id in listed do
-        table.insert(case.listed, tostring(id))
-    end
-    for _, userId in members do
-        if type(userId) == "number" then
-            table.insert(case.members, userId)
-        end
     end
     return case
 end

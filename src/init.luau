@@ -27,15 +27,12 @@ local containsBuffer = require("@self/libraries/containsBuffer")
 local createRobloxServices = require("@self/core/services/createRobloxServices")
 local createStore = require("@self/core/store/createStore")
 local erasurePatterns = require("@self/core/naming/erasurePatterns")
-local generateErasureTemplates = require("@self/core/naming/generateErasureTemplates")
-local idOf = require("@self/core/naming/idOf")
 local loadTesting = require("@self/core/store/loadTesting")
 local parseName = require("@self/core/naming/parseName")
 local perItem = require("@self/core/slices/perItem")
 local pluginSurface = require("@self/core/plugin/pluginSurface")
 local readPagesAsync = require("@self/libraries/readPages")
 local serializers = require("@self/serializers/serializers")
-local subjectOf = require("@self/core/naming/subjectOf")
 
 export type Store = KuraTypes.Store
 export type Config = KuraTypes.Config
@@ -58,8 +55,6 @@ export type AcquireReason = KuraTypes.AcquireReason
 export type LoadReason = KuraTypes.LoadReason
 export type WaitReason = KuraTypes.WaitReason
 export type ViewReason = KuraTypes.ViewReason
-export type CreateRecordReason = KuraTypes.CreateRecordReason
-export type DeleteRecordReason = KuraTypes.DeleteRecordReason
 export type ResetReason = KuraTypes.ResetReason
 export type EraseReason = KuraTypes.EraseReason
 export type QuarantineReason = KuraTypes.QuarantineReason
@@ -126,16 +121,12 @@ export type RobloxEngine = ServiceTypes.RobloxEngine
 export type RobloxOptions = ServiceTypes.RobloxOptions
 export type LoadMode = KuraTypes.LoadMode
 export type Name = NamingTypes.Name
-export type Subject = KuraTypes.Subject
 export type RecordKind = KuraTypes.RecordKind
-export type ListedRecord = KuraTypes.ListedRecord
 export type PlayerExport = KuraTypes.PlayerExport
 export type ExportedRecord = KuraTypes.ExportedRecord
 export type ExportStatus = KuraTypes.ExportStatus
 export type RecordVersion = KuraTypes.RecordVersion
 export type RestoreOptions = KuraTypes.RestoreOptions
-export type Member = KuraTypes.Member
-export type ErasureTemplates = NamingTypes.ErasureTemplates
 export type StoreNames = NamingTypes.StoreNames
 -- What a module builds on beyond the types above (design 11.1): a module is a package of its own
 -- that names the core's types through this entry, as a third-party plug-in would.
@@ -173,12 +164,6 @@ return {
     parseName = parseName,
     -- The key patterns to declare for Roblox's automatic erasure, from the store names used (N6).
     erasurePatterns = erasurePatterns,
-    -- Every template to declare for Roblox's automatic erasure: the key templates of the profiles
-    -- and one data store template per store of players, for their slots and member records (N6, N7).
-    generateErasureTemplates = generateErasureTemplates,
-    -- Between a subject (a profile, a world, a slot, a member record) and the id the calls take (N7).
-    idOf = idOf,
-    subjectOf = subjectOf,
     -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
     -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).

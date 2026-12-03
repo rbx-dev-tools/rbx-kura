@@ -8,7 +8,6 @@ local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
 local OperationTypes = require("../operations/OperationTypes")
 local RecordTypes = require("../record/RecordTypes")
-local RecordsTypes = require("../records/RecordsTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SliceTypes = require("../slices/SliceTypes")
 
@@ -294,11 +293,6 @@ export type Context = {
     noAccess: (message: string) -> string?,
     -- Where an error of a listener or of a resumed thread goes.
     raise: (message: string) -> (),
-    -- The kinds of records the game declares (N7), nil when it declares none: the index and the
-    -- members zones then do not exist. The ids of the records whose creation or deletion runs on
-    -- this server now, which the completion of an index leaves alone (N8).
-    kinds: RecordsTypes.Kinds?,
-    recordsBusy: { [number | string]: boolean }?,
     -- The health of the data stores as this instance sees them (A32): every data store call is
     -- told to it (`tellCall`). Set once the signals exist.
     health: HealthTypes.Monitor?,
@@ -312,9 +306,8 @@ export type Read = { value: unknown, info: ServiceTypes.KeyInfo? }
 
 -- How write 1 of a load under `freshOnJoin` clears the slices of the record it takes (design
 -- 35.4): "handoff", a player's profile, cleared unless its release was a teleport's, and then
--- stamped with `visit`, the session id of this load; "visit", a slot or a member record,
--- cleared unless it started fresh in `visit`, the visit of the profile this server holds.
-export type FreshRule = { by: "handoff" | "visit", visit: string }
+-- stamped with `visit`, the session id of this load.
+export type FreshRule = { by: "handoff", visit: string }
 
 export type AcquireInput = {
     -- Made before the first call and kept for every retry.

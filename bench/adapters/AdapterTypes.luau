@@ -158,8 +158,6 @@ export type Library = {
     -- Optional capability `view`: reads a player's record without a session, never writing it,
     -- whoever holds it (requirement A17). Yields.
     view: ((userId: number) -> ViewAnswer)?,
-    -- The records of a player beyond the profile (capability `records`).
-    records: GameTypes.RecordsPort?,
     -- Capability `shared`: the shared values of the test game (P6).
     shared: SharedPort?,
 }
@@ -278,27 +276,10 @@ export type Adapter = {
     -- has one: a key left there at rest is a transaction nobody finished (T6).
     decisions: string?,
     tools: Tools,
-    -- Capability `records` (N7, N8): where the records beyond the profile are kept, and how to
-    -- read the index of a profile and the members of a world, for the invariants of N8.
-    records: RecordsLayout?,
     -- Capability `shared` (P6): where the shared values are kept, for `checkShared`.
     shared: SharedLayout?,
     -- Starts the library on one server. It runs in a thread of that server.
     boot: (server: WorldTypes.Server, options: BootOptions) -> Library,
-}
-
--- Where a library keeps the records of a player beyond the profile (N7), and how its index and
--- its members read (N8), each entry with its state.
-export type RecordsLayout = {
-    ownStore: (userId: number) -> string,
-    -- The key of a world record in `world.store`.
-    worldKey: (worldId: string) -> string,
-    -- The world of a key of a player's own store; nil for a slot.
-    worldOf: (key: string) -> string?,
-    -- By key of the player's own store.
-    index: (storedProfile: unknown) -> { [string]: string },
-    -- By user id.
-    members: (storedWorld: unknown) -> { [number]: string },
 }
 
 export type ProfileStoreOptions = {

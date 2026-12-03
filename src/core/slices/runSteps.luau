@@ -1,6 +1,6 @@
 -- Runs the steps of one load (requirements S2, S5, S6, design 30.3 step 4 and 30.4): every step of
 -- every slice above the version it stands at in `walk`, in the sealed order (`orderSteps`), on the
--- copies `walk` holds; a slice `walk` gives no position to, of another kind of record, is skipped.
+-- copies `walk` holds; a slice `walk` gives no position to is skipped.
 -- Each runs through the yield check (A12). Returns why the walk stopped, if it did, and whether it
 -- stopped on a yield; `walk` then holds what ran before.
 --
@@ -89,7 +89,7 @@ local function runSteps(
         local key, version = ref.key, ref.version
         local standing = positions[key]
         if standing == nil or version <= standing then
-            -- A slice of another kind of record than this load's (N7) has no position: skipped.
+            -- A slice with no position in this load: skipped.
             continue
         end
         local lists = listsOf(registry, key)

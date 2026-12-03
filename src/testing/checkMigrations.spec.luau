@@ -230,17 +230,7 @@ return function(spec: SpecTypes.Spec)
                 json = json,
             })
         end)
-        expect.truthy(string.find(message, "a new player record: slice coins does not survive", 1, true), message)
-    end)
-
-    spec.test("the slices of a slot are loaded as a slot record", function(expect)
-        local memory = createMemoryFiles()
-        both(memory, function(store)
-            store.slice({ key = "build", kind = "slot", default = { blocks = 0 } })
-            store.slice({ key = "coins", default = 0 })
-        end)
-        local build: { [unknown]: unknown } = asTable(json.decode(memory.contents["snapshots/build/v0.json"])) or {}
-        expect.equal(build.others, {})
+        expect.truthy(string.find(message, "a new record: slice coins does not survive", 1, true), message)
     end)
 
     spec.test("each sample is written back in the previous pair and comes back the same (S3)", function(expect)

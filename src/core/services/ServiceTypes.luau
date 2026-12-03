@@ -23,7 +23,7 @@ export type DataStore = {
     UpdateAsync: (self: DataStore, key: string, transform: Transform) -> (unknown, KeyInfo?),
     -- Only for copies outside records (the quarantine): never on a record.
     SetAsync: (self: DataStore, key: string, value: unknown) -> string,
-    -- Only for the key of a record a deletion fenced first (N8). Absent from a port that cannot
+    -- Only for the key of a record an erasure fenced first (X5). Absent from a port that cannot
     -- remove: the record then stays fenced.
     RemoveAsync: ((self: DataStore, key: string) -> (unknown, KeyInfo?))?,
 }
@@ -135,8 +135,6 @@ export type LogStep =
     | "fresh"
     -- A plain update or a collected value lowered an amount, applied in production (A3).
     | "lowered"
-    -- A slot or member record whose creation or deletion a load of the profile finished (N8).
-    | "repair"
 
 -- What a step adds to the fields of its session (X7).
 export type LogFields = {

@@ -8,7 +8,6 @@
 --
 --   `wallet step 1 reads wallet itself`
 --   `wallet step 1 reads "inventry", which is not a declared slice`
---   `wallet step 1 reads inventory, a slice of another kind of record: a move stays inside one kind`
 --   `wallet step 1 reads inventory after "coinsRenamd", which is not a label of inventory`
 --   `wallet step 1 reads inventory after its last step "coinsRenamed": the step that drops ...`
 --   `inventory step 3 drops what wallet step 1 moves, and cannot declare a way back`
@@ -41,12 +40,6 @@ local function resolve(
     local lists = listsOf(registry, source)
     if lists == nil then
         return nil, `{name} reads "{source}", which is not a declared slice`
-    end
-    local own = listsOf(registry, key)
-    local ownKind = if own ~= nil then own.kind else nil
-    if lists.kind ~= ownKind then
-        -- Each kind of record holds its own slices (N7): a move stays inside one kind.
-        return nil, `{name} reads {source}, a slice of another kind of record: a move stays inside one kind`
     end
     local steps = lists.migrations
     local retired = registry.slices[source] == nil

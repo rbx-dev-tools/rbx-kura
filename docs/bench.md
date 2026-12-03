@@ -582,7 +582,7 @@ it resolved stay counted (`preparedAtRest`).
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
 | A34 | A player who joins a server with `freshOnJoin` starts from the defaults | The first load after a join on a server whose build has the option, a teleport arrival excepted, shows no earn. What the player had is then gone on purpose, as after an erasure: the loss measure starts again there, and the transfers of that player are not judged; what a teleport keeps is judged by the loss measure (`checkFreshJoins`) |
 | N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
-| N8 | The list of a player's records is right | For a library with the capability `records`, at rest: every key of a player's own store has an entry in the index of the profile, whatever its state (`creating` and `deleting` stand for a step under way that the next load finishes); every `ready` entry has its key; every member record is listed in the members of its world (`checkRecords`) |
+| N8 | The list of a player's records is right | removed 03/12, owner |
 | - | Data lost | Progress the real player saw and that the next load, or the final state, does not have, in actions and in seconds of play |
 | CHECK | The run itself | No thread threw; every stored profile adds up from its own records |
 
@@ -632,7 +632,7 @@ capabilities without which it is not run.
 | `restartAnnounced` | E8, P4 | restart | The platform announces the restart of a server with fifty players, and the restart comes up to five minutes after the announced time: every record is saved at the announcement and again as the time nears, the players who stay keep saving, and the close releases every record. |
 | `restartAnnouncedSlowStore` | E8, E4 | restart | The same announced restart while every data store call takes one to three seconds, the restart coming within twenty seconds of the announced time: both saves still land, and the close releases every record. |
 | `fullServerRenewals` | E10, E3 |  | A server holds the records of fifty players for an hour and nobody plays: every write is a renewal, under the request budgets of a full server. |
-| `fullServerSlotRenewals` | N7, E10, E3 | records | A server holds the profile and one save slot of fifty players for an hour and nobody plays: every write is a renewal of one of two records per player. The span is marked `measure`: the share is recorded, not judged against the 35 % stated for one record, and no throttle code and every record held are still required. |
+| `fullServerSlotRenewals` | N7 | | removed 03/12, owner |
 | `reserveKept50` | E3, E6 |  | A server of fifty players whose game makes its own requests, as many writes as the default reserve of half leaves it and twice as many reads, while tools use the base of the experience and players come and go: the library never writes more than the reserve leaves it, and no request is throttled. |
 | `reserveKept100` | E3, E6 |  | The same with a hundred players and a reserve of 0.7, under which a renewal every period does not fit: the renewals stretch, within the lease. |
 | `teleportSaved` | E9, P4 | teleport | Players are teleported between three servers through the library: each is sent once their record is saved and released, and the destination loads it with no wait. |
@@ -676,7 +676,7 @@ capabilities without which it is not run.
 | `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
-| `slotLifecycle` | N7, N8 | records | Players create, switch, edit and delete save slots, join two worlds and leave them, hop between servers, and the server of a world crashes in the middle of a creation; another server takes the world over. At rest, index, members and keys agree. |
+| `slotLifecycle` | N7, N8 | | removed 03/12, owner |
 | `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
 
 The transfers module and the dropped items have scenarios of their own, with their own checks and
@@ -1286,7 +1286,6 @@ empty writes, per player and per minute of held session.
 | Scenario | Writes / player / min | Empty share | Renewal changed | Asked | Saved / player / min |
 |---|---|---|---|---|---|
 | `fullServerRenewals` (nobody plays) | 6.79 | 99.5 % | 0 | 0 | 6.75 |
-| `fullServerSlotRenewals` (two records each) | 9.58 | 99.5 % | 0 | 0 | 9.54 |
 | `reserveKept50` (players come and go, no play) | 6.95 | 93.2 % | 0 | 0 | 6.47 |
 | `reserveKept100` (renewals stretched by the reserve) | 5.85 | 94.2 % | 0 | 0 | 5.51 |
 | `changeOfServer` (test game) | 14.80 | 4.5 % | 832 | 4,297 | 0.67 |
@@ -1296,7 +1295,6 @@ empty writes, per player and per minute of held session.
 | `restartAnnounced` (test game) | 12.51 | 6.7 % | 6,000 | 36,351 | 0.84 |
 | `rapidRejoinSameServer` (test game) | 15.73 | 5.3 % | 216 | 1,379 | 0.83 |
 | `scopedIdPlayer` (test game) | 9.71 | 1.6 % | 303 | 516 | 0.15 |
-| `slotLifecycle` (test game, slots and worlds) | 20.78 | 32.2 % | 708 | 4,616 | 6.68 |
 
 Two regimes and nothing between. A held record nobody plays on writes only renewals, 6.8 a
 minute (one every 10 s less the jitter), every one of them empty. A player of the test game, who
@@ -1304,8 +1302,8 @@ acts every one to three seconds, writes 14 to 16 times a minute and about 95 % o
 change: most are saves asked for, since every move of value (gift, deposit, trade, purchase) is
 saved before it leaves (A9), and the periodic renewal almost always finds a changed slice. A
 heartbeat would save 0.15 to 0.85 writes per active player per minute, 2 to 7 % of their writes.
-The one mixed case is `slotLifecycle`, where a player holds several records (a profile, slots,
-worlds) and the play changes only some of them at a time: a third of its writes are empty.
+The one mixed case was `slotLifecycle` (removed 03/12 with N7, owner), where a third of the writes
+were empty.
 
 The test game is far busier than a real player, so the active rows are a lower bound on the share
 of a real game. For a real one, voxel-engine (read on 2026-12-02, no run): its player save holds
@@ -1381,8 +1379,8 @@ the value's JSON (requirements, section 0), through the emulation of `HttpServic
   each zone replaced by one at its bound, entries of the stored shape the module types give
   (`buildWorst`): 500 purchase ids, 20 targets in `sent` and 200 sources in `applied` with
   their floors, 20 outgoing and 100 incoming transfers, 50 parked, 100 orders of 500 bytes, 500
-  done and 50 refused summaries, a hold, a transaction of four participants and 20 outcomes, 5
-  slots, 50 items on the ground. Sequence numbers have 13 digits
+  done and 50 refused summaries, a hold, a transaction of four participants and 20 outcomes, 50
+  items on the ground. Sequence numbers have 13 digits
   (milliseconds). The zones the game's catalogue bounds are taken at stated counts: 10 gift
   products, 20 passes. The arguments of a transfer are those of the hour (`{ amount = 50 }`): the inbox bounds the count of
   its entries, not their size, so a game whose transfers carry more adds that many bytes per entry.
@@ -1395,13 +1393,13 @@ the value's JSON (requirements, section 0), through the emulation of `HttpServic
   a `ForceLoadSession` and 100 global updates of the same gift. Purchase ids are taken as 32
   characters for both libraries.
 
-Run on 2026-12-02:
+Run on 2026-12-02; the worst case run again on 2026-12-03, without the 5 slots of the index removed with N7:
 
 | Library | Case | Record | Game's slices | Library | Share of 4 MiB |
 |---|---|---:|---:|---:|---:|
 | this library | fresh | 379 | 21 | 358 | 0.009 % |
 | this library | typical | 664 | 23 | 641 | 0.015 % |
-| this library | worst | 138519 | 23 | 138496 | 3.302 % |
+| this library | worst | 137913 | 23 | 137890 | 3.288 % |
 | ProfileStore | fresh | 331 | 21 | 310 | 0.007 % |
 | ProfileStore | typical | 458 | 23 | 435 | 0.010 % |
 | ProfileStore | worst | 7617 | 23 | 7594 | 0.181 % |
@@ -1424,7 +1422,7 @@ folded the stamp of the owner's. The worst case, largest first (mission 103 brou
 | `meta.parked` | 6411 | 0.153 % | 50 entries (`PARKED_MAX_ENTRIES`) |
 | `meta.ground` | 3561 | 0.085 % | 50 items (`GROUND_MAX_ITEMS`) |
 | `meta.outbox` | 2571 | 0.061 % | 20 entries |
-| everything else | 4149 | 0.099 % | transaction, `sent` and the floors, passes, gift intents, slots, core fields |
+| everything else | 3543 | 0.084 % | transaction, `sent` and the floors, passes, gift intents, core fields |
 
 ProfileStore keeps 48 bytes less than the core in a fresh record. The core's extra bytes are
 the guarantees ProfileStore does not give: `lastSession` (E1, a save that landed and raised is

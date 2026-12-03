@@ -7,10 +7,8 @@
 -- The zones of the modules are not in `record.data`. A retired slice, which a move reads, is
 -- declared: not unknown. The search is in the order of the sorted keys, so the same record
 -- answers the same.
-local NamingTypes = require("../naming/NamingTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("./SliceTypes")
-local holdsSlice = require("./holdsSlice")
 local listsOf = require("./listsOf")
 
 local function sortedKeys(data: { [string]: unknown }): { string }
@@ -22,17 +20,12 @@ local function sortedKeys(data: { [string]: unknown }): { string }
     return names
 end
 
-local function findUnknownKeys(
-    record: RecordTypes.Record,
-    registry: SliceTypes.Registry,
-    kind: NamingTypes.RecordKind?
-): SliceTypes.UnknownKey?
+local function findUnknownKeys(record: RecordTypes.Record, registry: SliceTypes.Registry): SliceTypes.UnknownKey?
     if registry.unknownSlices ~= "refuse" then
         return nil
     end
     for _, key in sortedKeys(record.data) do
-        local lists = listsOf(registry, key)
-        if lists == nil or (kind ~= nil and not holdsSlice(lists.kind, kind)) then
+        if listsOf(registry, key) == nil then
             return { slice = key }
         end
     end

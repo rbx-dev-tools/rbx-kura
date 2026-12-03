@@ -45,8 +45,6 @@ local buildName = require("../../src/core/naming/buildName")
 local coreCapabilities = require("./coreCapabilities")
 local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
-local createCoreRecords = require("./createCoreRecords")
-local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createCoreShared = require("./createCoreShared")
 local createCoreSharedLayout = require("./createCoreSharedLayout")
 local createCoreTools = require("./createCoreTools")
@@ -64,9 +62,6 @@ local readGameData = require("../game/readGameData")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
--- The one slice of a slot and of a member record (`createCoreRecords`).
-type Counter = { count: number }
-
 type Held = {
     handle: KuraTypes.Session,
     userId: number,
@@ -123,38 +118,13 @@ local function createKuraAdapter(
             renewSeconds = options.build.renewSeconds or renewSeconds,
             freshOnJoin = if unlocked then nil else options.build.freshOnJoin,
             viewReadsPerMinute = options.viewReadsPerMinute,
-            -- Slots and member records (N7, N8): an unlocked instance holds no value and no lease,
-            -- so it keeps to profiles.
-            kinds = if unlocked
-                then nil
-                else {
-                    slot = { maxSlots = CoreAdapterFormat.MAX_SLOTS },
-                    member = { maxRecords = CoreAdapterFormat.MAX_MEMBER_RECORDS },
-                },
         })
         local gameSlice = declareCoreSlice(store, options.build)
-        -- Every server of the build declares the slices of its slots and member records, the tool
-        -- servers too, so that no instance holds a record whose slices it does not know.
-        local records = if unlocked
-            then nil
-            else createCoreRecords(
-                store,
-                store.slice<<Counter>>({
-                    key = CoreAdapterFormat.SLOT_SLICE_KEY,
-                    default = { count = 0 },
-                    kind = "slot",
-                }),
-                store.slice<<Counter>>({
-                    key = CoreAdapterFormat.MEMBER_SLICE_KEY,
-                    default = { count = 0 },
-                    kind = "member",
-                })
-            )
-        return services, store, gameSlice, declareCoreOperations(gameSlice), records
+        return services, store, gameSlice, declareCoreOperations(gameSlice)
     end
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
-        local _, store, gameSlice, operations, records = start(server, options)
+        local _, store, gameSlice, operations = start(server, options)
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -446,7 +416,6 @@ local function createKuraAdapter(
             send = if modules then modules.send else nil,
             transact = if modules then modules.transact else nil,
             drops = if modules then modules.drops else nil,
-            records = records,
             shared = shared,
         }
     end
@@ -470,7 +439,6 @@ local function createKuraAdapter(
         tamper = tamperCoreRecord,
         world = { store = buildName(naming, NamingFormat.WORLD_KIND, nil, false).store, read = readCoreWorld },
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
-        records = if unlocked then nil else createCoreRecordsLayout(naming),
         shared = if unlocked then nil else createCoreSharedLayout(naming),
         tools = if unlocked then {} else createCoreTools(naming, start),
         boot = boot,

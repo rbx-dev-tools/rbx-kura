@@ -5,7 +5,6 @@
 -- from that pair by the library's own `prepareLoad`: it must come back the same. A pair this build
 -- cannot write (below a step with no `down`, or the newest pair itself) is skipped: a save never
 -- writes it. Each failure goes to `problems`, after `where`.
-local NamingTypes = require("../core/naming/NamingTypes")
 local RecordFormat = require("../core/record/RecordFormat")
 local SliceTypes = require("../core/slices/SliceTypes")
 local TestingTypes = require("./TestingTypes")
@@ -20,7 +19,6 @@ local function checkWayBack(
     entry: SliceTypes.Entry,
     value: unknown,
     older: { SliceTypes.Pair },
-    kind: NamingTypes.RecordKind,
     json: TestingTypes.Json,
     where: string,
     problems: { string }
@@ -57,7 +55,7 @@ local function checkWayBack(
                 serializers = { [key] = pair.serializer },
             },
             zones = {},
-        }, kind)
+        })
         if not prepared.ok then
             table.insert(
                 problems,

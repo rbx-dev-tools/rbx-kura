@@ -13,16 +13,14 @@
 --   3. The quarantine copy is removed, so a later corruption is copied again. A removal that fails
 --      is warned about: the record is repaired all the same.
 local KuraTypes = require("../../KuraTypes")
-local NamingTypes = require("../naming/NamingTypes")
 local RecordFormat = require("../record/RecordFormat")
 local RecordTypes = require("../record/RecordTypes")
-local RecordsTypes = require("./RecordsTypes")
 local SessionFormat = require("../session/SessionFormat")
 local SessionTypes = require("../session/SessionTypes")
+local ToolTypes = require("./ToolTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local foldClock = require("../record/foldClock")
-local kindOf = require("../naming/kindOf")
 local nameQuarantine = require("../naming/nameQuarantine")
 local nameRecord = require("../naming/nameRecord")
 local ownerOf = require("../naming/ownerOf")
@@ -62,14 +60,13 @@ local function repairCorruptRecord(
 ): (KuraTypes.Reason?, string?)
     local services = context.services
     local isStudio = services.server.isStudio
-    local kind: NamingTypes.RecordKind? = kindOf(id)
     local fixed, problem = readRecord(value)
     if fixed == nil then
         return "Invalid", `the value is not a record this build reads ({problem or "Corrupt"})`
     elseif fixed.meta.erased ~= nil then
         return "Invalid", "the value carries the erasure mark"
     end
-    local prepared = prepareLoad(context.slices, fixed, kind)
+    local prepared = prepareLoad(context.slices, fixed)
     if not prepared.ok then
         return "Invalid", `the value does not load ({prepared.reason or "Corrupt"}): {prepared.detail or ""}`
     end
@@ -78,7 +75,7 @@ local function repairCorruptRecord(
     local name = nameRecord(context.naming, id, isStudio)
     local userId = ownerOf(subjectOf(id))
     local store = services.dataStores.get(name.store)
-    local seen: { outcome: RecordsTypes.RepairSeen? } = { outcome = nil }
+    local seen: { outcome: ToolTypes.RepairSeen? } = { outcome = nil }
     context.budget.spend()
     local answer = callWithin(
         services.tasks.spawn,
@@ -98,7 +95,7 @@ local function repairCorruptRecord(
                 elseif current.meta.erased ~= nil then
                     corrupt = false
                 else
-                    local now = prepareLoad(context.slices, current, kind)
+                    local now = prepareLoad(context.slices, current)
                     corrupt = not now.ok and (now.reason == nil or now.reason == "Corrupt")
                 end
                 if not corrupt then
@@ -130,7 +127,7 @@ local function repairCorruptRecord(
             return true
         end
     )
-    local outcome: RecordsTypes.RepairSeen? = seen.outcome
+    local outcome: ToolTypes.RepairSeen? = seen.outcome
     if answer.status ~= "returned" or outcome == nil then
         return "SaveFailed", "the write gave no answer: read the quarantine and the key before trying again"
     elseif outcome == "Absent" then

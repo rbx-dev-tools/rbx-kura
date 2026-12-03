@@ -4,15 +4,12 @@
 --
 --   player  the store <storeName>; the key u<userId>; u-<n> for a Studio test player
 --   world   <storeName>.world; the key w<id>
---   own     the store of one player's slots and member records (N7): <storeName>.own, then
---           .u<userId>; the key s<slot> or w<world>
---   quarantine  <storeName>.quarantine; the key of the record it copies (I4), and for a slot or a
---           member record u<userId>, then .s<slot> or .w<world>
+--   quarantine  <storeName>.quarantine; the key of the record it copies (I4)
 --   any other kind  <storeName>.<kind>: a module's store (decisions, shared-<kind>)
 --
--- A game may name the world, quarantine and own stores itself (`storeNames`, `storeOf`): the
--- chosen name then takes the place of `<storeName>.<kind>`. It raises on a part that holds a separator, and on a name over the 50 characters a data store
--- accepts. A negative user id, the test players of a local Studio playtest, is accepted only when
+-- A game may name the world and quarantine stores itself (`storeNames`, `storeOf`): the chosen
+-- name then takes the place of `<storeName>.<kind>`. It raises on a part that holds a separator,
+-- and on a name over the 50 characters a data store accepts. A negative user id, the test players of a local Studio playtest, is accepted only when
 -- `isStudio` is true.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
@@ -55,41 +52,11 @@ local function buildName(
     end
 
     local key = ""
-    if storeKind == NamingFormat.OWN_KIND then
-        -- The user id closes the store name: a data store
-        -- template then names every store of one player (N6, N7).
-        local userId: number
-        if subject ~= nil and subject.kind == "slot" then
-            checkPart("slot", subject.slot)
-            userId = subject.userId
-            key = NamingFormat.SLOT_PREFIX .. subject.slot
-        elseif subject ~= nil and subject.kind == "member" then
-            checkPart("world id", subject.world)
-            userId = subject.userId
-            key = NamingFormat.WORLD_PREFIX .. subject.world
-        else
-            error("the store of a player's own records names a slot or a member record", 0)
-        end
-        store ..= separator .. userPart(userId, isStudio)
-    elseif subject ~= nil and subject.kind == "player" then
+    if subject ~= nil and subject.kind == "player" then
         key = userPart(subject.userId, isStudio)
     elseif subject ~= nil and subject.kind == "world" then
         checkPart("world id", subject.id)
         key = NamingFormat.WORLD_PREFIX .. subject.id
-    elseif subject ~= nil and storeKind == NamingFormat.QUARANTINE_KIND then
-        -- The copy of a slot or a member record (I4): one quarantine store for every player, so
-        -- the user id moves from the store name into the key.
-        local userId, last = 0, ""
-        if subject.kind == "slot" then
-            checkPart("slot", subject.slot)
-            userId, last = subject.userId, NamingFormat.SLOT_PREFIX .. subject.slot
-        elseif subject.kind == "member" then
-            checkPart("world id", subject.world)
-            userId, last = subject.userId, NamingFormat.WORLD_PREFIX .. subject.world
-        end
-        key = userPart(userId, isStudio) .. separator .. last
-    elseif subject ~= nil then
-        error(`a {subject.kind} record lives in the store of its player's own records`, 0)
     end
     if #store > NamingFormat.MAX_STORE_LENGTH then
         error(

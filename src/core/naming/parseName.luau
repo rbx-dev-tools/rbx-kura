@@ -5,7 +5,6 @@
 -- without one, from the default names `<storeName>.<kind>`.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
-local parseOwnKey = require("./parseOwnKey")
 local storeOf = require("./storeOf")
 
 -- The number written after `prefix`, when the part is that prefix and digits with no padding.
@@ -55,8 +54,8 @@ local function parseKey(key: string): (boolean, NamingTypes.Subject?)
     return false, nil
 end
 
--- The store name, the store kind, and the parts written after the store of that kind (the user id
--- of a player's own store), or nil for a store this naming could not have made.
+-- The store name, the store kind, and the parts written after the store of that kind, or nil for a
+-- store this naming could not have made.
 -- Without a context the store name is the first part and the kind the second, as `buildName`
 -- names them by default; with one, the kind is read from the names of the context (`storeOf`).
 local function splitStore(store: string, context: NamingTypes.Context?): (string?, string?, { string })
@@ -78,11 +77,8 @@ local function splitStore(store: string, context: NamingTypes.Context?): (string
         return storeName, NamingFormat.PLAYER_KIND, {}
     end
     for _, kind in NamingFormat.CHOSEN_KINDS do
-        local base = storeOf(context, kind)
-        if kind ~= NamingFormat.OWN_KIND and store == base then
+        if store == storeOf(context, kind) then
             return storeName, kind, {}
-        elseif kind == NamingFormat.OWN_KIND and string.sub(store, 1, #base + 1) == base .. separator then
-            return storeName, kind, string.split(string.sub(store, #base + 2), separator)
         end
     end
     -- Any other kind is a module's store, `<storeName>.<kind>`; a kind the game named itself is
@@ -112,30 +108,12 @@ local function parseName(
     then
         return nil, nil, nil
     end
-    local owner: number? = nil
-    local index = 1
-    if storeKind == NamingFormat.OWN_KIND then
-        owner = if rest[index] ~= nil then userOf(rest[index]) else nil
-        if owner == nil then
-            return nil, nil, nil
-        end
-        index += 1
-    end
-    if rest[index] ~= nil then
+    if rest[1] ~= nil then
         return nil, nil, nil
     end
-    local subject: NamingTypes.Subject? = nil
-    if owner ~= nil then
-        subject = parseOwnKey(name.key, owner)
-        if subject == nil then
-            return nil, nil, nil
-        end
-    else
-        local ok, read = parseKey(name.key)
-        if not ok then
-            return nil, nil, nil
-        end
-        subject = read
+    local ok, subject = parseKey(name.key)
+    if not ok then
+        return nil, nil, nil
     end
     local names = if context ~= nil then context.names else nil
     local parsed: NamingTypes.Context = { storeName = storeName, names = names }

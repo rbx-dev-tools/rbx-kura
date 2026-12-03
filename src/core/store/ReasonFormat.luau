@@ -11,7 +11,6 @@ local UPDATE: { ResultTypes.UpdateReason } = {
     "Refused",
     "NotLoaded",
     "Releasing",
-    "WrongKind",
     "Busy",
     "Closed",
     "OnHold",
@@ -27,7 +26,6 @@ local APPLY: { ResultTypes.ApplyReason } = {
     "Refused",
     "NotLoaded",
     "Releasing",
-    "WrongKind",
     "Busy",
     "Closed",
     "OnHold",
@@ -46,7 +44,6 @@ local STEPS: { ResultTypes.StepsReason } = {
     "Refused",
     "NotLoaded",
     "Releasing",
-    "WrongKind",
     "Busy",
     "Closed",
     "OnHold",
@@ -77,9 +74,7 @@ local LOAD: { ResultTypes.LoadReason } = {
     "OtherMode",
     "Held",
     "Unresolved",
-    "WrongKind",
     "NotLoaded",
-    "NotListed",
 }
 
 local WAIT: { ResultTypes.WaitReason } = {
@@ -97,9 +92,7 @@ local WAIT: { ResultTypes.WaitReason } = {
     "OtherMode",
     "Held",
     "Unresolved",
-    "WrongKind",
     "NotLoaded",
-    "NotListed",
     "Left",
 }
 
@@ -129,43 +122,6 @@ local TELEPORT: { ResultTypes.TeleportRefusal } = {
     "ReloadFailed",
 }
 
-local CREATE_RECORD: { ResultTypes.CreateRecordReason } = {
-    "Timeout",
-    "Closing",
-    "Cancelled",
-    "ReadFailed",
-    "Corrupt",
-    "MissingField",
-    "NewerData",
-    "MigrationFailed",
-    "Yielded",
-    "UnknownKeys",
-    "Erased",
-    "OtherMode",
-    "Held",
-    "Unresolved",
-    "WrongKind",
-    "NotLoaded",
-    "NotListed",
-    "Busy",
-    "Duplicate",
-    "TooMany",
-    "Raised",
-    "SaveFailed",
-    "SaveUnknown",
-}
-
-local DELETE_RECORD: { ResultTypes.DeleteRecordReason } = {
-    "Busy",
-    "WrongKind",
-    "Closing",
-    "NotLoaded",
-    "NotListed",
-    "Raised",
-    "SaveFailed",
-    "SaveUnknown",
-}
-
 local RESET: { ResultTypes.ResetReason } = {
     "Timeout",
     "Closing",
@@ -181,7 +137,6 @@ local RESET: { ResultTypes.ResetReason } = {
     "OtherMode",
     "Held",
     "Unresolved",
-    "WrongKind",
     "Releasing",
     "Busy",
     "SaveFailed",
@@ -203,7 +158,6 @@ local ERASE: { ResultTypes.EraseReason } = {
     "OtherMode",
     "Held",
     "Unresolved",
-    "WrongKind",
     "Busy",
     "SaveFailed",
     "SaveUnknown",
@@ -232,7 +186,6 @@ local RESTORE: { ResultTypes.RestoreReason } = {
     "OtherMode",
     "Held",
     "Unresolved",
-    "WrongKind",
     "Invalid",
     "Busy",
     "SaveFailed",
@@ -251,8 +204,6 @@ return {
     WAIT = WAIT,
     VIEW = VIEW,
     TELEPORT = TELEPORT,
-    CREATE_RECORD = CREATE_RECORD,
-    DELETE_RECORD = DELETE_RECORD,
     RESET = RESET,
     ERASE = ERASE,
     QUARANTINE = QUARANTINE,
@@ -283,18 +234,6 @@ return {
         },
         { list = "VIEW", reasons = asStrings(VIEW), type = "ViewReason", calls = { "viewAsync" } },
         { list = "TELEPORT", reasons = asStrings(TELEPORT), type = "TeleportRefusal", calls = { "teleportAsync" } },
-        {
-            list = "CREATE_RECORD",
-            reasons = asStrings(CREATE_RECORD),
-            type = "CreateRecordReason",
-            calls = { "createRecordAsync" },
-        },
-        {
-            list = "DELETE_RECORD",
-            reasons = asStrings(DELETE_RECORD),
-            type = "DeleteRecordReason",
-            calls = { "deleteRecordAsync" },
-        },
         { list = "RESET", reasons = asStrings(RESET), type = "ResetReason", calls = { "resetAsync" } },
         { list = "ERASE", reasons = asStrings(ERASE), type = "EraseReason", calls = { "eraseAsync" } },
         {

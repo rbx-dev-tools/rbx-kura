@@ -1,4 +1,4 @@
--- Removes the key of a record a deletion fenced (N8). Yields. True when the key is gone, or
+-- Removes the key of a record an erasure fenced (X5). Yields. True when the key is gone, or
 -- was: a removal is made again without harm. False when the call failed, gave no answer in time,
 -- or the data store port has no `RemoveAsync`.
 local NamingTypes = require("../naming/NamingTypes")

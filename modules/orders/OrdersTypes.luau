@@ -122,7 +122,7 @@ export type Orders = {
     -- by one conditional write that touches nothing else, and yields. `orderId` is the caller's
     -- (a ticket, a code): "Duplicate" when the id is in the record already, pending or done, so
     -- a retry of a call that failed counts as placed. "TooMany" at the quota, "TooLarge",
-    -- "Invalid", "Erased", "Corrupt", "NewerData", "WrongKind", "SaveFailed" when the write
+    -- "Invalid", "Erased", "Corrupt", "NewerData", "SaveFailed" when the write
     -- failed or could not be confirmed (try again with the same id).
     --
     -- `apply`: the owner runs `operation` with `args`, once, all or nothing.
@@ -146,7 +146,7 @@ export type Orders = {
         from: Sender
     ) -> Kura.Result<nil>,
     -- What the key holds of the record's orders, from a fresh read. Yields. "ReadFailed",
-    -- "Corrupt", "WrongKind", "Invalid" (an id that cannot name a record, as on every call here).
+    -- "Corrupt", "Invalid" (an id that cannot name a record, as on every call here).
     -- A record that does not exist has no order.
     listAsync: (id: Kura.Id) -> Kura.Result<OrdersView>,
 }

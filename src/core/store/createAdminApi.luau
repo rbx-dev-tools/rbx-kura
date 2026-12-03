@@ -7,9 +7,7 @@
 --
 -- `eraseAsync(id)` releases the record here if this server holds it, fences it with the erasure
 -- mark of X5 and removes its key (`eraseRecord`): "Held" while another server holds it, "Busy"
--- while value is on its way. It erases that one record: the profile of a player with slots or
--- member records is erased after them (design 31.9).
--- It also removes the quarantine copy of the record.
+-- while value is on its way. It also removes the quarantine copy of the record.
 --
 -- `readQuarantineAsync(id)` and `repairCorruptAsync(id, record)` are the repair of a record a load
 -- refused as `Corrupt` (I4, design 32.4): read the copy, write a fixed record in place of the
@@ -17,12 +15,11 @@
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreTypes = require("./StoreTypes")
-local eraseRecord = require("../records/eraseRecord")
-local loadRefusal = require("../records/loadRefusal")
+local eraseRecord = require("../tools/eraseRecord")
 local loadSession = require("../session/loadSession")
-local readQuarantine = require("../records/readQuarantine")
-local releaseHere = require("../records/releaseHere")
-local repairCorruptRecord = require("../records/repairCorruptRecord")
+local readQuarantine = require("../tools/readQuarantine")
+local releaseHere = require("../tools/releaseHere")
+local repairCorruptRecord = require("../tools/repairCorruptRecord")
 local resetSession = require("./resetSession")
 local subjectOf = require("../naming/subjectOf")
 
@@ -48,10 +45,6 @@ local function createAdminApi(
             end
             return { ok = true, value = saveAsync(id) }
         end
-        local wrong: KuraTypes.Reason? = loadRefusal(context, id, "quiet")
-        if wrong ~= nil then
-            return { ok = false, reason = wrong }
-        end
         local taken, reason: KuraTypes.Reason? = loadSession(context, id, nil, "quiet")
         if taken == nil then
             return { ok = false, reason = reason or "Held" }
@@ -75,7 +68,7 @@ local function createAdminApi(
             error(`eraseAsync: {tostring(id)} is not the id of a record`, 0)
         end
         local userId: number? = nil
-        if subject.kind == "player" or subject.kind == "slot" or subject.kind == "member" then
+        if subject.kind == "player" then
             userId = subject.userId
         end
         local stopped: KuraTypes.Reason? = eraseRecord(context, id, userId)

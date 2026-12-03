@@ -44,13 +44,6 @@ local CASES: { Case } = {
         store = "mygame.switches",
         key = "",
     },
-    {
-        context = { storeName = "mygame" },
-        kind = "own",
-        subject = { kind = "slot", userId = 1234567890, slot = "main" },
-        store = "mygame.own.u1234567890",
-        key = "smain",
-    },
 }
 
 return function(spec: SpecTypes.Spec)
@@ -83,12 +76,12 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a store name too long for its longest derived name is refused at creation", function(expect)
-        -- `<storeName>.quarantine` is the longest store the core derives without kinds: 39
-        -- characters fit (`checkDerivedNames.spec` covers the own store and chosen names).
+        -- `<storeName>.quarantine` is the longest store the core derives: 39
+        -- characters fit (`checkDerivedNames.spec` covers chosen names).
         local fits = string.rep("g", 39)
-        checkDerivedNames(resolveContext(fits, nil), false)
+        checkDerivedNames(resolveContext(fits, nil))
         expect.fails(function()
-            checkDerivedNames(resolveContext(string.rep("g", 40), nil), false)
+            checkDerivedNames(resolveContext(string.rep("g", 40), nil))
         end, "40 characters and .quarantine pass 50")
         expect.fails(function()
             buildName({ storeName = string.rep("g", 51) }, "player", nil, false)

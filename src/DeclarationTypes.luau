@@ -2,7 +2,6 @@
 -- serializers, and the definition of a slice that left the game. Named by a game through
 -- `KuraTypes`, which exports each under the same name.
 local ControlTypes = require("./core/control/ControlTypes")
-local NamingTypes = require("./core/naming/NamingTypes")
 
 -- One step of a slice's migration list (S2, design 30.2). Its position in the list is its version,
 -- and the record keeps the version each slice is at: a step is never edited, removed or reordered.
@@ -60,9 +59,6 @@ export type RetiredSliceDefinition = {
     key: string,
     serializer: (AnySerializer | { AnySerializer })?,
     migrations: { Migration }?,
-    -- The kind of record that held the slice (N7), as its live declaration had it: its moves read
-    -- it in records of that kind only. Absent: profiles and world records.
-    kind: NamingTypes.RecordKind?,
 }
 
 -- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
@@ -108,9 +104,6 @@ export type SliceDefinition<T> = {
     doubleRun: boolean?,
     replayCheck: boolean?,
     validateEveryWrite: boolean?,
-    -- The kind of record that holds the slice (N7): "slot" or "member" for a kind the instance
-    -- declares in `kinds`. Absent: the slice is held by profiles and world records, as before.
-    kind: NamingTypes.RecordKind?,
 }
 
 return nil

@@ -217,19 +217,4 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(string.find(problem, case.says, 1, true) ~= nil, `{name}: {problem}`)
         end
     end)
-
-    spec.test("a move stays inside one kind of record (N7)", function(expect)
-        local registry = empty()
-        declareSlice(registry, { key = "inventory", default = {}, migrations = INVENTORY })
-        declareSlice(registry, {
-            key = "slotWallet",
-            kind = "slot",
-            default = {},
-            migrations = moveFrom({ inventory = "coinsRenamed" }),
-        })
-        expect.equal(
-            sealDeclarations(registry, "the spec"),
-            "slotWallet step 1 reads inventory, a slice of another kind of record: a move stays inside one kind"
-        )
-    end)
 end

@@ -11,15 +11,12 @@ export type Key = { store: string, key: string, value: unknown }
 -- field a later default adds is allowed (`findLost`).
 export type Read = { id: string, slice: string, value: unknown }
 
--- One golden case: a name, what it holds, the keys, the reads, and the records the profile and the
--- world list after their loads (ids as `store.idOf` writes them).
+-- One golden case: a name, what it holds, the keys, and the reads.
 export type Case = {
     name: string,
     about: string,
     keys: { Key },
     reads: { Read },
-    listed: { string },
-    members: { number },
 }
 
 -- The slices of the golden build (`declareGolden`).
@@ -28,8 +25,6 @@ export type Bag = { owned: { [string]: boolean }, items: { string } }
 export type Settings = { music: boolean, volume: number }
 export type Level = { level: number }
 export type Badge = { stars: number, image: string }
-export type Build = { blocks: number }
-export type Plot = { score: number }
 
 -- The golden build on one server (`declareGolden`).
 export type Golden = {
@@ -39,8 +34,6 @@ export type Golden = {
     bag: KuraTypes.Slice<Bag>,
     settings: KuraTypes.Slice<Settings>,
     badge: KuraTypes.Slice<Badge>,
-    build: KuraTypes.Slice<Build>,
-    plot: KuraTypes.Slice<Plot>,
     -- The level as this build declares it, or as the build before its migration did (`legacy`).
     level: KuraTypes.Slice<Level>?,
     legacyLevel: KuraTypes.Slice<number>?,

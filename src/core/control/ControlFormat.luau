@@ -95,7 +95,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
     instance = {
         storeName = true,
         storeNames = true,
-        kinds = true,
         services = true,
         rolloutSwitch = true,
     },
@@ -105,7 +104,6 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         validate = true,
         migrations = true,
         serializer = true,
-        kind = true,
         valuables = true,
         reconcile = true,
     },
@@ -196,11 +194,6 @@ local ROWS: { ControlTypes.Row } = {
         row = "Reads of the views per minute, `viewReadsPerMinute` (A17)",
         kind = "options",
         options = { "viewReadsPerMinute" },
-    },
-    {
-        row = "Kinds of records and their bounds, `kinds` (N7, N8)",
-        kind = "elsewhere",
-        where = "the field `kinds` of the instance, and `kind` of a slice",
     },
     { row = "Storage in Studio, `storage` (A18)", kind = "options", options = { "storage" } },
     {

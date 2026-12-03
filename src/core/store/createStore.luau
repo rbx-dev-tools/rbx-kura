@@ -23,7 +23,6 @@ local attachHost = require("./attachHost")
 local callerSite = require("../../libraries/callerSite")
 local checkDerivedNames = require("../naming/checkDerivedNames")
 local checkNames = require("../control/checkNames")
-local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
 local createBudget = require("../budget/createBudget")
 local createCheckedCalls = require("./createCheckedCalls")
@@ -31,8 +30,6 @@ local createHealth = require("../health/createHealth")
 local createHost = require("./createHost")
 local createNoAccessCheck = require("../services/createNoAccessCheck")
 local createPlayerHandle = require("./createPlayerHandle")
-local createRecordsApi = require("../records/createRecordsApi")
-local createRecordsPlugin = require("../records/createRecordsPlugin")
 local createRobloxServices = require("../services/createRobloxServices")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
@@ -49,9 +46,7 @@ local narrowReason = require("../../libraries/narrowReason")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
 local recordState = require("../session/recordState")
-local releaseOwned = require("../records/releaseOwned")
 local resolveContext = require("../naming/resolveContext")
-local resolveKinds = require("../records/resolveKinds")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
 local saveInfoOf = require("../session/saveInfoOf")
@@ -77,10 +72,9 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         error("freshOnJoin needs the session mode: an unlocked instance has no load that takes a record (C3)", 0)
     end
     local naming = resolveContext(config.storeName, config.storeNames)
-    local kinds = resolveKinds(config.kinds)
-    -- Every store name the instance derives, checked at once with its longest form (N3), before
-    -- any request: a name too long fails here, never at the first quarantine or the first slot.
-    checkDerivedNames(naming, kinds ~= nil)
+    -- Every store name the instance derives, checked at once (N3), before any request: a name too
+    -- long fails here, never at the first quarantine.
+    checkDerivedNames(naming)
     -- The storage is chosen once, before any load (A18): every call of the instance, and of the
     -- modules built on its host, goes through this port. The services the game gave are left as
     -- they are; the budget they share between instances (`writes`) is the same table.
@@ -144,9 +138,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         loadWaits = {},
         raise = services.report.fail,
     }
-    -- The kinds of records beyond the profile and the world (N7): their plug-in owns the index
-    -- and the members zones, and registers before any slice so a slice cannot take their names.
-    context.kinds = kinds
     -- The health of the data stores (A32): held while the budget keeps the saves that carry
     -- changes back, and counted at each move for the alerts (X3).
     context.health = createHealth(services.clocks.clock, services.tasks.delay, function(): boolean
@@ -156,11 +147,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         context.signals.healthChanged.fire(health)
     end)
     local host = createHost(context)
-    if context.kinds ~= nil then
-        context.recordsBusy = {}
-        host.register(createRecordsPlugin(context))
-    end
-    local records = createRecordsApi(context)
     -- Weak keys: the thread of a grant stopped where it yielded is forgotten with it.
     setmetatable(context.origins, LibraryFormat.WEAK_KEYS)
     -- Weak keys: an ended session nothing holds any more is forgotten.
@@ -192,7 +178,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             -- No lease keeps a move of value behind an unlocked record (C3).
             error(`{label} declares valuables: an unlocked instance holds none (C3)`, 0)
         end
-        checkSliceKind(context.kinds, definition.kind, label)
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
                 error(
@@ -303,14 +288,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             -- That session ended already: a release takes the session, never the id.
             return "NotOwned"
         end
-        local userId = handle.id
-        if context.kinds ~= nil and type(userId) == "number" then
-            -- A profile goes last: its slots and member records are released first (N7).
-            releaseOwned(context, userId, reason)
-            if context.held[handle.id] ~= session then
-                return session.endOutcome
-            end
-        end
         local release = startRelease(context, session, reason)
         if release == nil then
             return session.endOutcome
@@ -318,13 +295,12 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         return release.awaitAsync().outcome
     end
 
-    local checked = createCheckedCalls(context, saveAsync, records)
+    local checked = createCheckedCalls(context, saveAsync)
 
     local instance: KuraTypes.Store
     instance = {
         slice = slice,
         retiredSlice = function(definition: KuraTypes.RetiredSliceDefinition)
-            checkSliceKind(context.kinds, definition.kind, `the retired slice "{tostring(definition.key)}"`)
             declareRetired(context.slices, definition, callerSite())
         end,
         schema = function(): KuraTypes.Schema
@@ -387,8 +363,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         saveInfo = function(id: Id): KuraTypes.SaveInfo?
             return saveInfoOf(context, id)
         end,
-        createRecordAsync = checked.createRecordAsync,
-        deleteRecordAsync = checked.deleteRecordAsync,
         resetAsync = checked.resetAsync,
         eraseAsync = checked.eraseAsync,
         readQuarantineAsync = checked.readQuarantineAsync,
@@ -396,10 +370,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         exportAsync = checked.exportAsync,
         listVersionsAsync = checked.listVersionsAsync,
         restoreAsync = checked.restoreAsync,
-        listRecords = records.listRecords,
-        listMembers = records.listMembers,
-        idOf = records.idOf,
-        subjectOf = records.subjectOf,
     }
     attachHost(instance, host)
     return instance

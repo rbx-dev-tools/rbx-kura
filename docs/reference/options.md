@@ -189,11 +189,11 @@ These fields describe a declaration; they are not trade-offs.
 
 | Where | Fields |
 |---|---|
-| instance | `storeName` (required), `storeNames`, `kinds`, `services` |
+| instance | `storeName` (required), `storeNames`, `services` |
 | slice | `key` and `default` (required), `validate`, `migrations`, `serializer`, `kind`, `valuables`, `reconcile` |
 | operation, action | `name` and `run` (required) |
 
-- `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.own.u<userId>` for slots and member records, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses it when any name derived from it would not fit in the 50 characters of a data store name, and says which name and which option to shorten (see `storeNames`). A new name starts every record from its default: that is how a game resets its data before release.
+- `storeName` is the name of the data store of the instance, used as is: its records live in the store of that name, and every other store of the instance derives from it, `<storeName>.world`, `<storeName>.quarantine`, `<storeName>.decisions` for trades. It holds letters, digits, underscores and dashes, and `createStore` refuses it when any name derived from it would not fit in the 50 characters of a data store name, and says which name and which option to shorten (see `storeNames`). A new name starts every record from its default: that is how a game resets its data before release.
   **Studio is the game's choice.** The library adds no suffix and refuses nothing in Studio: a game that keeps Studio apart from its live data says so in the name, `storeName = if RunService:IsStudio() then "PlayerData-studio" else "PlayerData"`. Deployments in separate experiences never share a store; deployments that share one experience give each its own name.
 - `storeNames` names the stores the library derives from `storeName`, when the defaults are too long or not to your taste. Kura creates, beside the main store:
 
@@ -201,11 +201,9 @@ These fields describe a declaration; they are not trade-offs.
     |---|---|---|
     | `world` | `<storeName>.world` | The records of worlds (an id that is a string). |
     | `quarantine` | `<storeName>.quarantine` | A copy of each record a load refused as corrupt, kept for an operator to read and repair; the record itself is never touched. |
-    | `own` | `<storeName>.own` | The start of the store of one player's slots and member records, `<own>.u<userId>`, so one erasure template names them all. Only with `kinds`. |
 
-    Each entry is the full name, used as is, with the characters of `storeName`: `storeNames = { world = "PD-w", quarantine = "PD-q", own = "PD-o" }`, one or two characters if you like. An entry left out keeps its default. Two stores may not share a name, nor take `storeName`. `createStore` checks every name in its longest form: the `own` store with a twelve-digit user id. **A chosen name does not follow `storeName`**: if your Studio uses another `storeName`, give its derived stores other names too, `storeNames = if isStudio then { quarantine = "PDs-q" } else { quarantine = "PD-q" }`, or Studio copies land beside the live ones. A module's own store is named in the module's settings (`storeName` of [trades](../modules/trades.md) and [shared kinds](../modules/shared.md)).
+    Each entry is the full name, used as is, with the characters of `storeName`: `storeNames = { world = "PD-w", quarantine = "PD-q" }`, one or two characters if you like. An entry left out keeps its default. Two stores may not share a name, nor take `storeName`. `createStore` checks every name. **A chosen name does not follow `storeName`**: if your Studio uses another `storeName`, give its derived stores other names too, `storeNames = if isStudio then { quarantine = "PDs-q" } else { quarantine = "PD-q" }`, or Studio copies land beside the live ones. A module's own store is named in the module's settings (`storeName` of [trades](../modules/trades.md) and [shared kinds](../modules/shared.md)).
 - `reconcile = true` on a slice fills, at each load, the fields its stored value lacks inside nested tables too, from the default, as ProfileStore's `Reconcile`. Without it, only a missing top-level field gets a copy of its default, and a stored slice that lacks a field inside a nested table is refused as [`MissingField`](reasons.md#a-load). For a record such as `settings` that gains a field later; never for a table of owned items, which a deep fill gives back after the player sold one ([Adding a field](../guides/migrations.md#adding-a-field)).
-- `kinds` declares the records a player has beside the profile: `{ slot = { maxSlots = 5 }, member = { maxRecords = 50 } }`, each bound with that default. A slice says which kind holds it with `kind = "slot"` or `kind = "member"`; a slice with no `kind` is held by profiles and world records. See [Several records per player](api.md#several-records-per-player).
 - `rolloutSwitch` answers, with `rollout = "twoStep"`, whether a pair of versions is switched on (see [`rollout`](#rollout)).
 - `services` are the ports the instance runs on: its data stores, clocks, tasks, players and reports. Absent, which is what a game writes, the library builds them over the Roblox engine the script runs on. A spec in Lune, where there is no engine, passes a memory world's (`services = world.server("server-a")`, [Studio and testing](../guides/studio-and-testing.md)); without them `createStore` raises ``no Roblox engine here: pass `services` ``. A game that wants its own sinks for errors, events and counters passes `Kura.createRobloxServices({ fail = ..., log = ..., count = ... })` ([API](api.md#the-core)). `bindPlayersAsync` and the modules use the services of the instance.
 
@@ -230,7 +228,6 @@ A player who joins starts from the defaults of every slice, and keeps what they 
 
 - **A join clears the record in the key**: the load that takes the player's profile writes it with no slice, so what they had there before is gone (the versions Roblox keeps of the key still hold it). Turn it on only where that is wanted.
 - **A teleport keeps everything**: the write of a teleport through `teleportAsync` marks the record, and the destination's load keeps it as it is. A teleport that fails after its release loads the data again on this server, with everything.
-- **A slot or a member record follows the profile** this server holds: cleared at its first load in a visit, kept after a teleport of that visit. Loaded with no profile held here, it is kept.
 - The zones of the modules (purchases granted, transfers, trades, orders) are not slices and stay. A tool's load (`"quiet"` mode) and a world record are never cleared. Refused with `mode = "unlocked"`.
 
 ## Options of a shared kind

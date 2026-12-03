@@ -22,8 +22,8 @@ local STAMP: RecordTypes.Written = { owner = false }
 -- new call fails the last test until it is listed here, so a new transform cannot forget the fold.
 -- The order tool over Open Cloud has no `UpdateAsync`: it runs `orderTransform`, which folds.
 local CALLS: { [string]: string | false } = {
-    ["src/core/records/fenceRecord.luau"] = "src/core/records/fenceRecord.luau",
-    ["src/core/records/repairCorruptRecord.luau"] = "src/core/records/repairCorruptRecord.luau",
+    ["src/core/tools/fenceRecord.luau"] = "src/core/tools/fenceRecord.luau",
+    ["src/core/tools/repairCorruptRecord.luau"] = "src/core/tools/repairCorruptRecord.luau",
     ["src/core/services/createRobloxServices.luau"] = false, -- the port: sends the caller's transform
     ["src/core/services/createStoragePort.luau"] = false, -- the port: sends the caller's transform
     ["src/core/services/createReadOnlyStores.luau"] = false, -- the read-only port: sends the caller's transform

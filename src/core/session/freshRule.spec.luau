@@ -1,6 +1,6 @@
 -- `freshOnJoin` on the simulated services (requirement A34, design 35.4): a join starts from the
--- defaults, a teleport keeps everything, a failed teleport loads the data again, a slot follows
--- the visit of the profile, and a tool's quiet load clears nothing.
+-- defaults, a teleport keeps everything, a failed teleport loads the data again, and a tool's quiet
+-- load clears nothing.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
@@ -14,15 +14,11 @@ local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"
 
 type Coins = { balance: number }
-type Build = { blocks: number }
 
 type Game = {
     store: KuraTypes.Store,
     earn: KuraTypes.Operation<number, nil>,
-    place: KuraTypes.Operation<number, nil>,
     coins: KuraTypes.Slice<Coins>,
-    build: KuraTypes.Slice<Build>,
-    slot: KuraTypes.Id,
 }
 
 local function createGame(world: TestingTypes.MemoryWorld, jobId: string, fresh: boolean): Game
@@ -30,24 +26,15 @@ local function createGame(world: TestingTypes.MemoryWorld, jobId: string, fresh:
         services = world.server(jobId),
         storeName = STORE,
         freshOnJoin = fresh,
-        kinds = { slot = {} },
     })
     local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 0 } })
-    local build = store.slice<<Build>>({ key = "build", default = { blocks = 0 }, kind = "slot" })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
             return { balance = data.balance + amount }, nil
         end,
     })
-    local place = build.operation({
-        name = "Build.place",
-        run = function(data, amount: number)
-            return { blocks = data.blocks + amount }, nil
-        end,
-    })
-    local slot = store.idOf({ kind = "slot", userId = USER_ID, slot = "1" })
-    return { store = store, earn = earn, place = place, coins = coins, build = build, slot = slot }
+    return { store = store, earn = earn, coins = coins }
 end
 
 local function balanceOf(game: Game): number?
@@ -143,35 +130,6 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(if result.ok then "ok" else result.reason, "SendFailed")
         expect.equal(balanceOf(game), 5, "the reload found the mark and kept the data")
-        expect.equal(#world.failures, 0)
-    end)
-
-    spec.test("a slot follows the visit of the profile across a teleport, and starts fresh on a join", function(expect)
-        local world = createMemoryWorld()
-        local live = createGame(world, "job-live", false)
-        expect.truthy(live.store.loadAsync(USER_ID).ok)
-        expect.truthy(live.store.createRecordAsync(live.slot).ok)
-        live.store.apply(live.slot, live.place, 9)
-        expect.equal(release(live, live.slot), "Saved")
-        expect.equal(release(live, USER_ID), "Saved")
-
-        local from = createGame(world, "job-a", true)
-        expect.truthy(from.store.loadAsync(USER_ID).ok)
-        expect.truthy(from.store.loadAsync(from.slot).ok)
-        expect.equal(from.store.read(from.slot, from.build), { blocks = 0 }, "a slot of an earlier visit")
-        from.store.apply(from.slot, from.place, 4)
-        expect.truthy(from.store.teleportAsync(USER_ID, function() end).ok)
-
-        local to = createGame(world, "job-b", true)
-        expect.truthy(to.store.loadAsync(USER_ID).ok)
-        expect.truthy(to.store.loadAsync(to.slot).ok)
-        expect.equal(to.store.read(to.slot, to.build), { blocks = 4 }, "the same visit keeps it")
-        expect.equal(release(to, to.slot), "Saved")
-        expect.equal(release(to, USER_ID), "Saved")
-
-        expect.truthy(to.store.loadAsync(USER_ID).ok)
-        expect.truthy(to.store.loadAsync(to.slot).ok)
-        expect.equal(to.store.read(to.slot, to.build), { blocks = 0 }, "a new visit clears it")
         expect.equal(#world.failures, 0)
     end)
 

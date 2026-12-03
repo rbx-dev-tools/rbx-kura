@@ -20,7 +20,6 @@ local changeRefusal = require("../session/changeRefusal")
 local commitSlice = require("./commitSlice")
 local failureVerb = require("../../libraries/failureVerb")
 local isMandatory = require("./isMandatory")
-local kindRefusal = require("../records/kindRefusal")
 local logReplay = require("./logReplay")
 local originOf = require("./originOf")
 local recordRefusal = require("../session/recordRefusal")
@@ -44,10 +43,6 @@ local function update(
         return refuse("NotLoaded")
     elseif session.state ~= "Held" then
         return refuse("Releasing")
-    end
-    local wrongKind: KuraTypes.Reason? = kindRefusal(context, session, key)
-    if wrongKind ~= nil then
-        return refuse(wrongKind)
     end
     local reserved: KuraTypes.Reason? = changeRefusal(context, session, key, nil)
     if reserved ~= nil then

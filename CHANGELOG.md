@@ -14,6 +14,15 @@ What changes for a game that uses the library. The requirements have their own c
 - `shared.apply`, the shared mode with no player side (a global counter written by a server,
   at most once): a shared value is written through a player's record with `applyFor`, exactly
   once. `maxPending` now bounds only the erasures `forgetAsync` queues.
+- Several records per player (save slots and member records): the option `kinds`, the slice and
+  retired slice field `kind`, `Store.createRecordAsync`, `Store.deleteRecordAsync`,
+  `Store.listRecords`, `Store.listMembers`, `Store.idOf`, `Store.subjectOf`, `Kura.idOf`,
+  `Kura.subjectOf`, `Kura.generateErasureTemplates`, the types `Kura.ErasureTemplates`,
+  `Kura.ListedRecord`, `Kura.Member`, `Kura.Subject`, `Kura.CreateRecordReason`,
+  `Kura.DeleteRecordReason`, the entry `own` of `storeNames`, the reasons `WrongKind` and
+  `NotListed`, and the log step `repair`. A player has one record, the profile; a world keeps
+  what it needs per player in its world record. `erasurePatterns` gives the templates to declare.
+  The orders module answers `Invalid` where it answered `WrongKind`.
 - The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
 - The modules `kura/rate_limit`, `kura/player_text`, `kura/audit` and `kura/switches`, the
   `channel` of transfers and transactions, and `Kura.internal.findRobloxEngine`: close a feature
@@ -24,8 +33,7 @@ What changes for a game that uses the library. The requirements have their own c
 ### Fixed
 
 - The erase recipe of [Support tools](docs/guides/support-tools.md) erased the profile when it did
-  not load, which left the player's slots and member records behind for ever. A game that copied it
-  takes the new one.
+  not load. With one record per player, the recipe is now one call to `eraseAsync`.
 
 ### Added
 

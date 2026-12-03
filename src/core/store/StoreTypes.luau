@@ -105,13 +105,6 @@ export type AdminApi = {
     repairCorruptAsync: (id: KuraTypes.Id, record: unknown) -> KuraTypes.Result<nil>,
 }
 
--- The calls of the records of a player beyond the profile, as `createRecordsApi` answers them,
--- with any `Reason` (N7).
-export type RecordsCalls = {
-    createRecordAsync: (id: KuraTypes.Id) -> KuraTypes.Result<KuraTypes.Session>,
-    deleteRecordAsync: (id: KuraTypes.Id) -> KuraTypes.Result<nil>,
-}
-
 -- The calls of the store that yield and can be refused, each with the reasons of that call
 -- (`createCheckedCalls`, A13): what the public table of `createStore` gives.
 export type CheckedCalls = {
@@ -130,8 +123,6 @@ export type CheckedCalls = {
         id: KuraTypes.Id,
         maxSeconds: number?
     ) -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.WaitReason>,
-    createRecordAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.CreateRecordReason>,
-    deleteRecordAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<nil, KuraTypes.DeleteRecordReason>,
     resetAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<KuraTypes.SaveOutcome, KuraTypes.ResetReason>,
     eraseAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<nil, KuraTypes.EraseReason>,
     readQuarantineAsync: (

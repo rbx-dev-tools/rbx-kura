@@ -42,14 +42,4 @@ return function(spec: SpecTypes.Spec)
         end
         expect.equal(freshStart({ by = "handoff", visit = "job-b#1" }, stored(true, "job-z#9")), nil)
     end)
-
-    spec.test("a slot is kept in its visit and cleared in another", function(expect)
-        expect.equal(freshStart({ by = "visit", visit = "job-z#9" }, stored(nil, "job-z#9")), nil)
-        local cleared = freshStart({ by = "visit", visit = "job-z#9" }, stored(true, "job-y#2"))
-        expect.truthy(cleared ~= nil, "the mark of a teleport does not keep a slot of another visit")
-        if cleared ~= nil then
-            expect.equal(readVisit(cleared.zones), "job-z#9")
-        end
-        expect.truthy(freshStart({ by = "visit", visit = "job-z#9" }, stored(nil, nil)) ~= nil, "no visit yet")
-    end)
 end

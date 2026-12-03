@@ -50,7 +50,7 @@ local FIELDS: { OverheadTypes.Field } = {
         owner = "core",
         holds = "the visit the slices started from their defaults in, under `freshOnJoin`",
         bound = "one entry, about 50 bytes",
-        requirement = "A34 (a slot follows the visit of its profile)",
+        requirement = "A34",
         empty = "unless `freshOnJoin` cleared the record",
     },
     {
@@ -84,22 +84,6 @@ local FIELDS: { OverheadTypes.Field } = {
         bound = "one number",
         requirement = "X5: an erased record is never loaded again",
         empty = "unless erased",
-    },
-    {
-        path = "meta.index",
-        owner = "records",
-        holds = "the slots of a profile, with their state and order",
-        bound = "`maxSlots`, 5 by default, about 45 bytes each",
-        requirement = "N7, N8: a slot is listed before its key exists",
-        empty = "while the game declares no slot kind, or the player has no slot",
-    },
-    {
-        path = "meta.members",
-        owner = "records",
-        holds = "in a world record only: the players who have a member record of it",
-        bound = "`maxRecords`, 50 by default",
-        requirement = "N7, N8",
-        empty = "always in a player's profile",
     },
     {
         path = "meta.receipts",

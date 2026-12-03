@@ -22,7 +22,6 @@ local function declareGolden(world: TestingTypes.MemoryWorld, jobId: string, leg
     local store = createStore({
         services = services,
         storeName = GoldenFormat.STORE_NAME,
-        kinds = { slot = { maxSlots = 2 }, member = {} },
     })
     local coins = store.slice<<GoldenTypes.Coins>>({
         key = "coins",
@@ -66,8 +65,6 @@ local function declareGolden(world: TestingTypes.MemoryWorld, jobId: string, leg
         default = shape,
         serializer = recordSerializer(shape, { image = bytesSerializer }),
     })
-    local build = store.slice<<GoldenTypes.Build>>({ key = "build", default = { blocks = 0 }, kind = "slot" })
-    local plot = store.slice<<GoldenTypes.Plot>>({ key = "plot", default = { score = 0 }, kind = "member" })
     return {
         services = services,
         store = store,
@@ -75,8 +72,6 @@ local function declareGolden(world: TestingTypes.MemoryWorld, jobId: string, leg
         bag = bag,
         settings = settings,
         badge = badge,
-        build = build,
-        plot = plot,
         level = level,
         legacyLevel = legacyLevel,
     }

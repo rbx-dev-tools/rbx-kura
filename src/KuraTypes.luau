@@ -7,21 +7,14 @@ local HostTypes = require("./HostTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
 local RecordInfoTypes = require("./RecordInfoTypes")
-local RecordsTypes = require("./core/records/RecordsTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
 local ToolTypes = require("./core/tools/ToolTypes")
 
--- A user id, a world id, or the id of a slot or a member record (`idOf`, N7).
+-- A user id, or a world id.
 export type Id = RecordInfoTypes.Id
--- The kinds of records and what a record is about (N7): `idOf` and `subjectOf` go between a
--- subject and its id.
+-- The kind of a record an export names: a player's or a world's.
 export type RecordKind = NamingTypes.RecordKind
-export type Subject = NamingTypes.Subject
--- A record of a player in the index of their profile, and a player in the members of a world (N8).
-export type ListedRecord = RecordsTypes.Listed
-export type Member = RecordsTypes.Member
-export type IndexState = RecordsTypes.IndexState
 -- What an admin command reads of a player (X5, design 32.8): `exportAsync`.
 export type PlayerExport = ToolTypes.PlayerExport
 export type ExportedRecord = ToolTypes.ExportedRecord
@@ -44,8 +37,6 @@ export type AcquireReason = ResultTypes.AcquireReason
 export type LoadReason = ResultTypes.LoadReason
 export type WaitReason = ResultTypes.WaitReason
 export type ViewReason = ResultTypes.ViewReason
-export type CreateRecordReason = ResultTypes.CreateRecordReason
-export type DeleteRecordReason = ResultTypes.DeleteRecordReason
 export type ResetReason = ResultTypes.ResetReason
 export type EraseReason = ResultTypes.EraseReason
 export type QuarantineReason = ResultTypes.QuarantineReason
@@ -336,21 +327,12 @@ export type Store = {
     -- Never yields.
     info: (id: Id) -> RecordInfo?,
 
-    -- The records of a player beyond the profile (N7, N8): its save slots and what it has in each
-    -- world, of the kinds the configuration declares. `createRecordAsync` lists the record in the
-    -- index of the profile, held here, and in the members of its world, held here for a member
-    -- record, before its first load writes it; it answers the session of the new record. A slot
-    -- or member record that exists is loaded with `loadAsync` once the player chose it, and
-    -- released with `releaseAsync`; the release of the profile releases them first. Both yield.
-    createRecordAsync: (id: Id) -> ResultOf<Session, CreateRecordReason>,
-    deleteRecordAsync: (id: Id) -> ResultOf<nil, DeleteRecordReason>,
     -- For an admin, a test or the right to erasure (A28, X5). Both yield. `resetAsync` sets every
     -- slice of one record back to what a new record starts with, through its session when this
     -- server holds it, else by a quiet load and a release; "Held" while another server holds it.
     -- The zones stay (purchase ids, transfers). Answers the outcome of the save.
     -- `eraseAsync` releases the record here, writes the erasure mark and removes the key; "Held"
-    -- while another server holds it, "Busy" while value is on its way. One record: a player's
-    -- slots and member records are erased before the profile.
+    -- while another server holds it, "Busy" while value is on its way.
     resetAsync: (id: Id) -> ResultOf<SaveOutcome, ResetReason>,
     eraseAsync: (id: Id) -> ResultOf<nil, EraseReason>,
     -- The quarantine of a record a load refused as `Corrupt` (I4). `readQuarantineAsync` reads its
@@ -359,8 +341,7 @@ export type Store = {
     -- and only when `record` loads; it then removes the copy. `eraseAsync` removes the copy too.
     readQuarantineAsync: (id: Id) -> ResultOf<QuarantineCopy?, QuarantineReason>,
     repairCorruptAsync: (id: Id, record: unknown) -> ResultOf<nil, RepairReason>,
-    -- Every record of a player, read only, for a data-access request (X5): the profile, then the
-    -- slots and member records it lists, each with its slices in their stored form (plain tables,
+    -- The record of a player, read only, for a data-access request (X5): the profile, with its slices in their stored form (plain tables,
     -- what JSON holds). Yields, unless every record is held here.
     exportAsync: (userId: number) -> ResultOf<PlayerExport, ExportReason>,
     -- The versions a record's key keeps, oldest first, one per UTC hour, between two times in
@@ -371,12 +352,6 @@ export type Store = {
     -- on its way, "Erased" for an erased version or, unless `notErased`, a key that holds nothing.
     -- The zones of now stay. Answers the outcome of the save. Yields.
     restoreAsync: (id: Id, atMs: number, options: RestoreOptions?) -> ResultOf<SaveOutcome, RestoreReason>,
-    -- No request: from the profile and the world record this server holds; empty otherwise.
-    listRecords: (userId: number) -> { ListedRecord },
-    listMembers: (worldId: string) -> { Member },
-    -- Between a subject and the id the calls take (N7).
-    idOf: (subject: Subject) -> Id,
-    subjectOf: (id: Id) -> Subject?,
 
     -- `bind` is called for every session held and every session loaded later; what it returns is
     -- called when that session ends, for any reason.

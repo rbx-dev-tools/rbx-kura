@@ -2,7 +2,6 @@
 -- its entry fails here, and so does an entry for a zone the code no longer has.
 local RecordFieldsFormat = require("./RecordFieldsFormat")
 local RecordFormat = require("../../src/core/record/RecordFormat")
-local RecordsFormat = require("../../src/core/records/RecordsFormat")
 local SharedFormat = require("../../modules/shared/SharedFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local TestingFormat = require("../../src/testing/TestingFormat")
@@ -60,7 +59,6 @@ local function moduleZones(): { [string]: boolean }
     local store, plugins = watchPlugins(createStore({
         services = world.server("server-a"),
         storeName = "spec",
-        kinds = { slot = {}, member = {} },
     }))
     local inbox = createInbox(store)
     local receipts = createReceipts(store)
@@ -84,12 +82,6 @@ local function moduleZones(): { [string]: boolean }
         end
     end
     return zones
-end
-
--- The zones of the plug-in of the core, which registers before `watchPlugins` can see it: the
--- records of a player (N7, N8), whose plug-in owns the two zones of its format.
-local function coreZones(): { [string]: boolean }
-    return { [RecordsFormat.INDEX_ZONE] = true, [RecordsFormat.MEMBERS_ZONE] = true }
 end
 
 local function metaKeys(value: unknown): { string }
@@ -125,9 +117,6 @@ return function(spec: SpecTypes.Spec)
     spec.test("every plug-in zone is listed, and every listed zone is the core's or a plug-in's", function(expect)
         local paths = listed()
         local zones = moduleZones()
-        for zone in coreZones() do
-            zones[zone] = true
-        end
         for zone in zones do
             expect.truthy(paths[`meta.{zone}`], `meta.{zone} is listed`)
         end

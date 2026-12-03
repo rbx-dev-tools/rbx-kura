@@ -1,4 +1,4 @@
--- Whether a record held here must not be deleted now (N8): its zones in memory hold value on its
+-- Whether a record held here must not be erased now (X5): its zones in memory hold value on its
 -- way (`inFlight`), or a plug-in reserves one of its slices, as a transaction does from its
 -- prepare until its steps are in memory (`changeRefusal`).
 local SessionTypes = require("../session/SessionTypes")

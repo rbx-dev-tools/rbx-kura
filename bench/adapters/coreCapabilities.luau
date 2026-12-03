@@ -13,7 +13,6 @@ local function coreCapabilities(unlocked: boolean): { [string]: boolean }
         drops = true,
         sweep = true,
         view = true,
-        records = true,
         twoStep = true,
         awayTime = true,
         erasure = true,
