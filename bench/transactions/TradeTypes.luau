@@ -5,6 +5,7 @@
 -- transfer scenarios), with the transfers module beside the transactions. Each scenario runs with
 -- one of two libraries: `ours`, the module of `modules/transactions`, and `naive`, a
 -- transaction made of one write per record with no decision, which every scenario must catch.
+local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
@@ -26,6 +27,22 @@ export type NodeOptions = {
     host: ((host: KuraTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,
+    -- True for a server that holds its worlds in a second instance (`WorldInstance`), as a game
+    -- with a store of players and a store of worlds does.
+    split: boolean?,
+}
+
+-- The second instance of a server that keeps players and worlds apart: the same store name, so
+-- that a record name ("world/ww-1") locates the same key from either instance, and the slices,
+-- operations and transfers of the test game declared again. It holds only worlds.
+export type WorldInstance = {
+    core: TransferTypes.Core,
+    store: KuraTypes.Store,
+    inbox: InboxTypes.Inbox,
+    gift: InboxTypes.Transfer,
+    hand: InboxTypes.Transfer,
+    -- The worlds it holds, by id.
+    worlds: { [string]: KuraTypes.Session },
 }
 
 -- One simulated server: the node of the transfer scenarios (core, inbox, test game), with a
@@ -43,17 +60,37 @@ export type Node = {
     sweep: (ids: { string }) -> TransactionTypes.SweepReport,
     -- The plug-in the module registered, for a spec that calls a hook itself. Nil on a naive node.
     plugin: KuraTypes.Plugin?,
+    -- The worlds the instance of the players holds too, by id (one store for both).
+    worlds: { [string]: KuraTypes.Session },
+    -- The instance of the worlds, on a server made with `split`.
+    split: WorldInstance?,
 }
 
--- One trade a story started: an item against coins.
+-- One trade a story started: an item against coins, or a move of an item and coins between a
+-- player and a world (`move`), all or nothing either way. The coins leg carries the id of the
+-- trade on both sides, which is what tells, from the keys, whether it was applied.
 export type Trade = {
     -- The id of the coins leg, unique in the run.
     id: string,
-    seller: number,
-    buyer: number,
-    item: string,
+    -- Who gives the item and who gets it.
+    seller: KuraTypes.Id,
+    buyer: KuraTypes.Id,
+    item: string?,
     price: number,
+    -- Who pays the coins and who gets them: the buyer and the seller in a trade, the giver and
+    -- the receiver of the item in a move.
+    payer: KuraTypes.Id,
+    payee: KuraTypes.Id,
     pending: Pending,
+}
+
+-- One world a story asked to create for a player.
+export type Creation = {
+    world: string,
+    owner: number,
+    -- The transaction that creates it, on a server that holds players and worlds in one store; nil
+    -- when the creation is the pattern of two instances, or never started.
+    pending: Pending?,
 }
 
 export type Violation = { id: string, rule: string, detail: string }
@@ -66,6 +103,7 @@ export type Stage = {
     library: Library,
     nodes: { Node },
     trades: { Trade },
+    creations: { Creation },
     -- What a story itself found wrong.
     violations: { Violation },
     node: (name: string, options: NodeOptions?) -> Node,
@@ -78,6 +116,26 @@ export type Stage = {
     gift: (node: Node, from: number, to: number, amount: number) -> boolean,
     -- `seller` hands `item` to `buyer` against `price` coins, all or nothing.
     trade: (node: Node, seller: number, buyer: number, item: string, price: number) -> Trade?,
+    -- Starts the load of a world on a server, by the instance that holds the worlds there, with no
+    -- player; `held` waits for it, `free` saves and releases it.
+    hold: (node: Node, worldId: string) -> (),
+    held: (node: Node, worldId: string, timeout: number) -> boolean,
+    free: (node: Node, worldId: string) -> (),
+    -- `from` gives `item` (when set) and `amount` coins to `to`, all or nothing, through the
+    -- transactions module: a player and a world of one instance.
+    move: (node: Node, from: KuraTypes.Id, to: KuraTypes.Id, item: string?, amount: number) -> Trade?,
+    -- The same through the inbox (T3), from the instance that holds `from` to the record `to`,
+    -- which may be held by the other instance of the server. Nil when refused at once.
+    send: (node: Node, from: KuraTypes.Id, to: KuraTypes.Id, item: string?, amount: number) -> boolean,
+    -- Creates a world for a player, by the pattern of the server (`docs/transactions.md`, "A
+    -- world and its index"): one transaction on one instance, or the intent first on two. Starts
+    -- a thread of the server and returns the id of the world.
+    create: (node: Node, userId: number) -> string?,
+    -- Finishes the worlds a player's index lists as being created: what a game runs when the
+    -- player's record is loaded. Starts a thread of the server; `resumed` says when it ended.
+    resume: (node: Node, userId: number) -> () -> boolean,
+    -- The platform closes the server: its BindToClose runs, then it stops. Does not yield.
+    shutdown: (node: Node) -> (),
     -- Calls `observer` at each committed write of a server, after `skip` of them. Returns its stop.
     watchWrites: (server: string, observer: (count: number, store: string, key: string) -> ()) -> () -> (),
     expect: (holds: boolean, id: string, rule: string, detail: string) -> (),
@@ -103,6 +161,7 @@ export type RunResult = {
     seed: number,
     world: WorldTypes.World,
     trades: { Trade },
+    creations: { Creation },
     -- What `outcome` of the module answered for each trade at the end, by trade id.
     late: { [string]: string },
     violations: { Violation },

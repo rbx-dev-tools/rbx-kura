@@ -10,6 +10,8 @@ local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
+local createWorldInstance = require("./createWorldInstance")
+local declareRealm = require("../transfers/declareRealm")
 local naiveTransact = require("./naiveTransact")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("./sweepPortsOf")
@@ -42,6 +44,9 @@ local function createTradeNode(
     -- collector brings: a save that skips a reserved slice, a release that waits for one.
     core.collect("coins", keep)
     core.collect("bag", keep)
+    declareRealm(core)
+    core.operation({ name = "Realm.adopt", slice = "realm", run = adopt })
+    local split = if options and options.split then createWorldInstance(base.server, world) else nil
 
     -- What a spec puts on the server beside the module: a rule of the game, a block of moves.
     local allow, moveBlocked = options and options.allow, options and options.moveBlocked
@@ -96,6 +101,8 @@ local function createTradeNode(
         transactions = transactions,
         state = state,
         plugin = plugin,
+        worlds = {},
+        split = split,
         transact = transact,
         sweep = function(ids: { string }): TransactionTypes.SweepReport
             return sweepTransactionsAsync(ports, ids)

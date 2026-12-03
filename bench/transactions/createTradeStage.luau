@@ -1,19 +1,72 @@
--- What a transaction scenario works with: servers, players joining and leaving, and the actions
--- of the test game. The actions are the synchronous calls a game makes, made from the director
--- thread on behalf of a server; whatever yields (a load, a release) runs on a thread of that
--- server, so a crash stops it where it stands.
+-- What a transaction scenario works with: servers, players joining and leaving, worlds held by a
+-- server with no player, and the actions of the test game. The actions are the synchronous calls
+-- a game makes, made from the director thread on behalf of a server; whatever yields (a load, a
+-- release) runs on a thread of that server, so a crash stops it where it stands.
 local DataStoreTypes = require("../fakes/DataStoreTypes")
+local KuraTypes = require("../../src/KuraTypes")
+local SimFormat = require("../sim/SimFormat")
 local TradeTypes = require("./TradeTypes")
+local TransferGameTypes = require("../transfers/TransferGameTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createTradeNode = require("./createTradeNode")
+local createWorldFor = require("./createWorldFor")
+local holdWorld = require("./holdWorld")
+local resumeWorlds = require("./resumeWorlds")
+local sendBetween = require("./sendBetween")
+local shaped = require("../transfers/shaped")
+local worldSide = require("./worldSide")
+
+local REALM: TransferGameTypes.Realm = { worlds = {}, next = 0, owner = 0, founded = 0 }
 
 local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Library): TradeTypes.Stage
     local nodes: { TradeTypes.Node } = {}
     local trades: { TradeTypes.Trade } = {}
+    local creations: { TradeTypes.Creation } = {}
     local violations: { TradeTypes.Violation } = {}
 
     local function running(node: TradeTypes.Node): boolean
         return node.server.status() == "running"
+    end
+
+    -- Starts a transaction where `seller` gives `item` (when set) to `buyer` and `payer` gives
+    -- `price` coins to `payee`, and keeps it for the checks.
+    local function record(
+        node: TradeTypes.Node,
+        seller: KuraTypes.Id,
+        buyer: KuraTypes.Id,
+        item: string?,
+        price: number,
+        payer: KuraTypes.Id,
+        payee: KuraTypes.Id
+    ): TradeTypes.Trade?
+        if not running(node) then
+            return nil
+        end
+        local id = world.nextId("trade")
+        local steps: { KuraTypes.OperationStep } = {}
+        local function step(stepId: KuraTypes.Id, operation: string, args: unknown)
+            local one: KuraTypes.OperationStep = { kind = "operation", id = stepId, operation = operation, args = args }
+            table.insert(steps, one)
+        end
+        if item ~= nil then
+            step(seller, "Bag.give", { id = item })
+            step(buyer, "Bag.receive", { id = item })
+        end
+        local coins = { id = id, amount = price }
+        step(payer, "Coins.giveGift", coins)
+        step(payee, "Coins.receiveGift", coins)
+        local trade: TradeTypes.Trade = {
+            id = id,
+            seller = seller,
+            buyer = buyer,
+            item = item,
+            price = price,
+            payer = payer,
+            payee = payee,
+            pending = node.transact(steps),
+        }
+        table.insert(trades, trade)
+        return trade
     end
 
     return {
@@ -22,6 +75,7 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
         library = library,
         nodes = nodes,
         trades = trades,
+        creations = creations,
         violations = violations,
         node = function(name: string, options: TradeTypes.NodeOptions?): TradeTypes.Node
             local node = createTradeNode(world, name, library, options)
@@ -78,31 +132,80 @@ local function createTradeStage(world: WorldTypes.World, library: TradeTypes.Lib
             item: string,
             price: number
         ): TradeTypes.Trade?
-            if not running(node) then
+            return record(node, seller, buyer, item, price, buyer, seller)
+        end,
+        hold = function(node: TradeTypes.Node, worldId: string)
+            node.server.spawn(function()
+                holdWorld(node, worldId)
+            end)
+        end,
+        held = function(node: TradeTypes.Node, worldId: string, timeout: number): boolean
+            local _, worlds = worldSide(node)
+            local waited = 0
+            while worlds[worldId] == nil and waited < timeout and running(node) do
+                world.sleep(0.25)
+                waited += 0.25
+            end
+            return worlds[worldId] ~= nil
+        end,
+        free = function(node: TradeTypes.Node, worldId: string)
+            local core, worlds = worldSide(node)
+            local session = worlds[worldId]
+            worlds[worldId] = nil
+            if session ~= nil then
+                node.server.spawn(function()
+                    core.release(session)
+                end)
+            end
+        end,
+        move = function(
+            node: TradeTypes.Node,
+            from: KuraTypes.Id,
+            to: KuraTypes.Id,
+            item: string?,
+            amount: number
+        ): TradeTypes.Trade?
+            return record(node, from, to, item, amount, from, to)
+        end,
+        send = function(
+            node: TradeTypes.Node,
+            from: KuraTypes.Id,
+            to: KuraTypes.Id,
+            item: string?,
+            amount: number
+        ): boolean
+            return running(node) and sendBetween(world, node, from, to, item, amount)
+        end,
+        create = function(node: TradeTypes.Node, userId: number): string?
+            local data = if running(node) then node.base.core.read(userId, "realm") else nil
+            if data == nil then
                 return nil
             end
-            local id = world.nextId("trade")
-            local pending = node.transact({
-                { kind = "operation", id = seller, operation = "Bag.give", args = { id = item } },
-                { kind = "operation", id = buyer, operation = "Bag.receive", args = { id = item } },
-                { kind = "operation", id = buyer, operation = "Coins.giveGift", args = { id = id, amount = price } },
-                {
-                    kind = "operation",
-                    id = seller,
-                    operation = "Coins.receiveGift",
-                    args = { id = id, amount = price },
-                },
-            })
-            local trade: TradeTypes.Trade = {
-                id = id,
-                seller = seller,
-                buyer = buyer,
-                item = item,
-                price = price,
-                pending = pending,
-            }
-            table.insert(trades, trade)
-            return trade
+            -- The idempotence key: the player's next number, read from the record.
+            local worldId = `w{string.format("%d", userId)}-{shaped(REALM, data).next + 1}`
+            local creation: TradeTypes.Creation = { world = worldId, owner = userId, pending = nil }
+            table.insert(creations, creation)
+            node.server.spawn(function()
+                createWorldFor(node, userId, worldId, creation)
+            end)
+            return worldId
+        end,
+        resume = function(node: TradeTypes.Node, userId: number): () -> boolean
+            local done = false
+            node.server.spawn(function()
+                resumeWorlds(node, userId)
+                done = true
+            end)
+            return function(): boolean
+                return done or not running(node)
+            end
+        end,
+        shutdown = function(node: TradeTypes.Node)
+            if running(node) then
+                world.scheduler.spawn(SimFormat.DIRECTOR_OWNER, function()
+                    node.server.shutdown()
+                end)
+            end
         end,
         watchWrites = function(server: string, observer: (count: number, store: string, key: string) -> ()): () -> ()
             local count = 0
