@@ -14,7 +14,7 @@ How to read the entries:
 | Call | Yields | What it is for |
 |---|---|---|
 | [`Kura.createStore(config)`](#kuracreatestore) | no | Create the store, once per game |
-| [`Kura.bindPlayers(store, messages?)`](#kurabindplayersasync) | yes | Load players on join, save them on leave |
+| [`Kura.bindPlayers(store, messages?)`](#kurabindplayers) | no | Load players on join, save them on leave |
 | [`store.slice(definition)`](#storeslice) | no | Declare a part of every player's data |
 | [`coins.operation(definition)`](#sliceoperation), [`coins.action(definition)`](#sliceaction) | no | Declare a named change |
 | [`store.retiredSlice(definition)`](#storeretiredslice) | no | Keep a removed slice readable by a migration |
@@ -304,7 +304,7 @@ Only for a [format change rolled out in two steps](../guides/deploying-a-format-
 store.loadAsync(id: Kura.Id, cancelled: (() -> boolean)?, mode: Kura.LoadMode?): Kura.ResultOf<Kura.Session, Kura.LoadReason>
 ```
 
-Loads a record and holds it for this server: its session. [`bindPlayers`](#kurabindplayersasync) calls it for each player who joins.
+Loads a record and holds it for this server: its session. [`bindPlayers`](#kurabindplayers) calls it for each player who joins.
 
 <!-- example: reference/apiUse.loadAsync -->
 ```luau
@@ -427,7 +427,7 @@ What each outcome means: [Saves](../concepts/sessions.md#saves).
 store.releaseAsync(session: Kura.Session, reason: ("Left" | "Released")?): Kura.SaveOutcome
 ```
 
-Saves and lets go of a session, so another server can load the record. [`bindPlayers`](#kurabindplayersasync) calls it when a player leaves.
+Saves and lets go of a session, so another server can load the record. [`bindPlayers`](#kurabindplayers) calls it when a player leaves.
 
 <!-- example: reference/apiUse.releaseAsync -->
 ```luau
