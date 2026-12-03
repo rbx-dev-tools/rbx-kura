@@ -488,84 +488,39 @@ A world, held by the server that runs it even with no player on it, is a record 
 
 <!-- example: recipes/worldRecord.hold -->
 ```luau
-type Terrain = { hold: string, regions: { [string]: string } }
+type Settings = { name: string, regions: { string } }
 
 -- A second store, with a name of its own: its records are worlds, not players.
 local worlds = Kura.createStore({ storeName = "worlds" })
-local terrain = worlds.slice<<Terrain>>({ key = "terrain", default = { hold = "", regions = {} } })
-
-local takeHold = terrain.operation({
-    name = "Terrain.takeHold",
-    run = function(data, token: string)
-        return { hold = token, regions = data.regions }, nil
-    end,
-})
+local settings = worlds.slice<<Settings>>({ key = "settings", default = { name = "", regions = {} } })
 
 -- The server that runs the world loads it, with no player on it. Yields. Kura releases it when
 -- the server shuts down; `worlds.releaseAsync(loaded.value)` releases it before.
 local function openWorld(worldId: string): boolean
-    local loaded = worlds.loadAsync(worldId) -- a string id: "w-1234"
-    if not loaded.ok then
-        return false
-    end
-    -- A token of this hold, made here and written by an operation.
-    local token = string.sub(game:GetService("HttpService"):GenerateGUID(false), 1, 8)
-    worlds.apply(worldId, takeHold, token)
-    return true
-end
-```
-
-The record lives in the data store `worlds.world`, under the key `ww-1234` (`worlds.nameOf("w-1234")` says so). The two stores of a server share one write budget.
-
-**Big bytes stay outside Kura.** The terrain of a world (regions of up to 4 MB a key) goes in plain DataStore keys, and a slice of the world record keeps what points at them, with the token of the hold that wrote them. The bytes are written **before** the record points at them, under a key named for the hold: a crash between the two writes leaves a key nothing points at, never a pointer to missing bytes, and a server that lost the world without knowing it writes under its own token, which the record never names, so it cannot overwrite the bytes the record points at. A key no record points at any more can be removed by a cleanup of the game.
-
-<!-- example: recipes/worldRecord.bytes -->
-```luau
-local regionStore = game:GetService("DataStoreService"):GetDataStore("worldRegions")
-
-local pointTo = terrain.operation({
-    name = "Terrain.pointTo",
-    run = function(data, args: { region: string, key: string })
-        local regions = table.clone(data.regions)
-        regions[args.region] = args.key
-        return { hold = data.hold, regions = regions }, nil
-    end,
-})
-
--- The bytes first, under a key named for this hold; then the record points at them. Yields.
-local function saveRegion(worldId: string, region: string, bytes: buffer): boolean
-    local data = worlds.read(worldId, terrain)
-    if data == nil then
-        return false -- not held here
-    end
-    local key = `{worldId}/{region}/{data.hold}`
-    if not pcall(regionStore.SetAsync, regionStore, key, bytes) then
-        return false
-    end
-    return worlds.apply(worldId, pointTo, { region = region, key = key }).ok
+    return worlds.loadAsync(worldId).ok -- a string id: "w-1234"
 end
 
 -- One slice of a world this server does not hold: one read, never a write. Yields.
-local function regionsOf(worldId: string): { [string]: string }?
+local function regionsOf(worldId: string): { string }?
     local view = worlds.viewAsync(worldId)
     if not view.ok or not view.value.exists then
         return nil
     end
-    local data = view.value.read(terrain)
+    local data = view.value.read(settings)
     return if data ~= nil then data.regions else nil
 end
 ```
 
-To read one slice of a world no server holds here, `viewAsync` then the slice: the same one request whatever slice is read, never a write.
+The record lives in the data store `worlds.world`, under the key `ww-1234` (`worlds.nameOf("w-1234")` says so). The stores of a server share one write budget. To read one slice of a world no server holds here, `viewAsync` then the slice: the same one request whatever slice is read, never a write.
 
-**Anything of value lives in the record, never only in the region bytes.** The contents of a chest, an item left on the ground, a block a player can mine and sell: each is in a slice of the world record that declares it among its valuables, and the region bytes keep only what has no value (the shape of the terrain, the look of the chest). The bytes are written outside Kura with no lock and no epoch: a crash between them and the record, or a server that lost the world without knowing it, can leave them a step ahead of or behind the record. That is harmless for the shape of the terrain and a copy or a loss for an item. In the record, a move of value is all or nothing with the player's record (a transaction or the inbox, below), a crash loses only what came after the last save, and the next server finds exactly what that save holds.
+**What a world holds of value lives in its record.** The contents of a chest, an item left on the ground: each is a slice of the world record that declares it among its valuables. A move of value is then all or nothing with the player's record, a crash loses only what came after the last save, and the next server finds exactly what that save holds.
 
 <!-- example: recipes/worldRecord.chest -->
 ```luau
 type Chest = { items: { [string]: boolean } }
 
 -- What a world holds of value (a chest's contents, an item left on the ground) is a slice of its
--- record that declares it, never only a part of the region bytes.
+-- record that declares it.
 local chest = worlds.slice<<Chest>>({
     key = "chest",
     default = { items = {} },
@@ -586,13 +541,245 @@ local putInChest = chest.operation({
 })
 ```
 
-**Moving value between a player and a world** (a chest, an item left on the ground, the creation of a world in its owner's list) is in [Players and worlds](../transactions.md#players-and-worlds). In short: a transaction works only when one instance holds both records, and the inbox crosses two instances only when they name the world's key the same, so a game that wants to move value between its two stores gives both the same `storeName` (the worlds then live in `<storeName>.world`) rather than the separate `"worlds"` above.
+**Moving value between a player and a world** (a chest, an item left on the ground, the creation of a world in its owner's list) is one trade over the stores of the server, `Transactions.create(players, { instances = { worlds } })`: [Players and worlds](../transactions.md#players-and-worlds).
+
+### Terrain as records
+
+The terrain of a world is records too, one per region, in a third store. A player loads at most four regions, players gather in the same ones, and a region weighs about 100 KB, rarely up to 3 MB: a server holds a few dozen regions at most, which Kura holds like any record, with its lock, its epoch and its trades. Nothing of the terrain goes in a plain DataStore key beside Kura.
+
+- `players`: the players, renewed every 10 s.
+- `worlds`: one record per world, its settings, its chests, the items on its ground, the list of its regions, every 10 s.
+- `regions`: one record per region, `"w123-r12"`, its blocks as bytes, every 30 s. The server loads a region when a player comes near and releases it when nobody is near.
+
+One transactions module over the three moves value between any of them in one trade.
+
+<!-- example: recipes/terrainRegions.stores -->
+```luau
+-- 4 bytes a cell: the id of its block, 0 for air. A block mined becomes the item of that id.
+type Region = { blocks: string }
+type Bag = { items: { [string]: boolean } }
+
+local CELLS = 4096
+
+local players = Kura.createStore({ storeName = "players" })
+local worlds = Kura.createStore({ storeName = "worlds" }) -- settings, chests, the list of regions
+local regions = Kura.createStore({ storeName = "regions", renewSeconds = 30 })
+-- One module over the three stores, created before any record is loaded.
+local transactions = Transactions.create(players, { instances = { worlds, regions } })
+
+local region = regions.slice<<Region>>({
+    key = "region",
+    default = { blocks = string.rep("\0", CELLS * 4) },
+    -- Stored as a buffer: base64, or zstd then base64 when that is shorter.
+    serializer = Kura.serializers.record({ blocks = "" }, { blocks = Kura.serializers.bytes }),
+    -- Every write rewrites the whole record, about 6 a minute for a region mined with a commit
+    -- every 30 s: 600 KB keeps it under the 4 MB a key may take a minute. A change past it is
+    -- refused with "TooLarge", and the commit that carries it changes nothing.
+    maxBytes = 600000,
+})
+local bag = players.slice<<Bag>>({
+    key = "bag",
+    default = { items = {} },
+    valuables = {
+        items = function(data: Bag): { [string]: boolean }
+            return data.items
+        end,
+    },
+})
+
+-- The server loads a region when a player comes near it ("w123-r12"), with no player of its
+-- own, and releases it when nobody is near. Yields.
+local function openRegion(regionId: string): boolean
+    return regions.loadAsync(regionId).ok
+end
+```
+
+**The limits of a region record**, with the region's bytes stored as a buffer (`serializers.bytes`: base64, or zstd level 1 then base64 when that is shorter, section 0 of the [requirements](../requirements.md#0-platform-constraints)). Every size below is the length of the JSON, which is what each limit counts:
+
+| Region's bytes | Layered terrain | Terrain, 10 % of cells random | 30 % random | Bytes that do not compress |
+|---|---|---|---|---|
+| 100 KB | 5 KB | 25 KB | 48 KB | 133 KB |
+| 3 MB | 99 KB | 669 KB | 1.38 MB | 4.00 MB: refused |
+
+Measured with the bench's emulation of `JSONEncode`, which gives the lengths the real service measured (`values.md`); real terrain falls between the columns, so measure yours with `HttpService:JSONEncode`.
+
+- **The size of a slice**: 262,144 bytes of JSON by default, so a region must set its own [`maxBytes`](../reference/options.md#maxbytes). Bytes that do not compress pass the default from about 196 KB.
+- **The size of a record**: the declared slices take 3 MiB of JSON together at most, and an edit past it is refused with `TooLarge`; the service refuses a value of 4,194,304 bytes. Bytes that do not compress fit up to about 2.36 MB in Kura (3.15 MB for the service alone): a 3 MB region of such bytes does not fit, and must be split into smaller records (spec `regionLimits`, which checks these limits).
+- **The writes of a key**: the documented limit is 4 MB written a minute per key, never seen on the real service yet (section 0), and every write rewrites the whole record. A region nobody mines is written twice a minute (renewal every 30 s); one mined with a commit every 30 s about 6 times (`lune run mining -- cost`), so it should stay under about 650 KB of JSON; a 3 MB region of incompressible bytes renewed every 30 s would write 8 MB a minute. **Set `maxBytes` on the region slice** to 4 MB divided by the writes a minute: a commit that would grow the region past it is refused (`TooLarge` on the region's step) and changes nothing, the blocks back in the terrain and no item made. Past that, split regions or compress better.
+- **How many records**: each costs 60 / `renewSeconds` writes a minute, 6 at 10 s and 2 at 30 s, so the rule of [How many records a server can hold](#how-many-records-a-server-can-hold) counts a region at 30 s as a third of a record: a server stays under it while 6 x (players + worlds) + 2 x regions stays under 60 + 40 x players. Four regions for each player apart is 14 writes a player a minute against the 40 a player brings, so the server's rate never binds with players on it. What binds is the experience's: 300 + 20 x players for every server, of which Kura renews with 6 a player and leaves 10 a player to the game. Regions cost 2 a minute each, so players spread four regions apart (8 a player) take most of that; players gathered in shared regions take little.
+- **Loading and releasing**: a load is one read and one write, a release one write, of the whole record; a player who walks into a region takes about a second (1.2 to 1.6 s between live servers when another server held it). A region released by a server that crashed waits out the lease, about 100 s at 30 s. Release a region a little after the last player left it, so that a player walking back and forth does not load it each time.
+
+**Mining and placing blocks.** Mining a diamond ore gives a diamond in the player's record; placing a block takes one. The block and the item are in two records, so they must change together, at a cost a game can afford: players change many blocks a minute, and one trade is 2 x records + 2 writes. The pattern: **no record changes when a block is mined or placed**. The change and the item it gives or takes wait in a batch of the region, held by the server only and shown to the players at once; one trade commits the batch, the region and its players, every 30 seconds and before anything that needs it.
+
+<!-- example: recipes/terrainRegions.mine -->
+```luau
+type Change = { cell: number, from: number, to: number }
+type Pending = typeof(transactions.transact({})) -- what a trade returns
+-- What changed in a region since its last commit: in no record yet, so no save holds it.
+type Batch = {
+    changes: { [number]: Change },
+    gains: { [number]: { [string]: boolean } },
+    spends: { [number]: { [string]: boolean } },
+    commit: Pending?,
+}
+local batches: { [string]: Batch } = {}
+
+local function blockOf(blocks: string, cell: number): number
+    return tonumber((string.unpack("<I4", blocks, cell * 4 + 1))) or 0
+end
+
+local setBlocks = region.operation({
+    name = "Region.set",
+    run = function(data, changes: { Change }): (Region?, string?)
+        local blocks = data.blocks
+        for _, change in changes do
+            if blockOf(blocks, change.cell) ~= change.from then
+                return nil, "Changed"
+            end
+            local at = change.cell * 4
+            blocks = string.sub(blocks, 1, at) .. string.pack("<I4", change.to) .. string.sub(blocks, at + 5)
+        end
+        return { blocks = blocks }, nil
+    end,
+})
+local gain = bag.operation({
+    name = "Bag.gain",
+    run = function(data, items: { [string]: boolean }): (Bag?, string?)
+        for item in items do
+            if data.items[item] then
+                return nil, "Already"
+            end
+            data.items[item] = true
+        end
+        return data, nil
+    end,
+})
+local spend = bag.operation({
+    name = "Bag.spend",
+    run = function(data, items: { [string]: boolean }): (Bag?, string?)
+        for item in items do
+            if not data.items[item] then
+                return nil, "NotThere"
+            end
+            data.items[item] = nil
+        end
+        return data, nil
+    end,
+})
+
+-- The batch of a region, nil while its commit is on its way (about a second: try again).
+local function batchOf(regionId: string): Batch?
+    local batch: Batch = batches[regionId] or { changes = {}, gains = {}, spends = {}, commit = nil }
+    batches[regionId] = batch
+    return if batch.commit == nil then batch else nil
+end
+
+-- The block the players see: the batch over the record.
+local function blockAt(regionId: string, cell: number): number?
+    local held = regions.read(regionId, region)
+    local change = batches[regionId] and batches[regionId].changes[cell]
+    return if change ~= nil then change.to elseif held ~= nil then blockOf(held.blocks, cell) else nil
+end
+
+-- Mining: the block leaves the terrain and its item shows in the inventory, both only in the
+-- batch. Placing: the same in reverse, with an item of the record. Never yield.
+local function mine(userId: number, regionId: string, cell: number): boolean
+    local block, batch = blockAt(regionId, cell), batchOf(regionId)
+    if block == nil or block == 0 or batch == nil then
+        return false
+    end
+    local change = batch.changes[cell]
+    batch.changes[cell] = { cell = cell, from = if change ~= nil then change.from else block, to = 0 }
+    batch.gains[userId] = batch.gains[userId] or {}
+    batch.gains[userId][tostring(block)] = true
+    return true
+end
+
+local function place(userId: number, regionId: string, cell: number, item: string): boolean
+    local held, batch = players.read(userId, bag), batchOf(regionId)
+    if blockAt(regionId, cell) ~= 0 or batch == nil or held == nil or not held.items[item] then
+        return false
+    end
+    for _, other in batches do
+        if other.spends[userId] and other.spends[userId][item] then
+            return false -- placed already, not committed yet
+        end
+    end
+    local change = batch.changes[cell]
+    batch.changes[cell] = { cell = cell, from = if change ~= nil then change.from else 0, to = tonumber(item) or 0 }
+    batch.spends[userId] = batch.spends[userId] or {}
+    batch.spends[userId][item] = true
+    return true
+end
+
+-- Every few seconds, and before any use of a mined item: the blocks and the items in ONE
+-- trade, all or nothing. At most three players a batch (four records a trade). Never yields.
+local function commit(regionId: string): Pending?
+    local batch = batches[regionId]
+    if batch == nil or batch.commit ~= nil then
+        return if batch ~= nil then batch.commit else nil
+    end
+    local changes: { Change } = {}
+    for _, change in batch.changes do
+        table.insert(changes, change)
+    end
+    local steps = { transactions.step(regionId, setBlocks, changes) }
+    for userId, items in batch.spends do
+        table.insert(steps, transactions.step(userId, spend, items))
+    end
+    for userId, items in batch.gains do
+        table.insert(steps, transactions.step(userId, gain, items))
+    end
+    local pending = transactions.transact(steps)
+    batch.commit = pending
+    -- Done or failed, the records now say it all: done, they hold the change; failed, the
+    -- block is back in the terrain and the item never existed.
+    pending.settled(function()
+        batches[regionId] = nil
+    end)
+    return pending
+end
+```
+
+**The hard part: the item between two commits.** The player holds the mined diamond at once and may use it: craft with it, give it, drop it, put it in a chest. Their record saves at every renewal on its own; if the diamond were in it, a save before the commit followed by a crash would keep the diamond while the region still holds the ore: a copy. With the pattern the diamond is in no record until its commit, so no save of any store, whatever its period, can hold it. A use of a mined item commits first, then acts on the record that now holds it; if the commit fails, the use is refused, the ore is back and the diamond never existed:
+
+<!-- example: recipes/terrainRegions.use -->
+```luau
+-- Crafting, giving, dropping or putting in a chest an item mined since the last commit: the
+-- commit first, then the use, on the record. Yields.
+local function useAsync(userId: number, regionId: string, item: string, use: () -> boolean): boolean
+    local batch = batches[regionId]
+    local mined = batch ~= nil and batch.gains[userId] ~= nil and batch.gains[userId][item] == true
+    if mined then
+        local pending = commit(regionId)
+        if pending == nil or not pending.awaitAsync().ok then
+            return false
+        end
+    end
+    return use()
+end
+```
+
+- **What a crash loses**: the batch, whole, never half of it: the blocks come back, the items were never made. That is at most one commit period of mining, the same as the region's renewal period loses of anything else.
+- **What it costs**, measured by `lune run mining -- cost` (writes a minute, renewals included, owner's periods, two regions held, one mined):
+
+| Players mining one region | Commit every | Writes a minute | Of which mining |
+|---|---|---|---|
+| 1 | nobody mines | 17.6 | 0 |
+| 1 | 30 s | 27.2 | 9.6 |
+| 1 | 10 s | 48.0 | 30.4 |
+| 3 | nobody mines | 31.0 | 0 |
+| 3 | 30 s | 46.2 | 15.2 |
+| 3 | 10 s | 76.6 | 45.6 |
+
+  A commit every 30 s costs about 10 writes a minute for a region being mined, shared by the players mining it (one trade holds the region and up to three players): the 10 a player the game has. Every 10 s costs three times that. Commit every 30 s, at once before a use of a mined item, and before a player leaves or a region is released.
+- **Proved** by the bench's `miningCommit`: 40 seeds, players that mine, place, use what they mined at once (craft, give, chest, drop), take items back, move between regions so regions load and release, all leave at once, servers that crash at any write, Unknown answers, shutdowns, and each store's renewal period drawn per seed: every block is in exactly one place at the end, its region or an item. The naive way, the item saved with the player and the block with the region, is caught on every seed ([bench](../bench.md#scenarios-of-the-mining-commit)).
 
 ### How many records a server can hold
 
-Every record a server holds costs one write each renewal period (10 s, stretched to 20 s at most when the budget is short), and its release at shutdown one more. A server writes 60 + 40 x its players a minute, and BindToClose leaves 25 s. A game that holds a record per region with few players on the server runs out of both. **The rule: a server holds at most (60 + 40 x players) / 6 records, its players counted.** That is 10 with no player, 16 with one, 43 with five, 76 with ten, 143 with twenty. Under it, the bench measured no move refused and every record released at shutdown; past it, the renewals fall behind (moves of value are refused with `NotConfirmed`, the player keeps playing) and the shutdown leaves records locked.
+Every record a server holds costs one write each renewal period (10 s, stretched to 20 s at most when the budget is short), and its release at shutdown one more. A server writes 60 + 40 x its players a minute, and BindToClose leaves 25 s. A game that holds a record per region with few players on the server runs out of both. **The rule: a server holds at most (60 + 40 x players) / 6 records renewed every 10 s, its players counted;** a record renewed every 30 s, such as a region, counts as a third of one. That is 10 with no player, 16 with one, 43 with five, 76 with ten, 143 with twenty. Under it, the bench measured no move refused and every record released at shutdown; past it, the renewals fall behind (moves of value are refused with `NotConfirmed`, the player keeps playing) and the shutdown leaves records locked.
 
-Measured with `lune run transactions -- capacity` (a server holds the region records and its players, the players and the regions move coins and items, then the server shuts down; 3 seeds a pair, no injected fault, 2026-12-03):
+Measured with `lune run transactions -- capacity` (a server holds the region records, renewed every 10 s, and its players, the players and the regions move coins and items, then the server shuts down; 3 seeds a pair, no injected fault, 2026-12-03):
 
 | Players | Regions held | Released at shutdown | Moves refused (`NotConfirmed`) | Next server's longest wait |
 |---|---|---|---|---|

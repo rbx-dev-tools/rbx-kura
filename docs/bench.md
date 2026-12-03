@@ -688,6 +688,36 @@ The transfers module and the dropped items have scenarios of their own, with the
 their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
 of the library, each server made by `createStore` over the same fake data stores.
 
+### Scenarios of the mining commit
+
+The terrain of a world as Kura records and the blocks players mine and place
+([recipes](guides/recipes.md#terrain-as-records)) have a scenario of their own, `miningCommit`,
+with its command (`lune run mining -- sweep`, `replay <seed>`, `cost`) and its folder
+(`bench/mining`). Three stores on each server, `players`, `worlds` (a chest, the ground) and
+`regions` (one record per region, its blocks as bytes), and the transactions module over the
+three. Two servers take the world in turn; on each, four players mine and place blocks at random,
+use what they mined at once (craft, give to another player, put in the chest, drop), take items
+back from the world, move between regions so that regions load and release, leave for a while or
+all at once, and the game commits every 10 s. Each server may crash at any write of the records,
+at once or a moment later, sees writes fail or answer Unknown on every store, and ends with a
+shutdown or with everybody gone; each store's renewal period is drawn per seed (the owner's
+10/10/30 s on half of them, any of 10, 20, 30 s on the others). A fresh server then loads every
+record, which resolves the pending trades, and releases them.
+
+The check (`checkMining`) is exact, since every block has its own id and mining it gives the item
+of that id: at rest every block the world was made with is in exactly one place, a cell of its
+committed region or an item of a record (T2 for a copy or a loss), no record holds a pending
+trade (T6), no id appears that no block had. The naive library applies the block change to the
+region and the item to the player at once, each saved by its own store's renewal.
+
+**40 seeds** (run-heavy, commit `be86f7b`, 2026-12-03): the pattern, 0 seeds of 40 with a
+violation, over 2,748 blocks mined, 560 placed, 2,898 uses of an item done (2,357 trades and 541
+crafts, many at once after the mining), 1,412 commits done and 133 refused or unresolved (each changed nothing), 136 records
+resolved at their load, 40 crashes, 19 shutdowns, 29 times every player left, 1,029 region loads
+and 1,161 releases, 4,320 blocks checked in each run. The naive pattern: caught on 40 seeds of 40
+(618 violations, copies and losses; for example seed 2, block 3011 both in its region and in the
+world's chest).
+
 ### The two-step deployment
 
 `twoStepRollout` (requirement S3, design 30.5 and 33.2) is the story of the page [Deploying a
@@ -1493,6 +1523,7 @@ bench/game                          the test game and the platform
 bench/invariants                    the checks
 bench/scenarios                     the scenario runner and the stories
 bench/sweep                         the sweep: its workers, its summary, its fingerprints, countSaves
+bench/mining                        the mining scenario: terrain regions as records (lune run mining)
 bench/overhead                      the record overhead: the list of stored fields, the measures
 bench/reference/profilestore        the baseline library (third-party)
 bench/spec                          the tiny spec runner and its helpers, its fixtures in fixtures/

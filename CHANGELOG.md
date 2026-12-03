@@ -70,15 +70,25 @@ What changes for a game that uses the library. The requirements have their own c
   the whole write allowance of the server. Every instance over one engine now counts against one
   write window and one throttle pause, and shares the memory stores of Studio.
 - [Records that are not players](docs/guides/recipes.md#records-that-are-not-players): a world held
-  by a server with no player, with the pattern for the big bytes kept outside Kura.
+  by a server with no player, and [terrain as records](docs/guides/recipes.md#terrain-as-records):
+  one record per region in a store renewed every 30 s, the limits of a region record with numbers
+  (what fits, with and without compression, and `maxBytes` refusing a region that grows past it),
+  and the mining pattern: a mined block and its item wait in a batch of the region held by the
+  server only, and one trade commits the region with its players, every 30 s and before a use of
+  a mined item, so no save of a player's record can keep an item whose block is still in the
+  terrain.
 - A server short of budget at shutdown released its records in the order of their names, and a
   release that met a throttle code waited 4 then 8 s before it tried again: a record with a move
   of value could stay locked while records with nothing to lose were released. The releases now
   start with the records that would lose a move of value, then progress, then a lock lifted, and
   try again within a second while the shutdown lasts. Nothing changes for a game.
 - [How many records a server can hold](docs/guides/recipes.md#how-many-records-a-server-can-hold):
-  the rule, with the numbers measured, for a game that holds a record per region; and anything of
-  value in a world lives in its record, never only in the plain region bytes.
+  the rule, with the numbers measured, for a game that holds a record per region, a region renewed
+  every 30 s counting as a third of a record.
+- The memory world of `Kura.Testing` gave each store of one server its own write window and
+  replaced the first store's `BindToClose`: two stores of one server drew colliding session ids,
+  so a trade across them was never applied. They now share one window and every close callback,
+  as on a real server.
 
 ### Added
 
