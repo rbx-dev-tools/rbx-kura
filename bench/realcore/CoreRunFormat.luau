@@ -12,12 +12,12 @@ local PLAYERS: { [string]: number } = {
     view = 1234567896,
     unlocked = 1234567898,
     trade = 1234567897,
-    support = 1234567898,
+    support = 1234567899,
 }
 table.freeze(PLAYERS)
 
 -- The role whose mark a role waits for before it starts, so tasks queued apart begin together.
-local BARRIER: { [string]: string } = { A = "B", B = "A" }
+local BARRIER: { [string]: string } = { A = "B", B = "A", E = "F", F = "E" }
 table.freeze(BARRIER)
 
 -- The roles played in the main thread of their task, with no thread apart (`runRole`). C ends on
@@ -47,8 +47,8 @@ return table.freeze({
     SYNC_KIND = "sync",
     ROLES = table.freeze({ "A", "B", "C" }),
     -- Every task of a run: the roles of the scenarios, the one of the budget measurement, then the
-    -- one of the support tools (`support`), on records of its own.
-    TASK_ROLES = table.freeze({ "A", "B", "C", "D", "E" }),
+    -- two of the support tools (`support`), on records of their own.
+    TASK_ROLES = table.freeze({ "A", "B", "C", "D", "E", "F" }),
     BUDGET_ROLES = BUDGET_ROLES,
     BARRIER = BARRIER,
     DIRECT_ROLES = DIRECT_ROLES,

@@ -1020,6 +1020,7 @@ the simulation runs.
 | `renewals` | A, B, C | Each server holds five records of its own for 40 s with nothing changed, all three at the same time, and reads its request budgets every 5 s. Every renewal must answer `Saved` (a throttle code shows as a save that failed) and no budget may read empty. Measured: renewals per record and per minute, the lowest `UpdateAsync` budget, and how the budget moved (requirement E10) |
 | `shared` | A, B, C | The three servers add to one shared counter at once, five additions each through `apply` (design 34); the first write of A lands and its call raises. Once all three are done, C reads the counter past its cache: it must hold every addition that settled `done`, and no more than were made. Measured: the additions and the count |
 | `budgetHold` | D | A fourth task, whose core is given the budget port of its server (the others play without it, as the suite was first measured): it holds ten records for 220 s with nothing changed and reads its request budgets every 10 s. A task has no player, so the library measures itself against the base of the experience, and the role sets a reserve of 0.9: its allowance of 30 writes a minute is under the 60 its renewals take, so every renewal must be stretched to about 20 s and none lost, no save may fail, no budget may read empty. Measured: saves per record and per minute, the longest time between two saves of a record, the lowest reading of each budget, how many times a save waited (requirement E3). Open Cloud stops a task at 300 s, so ten minutes are two or three runs; with players in the server the measure needs a Studio or a live place |
+| `support` | E, F | The tools of requirements X2 and X5 from two tasks (E and F wait for each other before they start). E loads a record, adds 17 coins and keeps it while F asks a restore and an erasure of it: both must be refused (`Held`), and E must still save. E then releases it, lists the versions of its key, restores it to now and erases it, and a restore of the erased key must be refused (`Erased`). D, E and F are tasks of their own, beside the three above |
 
 ### What is judged
 
@@ -1065,7 +1066,7 @@ workflow does it again for a runner that was killed (`lune run realcore -- clean
 
 Nothing identifies the experience in what is printed or kept: the key and the ids are replaced in
 every line, the report names servers by digest, and the artifact holds the report and the events
-only. The player records use made-up user ids (`1234567890` and the five after it): no player is
+only. The player records use made-up user ids (`1234567890` and the ids after it): no player is
 involved, and the keys are deleted with their stores.
 
 ### Triggering the core suite

@@ -2,8 +2,8 @@
 -- reads (`shared`). A and B play every other scenario against each other; C plays the trade alone,
 -- then joins as the second taker of `crashTakeover`. All three then hold records of their own for
 -- the `renewals` measurement, at the same time, which is the last thing C does: its task ends on a
--- release, in its main thread (`runRole`). D measures the budgets and E plays the support tools,
--- each alone. `needs` is the time a script may take, in seconds: a role skips a script when its
+-- release, in its main thread (`runRole`). D measures the budgets, E plays the support tools while F
+-- asks them of the record E holds. `needs` is the time a script may take, in seconds: a role skips a script when its
 -- task has less left.
 local CoreRunFormat = require("../CoreRunFormat")
 local CoreRunTypes = require("../CoreRunTypes")
@@ -21,6 +21,7 @@ local requestTaker = require("./requestTaker")
 local sharedReader = require("./sharedReader")
 local sharedWriter = require("./sharedWriter")
 local supportHolder = require("./supportHolder")
+local supportTaker = require("./supportTaker")
 local taskEndHolder = require("./taskEndHolder")
 local taskEndWatcher = require("./taskEndWatcher")
 local tradeHolder = require("./tradeHolder")
@@ -64,7 +65,10 @@ local roleScripts: { [string]: { CoreRunTypes.RoleScript } } = {
         { scenario = CoreRunFormat.BUDGET_HOLD, needs = 250, run = budgetHolder },
     },
     E = {
-        { scenario = "support", needs = 60, run = supportHolder },
+        { scenario = "support", needs = 100, run = supportHolder },
+    },
+    F = {
+        { scenario = "support", needs = 50, run = supportTaker },
     },
 }
 
