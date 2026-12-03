@@ -29,6 +29,10 @@ return table.freeze({
     -- data store accepts (requirements, section 0), so a slice is refused by the library long
     -- before the service would refuse its record.
     MAX_DEPTH = 100,
+    -- What a load refused as "MissingField" says after naming the slice and the path (A2).
+    MISSING_FIELD_FIXES = "The stored record lacks a field the default has, and nothing was written. Fix it one of two ways: "
+        .. 'add reconcile = true to the slice, as in store.slice({ key = "settings", default = DEFAULT, reconcile = true }); '
+        .. "or add a migration step that sets the field, as in migrations = { { up = function(old) old.audio.sfx = true return old end } }",
     -- The switch of a pair of versions of a slice is `<prefix>.<slice>.serializer<c>.v<m>` (design 30.5):
     -- a tool turns it on once every server of the universe runs the build that writes the pair.
     PAIR_SWITCH_PREFIX = "schema",

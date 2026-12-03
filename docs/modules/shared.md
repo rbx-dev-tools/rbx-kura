@@ -228,6 +228,8 @@ Both answer a `Pending` at once and never yield. It settles `done` when the key 
 
 **The player's side is declared once per operation**, with `shared.withPlayer(operation, { take, give, giveBack })`: operations of the player's own slices, run with the arguments of the shared operation. A deposit takes the coins and gives them back on a refusal. A withdrawal gives them once the guild took them. An operation with no player side can still go through `applyFor`, for exactly once.
 
+Shared values are always reconciled, with no option: every read and write fills the fields a stored value lacks at any depth from the default, so a field you add reaches old values, but a key an operation removes (a member that `forget` takes out) comes back if the default holds it, so keep such tables empty in the default.
+
 ## Reading
 
 - `shared.read(sharedId)` answers what this server last saw of the key, frozen, or nil when it never saw it. It never yields.

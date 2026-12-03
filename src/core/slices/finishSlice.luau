@@ -4,13 +4,16 @@
 -- are not UTF-8. Returns the value the session holds, or nil, the refusal and what went wrong.
 --
 -- A value its validator refuses after steps of this load is a "MigrationFailed" naming the last
--- step, which the validator checks (S5); otherwise it is "Corrupt" (I4), and so is a value that
+-- step, which the validator checks (S5). With no step run, a value that only lacks fields of the
+-- default inside its tables is a "MissingField" (A2). Otherwise it is "Corrupt" (I4), and so is a
+-- value that
 -- does not encode again or holds a buffer (checkSlice). A serializer or a validator that yields
 -- refuses with "Yielded" (A12).
 local SliceTypes = require("./SliceTypes")
 local callGame = require("../../libraries/callGame")
 local containsBuffer = require("../../libraries/containsBuffer")
 local fillFromDefault = require("./fillFromDefault")
+local findMissingField = require("./findMissingField")
 local isStorable = require("../../libraries/isStorable")
 local stepName = require("./stepName")
 
@@ -26,9 +29,25 @@ local function finishSlice(
     if refused ~= nil and refused.kind == "Yielded" then
         return nil, "Yielded", `slice "{key}" yielded in its validator: {refused.traceback}`
     elseif refused ~= nil or passed ~= true then
+        -- Only fields of the default are missing when the deep fill alone makes the value pass:
+        -- not corruption, so nothing is copied aside (A2). After steps, they are theirs to set (S5).
+        if ran == 0 and not entry.reconcile then
+            local missing = findMissingField(value, entry.default)
+            if missing ~= nil then
+                local again, passes = callGame(detect, entry.validate, fillFromDefault(value, entry.default, true))
+                if again == nil and passes == true then
+                    return nil, "MissingField", `{key}: {missing} is missing`
+                end
+            end
+        end
         local explain = entry.explain
         local mismatch = if refused == nil and explain ~= nil then explain(value) else nil
-        if mismatch ~= nil and not entry.reconcile and string.find(mismatch, "%.[^:]*: .* got nothing$") ~= nil then
+        if
+            mismatch ~= nil
+            and ran > 0
+            and not entry.reconcile
+            and string.find(mismatch, "%.[^:]*: .* got nothing$") ~= nil
+        then
             -- A field missing inside a nested table: only `reconcile` fills there (A2).
             mismatch ..= "; a field added inside a nested table of the default is filled with reconcile = true"
         end

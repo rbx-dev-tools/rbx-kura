@@ -31,6 +31,7 @@ export type Reason =
     | "Cancelled"
     | "Timeout"
     | "Corrupt"
+    | "MissingField" -- a stored slice lacks a nested field of its default, without `reconcile` (A2)
     | "NewerData"
     | "MigrationFailed"
     | "UnknownKeys" -- opt-in (A21): the record holds a slice or a field this build does not declare
@@ -108,6 +109,7 @@ export type AcquireReason =
     | "Timeout"
     | "ReadFailed"
     | "Corrupt"
+    | "MissingField"
     | "NewerData"
     | "MigrationFailed"
     | "Yielded"
@@ -126,6 +128,7 @@ export type ViewReason =
     | "Limited"
     | "ReadFailed"
     | "Corrupt"
+    | "MissingField"
     | "NewerData"
     | "MigrationFailed"
     | "Yielded"

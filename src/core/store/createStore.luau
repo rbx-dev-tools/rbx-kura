@@ -124,6 +124,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         transforms = modeTransforms(settings.mode),
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
+        missingFieldRaised = false,
         slowCopyWarned = {},
         loweredWarned = {},
         writeRates = {},
@@ -208,10 +209,11 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         erased.validateEveryWrite = own.validateEveryWrite
         erased.site = callerSite()
         local entry = declareSlice(context.slices, erased)
-        local trap = if entry.reconcile then findReconcileTrap(entry.default) else nil
+        -- A question for the developer, never in a live server's log: a settings table is fine.
+        local trap = if entry.reconcile and environment ~= "live" then findReconcileTrap(entry.default) else nil
         if trap ~= nil then
             services.report.warn(
-                `{label} sets reconcile, and its default holds "{trap}", which a load would fill again after the player lost part of it: keep it empty in the default and grant at the first visit (info(id).isNew), or put it in a slice without reconcile (A2)`
+                `{label} sets reconcile. If "{trap}" is a collection a player can remove items from, a removed key comes back: could you keep it empty in the default and grant at the first visit (info(id).isNew)? (A2)`
             )
         end
         -- The writing mode of an operation is resolved over its slice's (design 18.1).

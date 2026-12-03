@@ -74,7 +74,29 @@ At every load, a **top-level field** of the slice that the saved data lacks gets
 
 ### A field inside a nested table: `reconcile`
 
-A field added **inside** a table the record already holds, `settings.sfx` below, is not filled by default, and the inferred validator refuses the old record as `Corrupt` (its warning says to set `reconcile`). Set `reconcile = true` on the slice to fill inside nested tables too, as ProfileStore's `Reconcile`:
+A field added **inside** a table the record already holds, `settings.sfx` below, is not filled by default. Say the default went from the first form to the second, and a player was saved before:
+
+=== "Default before"
+
+    ```text
+    { title = "", settings = { music = true, volume = 1 } }
+    ```
+
+=== "Default after"
+
+    ```text
+    { title = "", settings = { music = true, volume = 1, sfx = true } }
+    ```
+
+=== "Stored record"
+
+    ```json
+    { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5 } } } }
+    ```
+
+Without a fix, the load answers `{ ok = false, reason = "MissingField", detail = "profile: settings.sfx is missing" }`. Nothing is written, the record is not copied to quarantine and `signals.corrupt` does not fire, since nothing is wrong with it. The output warns with the two fixes at each refusal, and in Studio and tests the same text is also raised once, so you see it before you publish. A record that also holds a wrong value is `Corrupt`.
+
+**Fix 1:** set `reconcile = true` on the slice to fill inside nested tables too, as ProfileStore's `Reconcile`:
 
 <!-- example: migrations/reconcileSettings -->
 ```luau
@@ -99,13 +121,33 @@ local profile = store.slice<<Profile>>({
     { "data": { "profile": { "title": "Builder", "settings": { "music": false, "volume": 0.5, "sfx": true } } } }
     ```
 
+**Fix 2:** add a [migration step](#your-first-step) that sets the field, when the value is not simply the default or the slice must not use `reconcile`:
+
+<!-- example: migrations/setSettingsField -->
+```luau
+type OldProfile = { title: string, settings: { music: boolean, sfx: boolean? } }
+type Profile = { title: string, settings: { music: boolean, sfx: boolean } }
+local profile = store.slice<<Profile>>({
+    key = "profile",
+    default = { title = "", settings = { music = true, sfx = true } },
+    migrations = {
+        {
+            up = function(old: OldProfile)
+                old.settings.sfx = true
+                return old
+            end,
+        },
+    },
+})
+```
+
 **Never `reconcile` a table of owned items.** A deep fill puts back every key of the default the record lacks, so with `default = { owned = { starter = true } }` a player who sold `starter` gets it back at the next load. Without `reconcile` it stays sold:
 
 ```json
 { "data": { "shop": { "coins": 5, "owned": {} } } }
 ```
 
-Keep such a table empty in the default and grant the item at the first visit (`info(id).isNew`, [A first visit](recipes.md#a-first-visit)), or put it in a slice without `reconcile`. A `reconcile` slice whose default holds a nested table that is not empty and holds only booleans or only numbers warns once when it is declared; a nested settings table of only booleans warns too, and then the warning can be ignored.
+Keep such a table empty in the default and grant the item at the first visit (`info(id).isNew`, [A first visit](recipes.md#a-first-visit)), or put it in a slice without `reconcile`. In Studio and tests, never on a live server, a `reconcile` slice whose default holds a nested table that is not empty and holds only booleans or only numbers asks once, when it is declared, whether a player can remove items from it; for a settings table the answer is no, and nothing needs to change.
 
 So you need a step only when the data must **change**: a field renamed, moved, split or given another type, or removed for good.
 

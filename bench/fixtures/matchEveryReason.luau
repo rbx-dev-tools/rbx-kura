@@ -51,6 +51,8 @@ local function explain(result: KuraTypes.Result<number>): string
         return "the load took too long"
     elseif reason == "Corrupt" then
         return "your data cannot be read"
+    elseif reason == "MissingField" then
+        return "your data lacks something this version needs"
     elseif reason == "NewerData" then
         return "your data comes from a newer version"
     elseif reason == "MigrationFailed" then

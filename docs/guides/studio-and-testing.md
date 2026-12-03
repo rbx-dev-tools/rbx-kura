@@ -292,6 +292,40 @@ luau-lsp analyze --platform=standard --definitions=@robloxGlobals=vendor/rbx-kur
 
 It declares those five globals only, `unknown` but `warn`, so a script of the game that calls the engine in Lune (`game:GetService(...)`) is still an error of the analysis. Never add it beside the Roblox definitions: it would replace their types of these globals.
 
+### Check that an old record still loads
+
+Keep one stored record of the previous version of your game in your tests, and check that the version you are about to publish loads it. It is the game's twin of the golden records the library keeps for itself: a field added inside a nested table without `reconcile` or a step then fails your tests as `MissingField`, not a player's load.
+
+<!-- example: studio/oldRecord -->
+```luau
+local Kura = require("../roblox_packages/Kura")
+local declareCoins = require("../src/server/declareCoins")
+local Testing = Kura.loadTesting()
+
+local USER = 1234567890
+
+-- Copied from a record the previous version saved, and never edited again.
+local OLD_RECORD = {
+    format = 2,
+    data = { coins = { balance = 250 } },
+    meta = { owner = { epoch = 1, renewCount = 0 } },
+}
+
+local world = Testing.createMemoryWorld()
+local store = Kura.createStore({ services = world.server("server-a"), storeName = "mygame" })
+local game = declareCoins(store) -- the declarations of the version you are about to publish
+local name = store.nameOf(USER)
+world.put(name.store, name.key, OLD_RECORD)
+
+local loaded = store.loadAsync(USER)
+assert(loaded.ok, if loaded.ok then "" else `{loaded.reason}: {tostring(loaded.detail)}`)
+local held = store.read(USER, game.coins)
+assert(held ~= nil and held.balance == 250, "the old data is there")
+assert(#world.failures == 0, table.concat(world.failures, "\n"))
+```
+
+Take the record from [a read in Studio](#read-a-record-in-studio) or from `world.stored(store, key)` in a test of the previous version. For every sample of every past version of each slice, use [the snapshot test](#snapshots-and-past-records).
+
 ## Check the declarations
 
 `Testing.checkDeclarations(declare)` runs the declarations of your whole game on a test instance and raises on a collision, naming both declarations with their file and line. It fails your checks before Studio opens.

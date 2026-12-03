@@ -2,7 +2,7 @@
 -- only when a read shows something to write: a free record, a missing request, or a takeover that
 -- is due. Yields until the record is acquired or the load stops. Returns nil when acquired, with
 -- the session filled, or the reason it stopped: "Closing", "Cancelled", "Timeout", or a refusal
--- of the record ("Corrupt", "NewerData", "MigrationFailed", "Erased").
+-- of the record ("Corrupt", "NewerData", "MissingField", "MigrationFailed", "Erased").
 -- A record refused as "Corrupt" goes to quarantine first (`quarantineRecord`, I4).
 --
 -- Every decision that ends the load is taken on a fresh read (design 6.5): a write 1 that cancels
@@ -34,6 +34,7 @@ local quarantineRecord = require("./quarantineRecord")
 local readFresh = require("./readFresh")
 local readKeyFacts = require("../record/readKeyFacts")
 local readStamp = require("../../libraries/readStamp")
+local reportMissingField = require("./reportMissingField")
 local stampWritten = require("../record/stampWritten")
 local takeoverDue = require("./takeoverDue")
 local tellCall = require("../health/tellCall")
@@ -162,7 +163,9 @@ local function acquireRecord(
 
         local prepared = seen.prepared
         if seen.outcome == "Refused" then
-            if seen.detail ~= nil then
+            if seen.reason == "MissingField" then
+                reportMissingField(context, session.name.key, seen.detail or "")
+            elseif seen.detail ~= nil then
                 services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
             end
             logStep(context, "acquire", session, { outcome = seen.reason or "Corrupt" })
@@ -170,7 +173,8 @@ local function acquireRecord(
                 -- Decided on this fresh read: a refusal inside write 1 cancels and reads again.
                 quarantineRecord(context, session, fresh, seen.detail or "the stored value is not a record")
             end
-            return seen.reason or "Corrupt", nil
+            -- The answer names the slice and the path for "MissingField" alone.
+            return seen.reason or "Corrupt", if seen.reason == "MissingField" then seen.detail else nil
         elseif seen.outcome == "Acquired" and prepared ~= nil then
             session.epoch = seen.epoch
             session.sessions = seen.sessions or 0
