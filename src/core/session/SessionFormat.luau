@@ -10,6 +10,11 @@ table.freeze(LOAD_POLL_SECONDS)
 -- After a call of a load that failed.
 local LOAD_RETRY_SECONDS: { number } = { 1, 2, 4 }
 table.freeze(LOAD_RETRY_SECONDS)
+-- The order of the ranks of `closeRank` (`SessionTypes.CloseRank`): the releases of a shutdown
+-- start in this order, so the first in the queue the platform keeps for each call are the moves of
+-- value (E4).
+local CLOSE_ORDER: { [string]: number } = { value = 1, progress = 2, lock = 3 }
+table.freeze(CLOSE_ORDER)
 
 -- The renewal period a game may choose (option `renewSeconds`): the range the bench ran its
 -- lease and renewal scenarios at with no violation (docs/bench.md, "The renewal period"). Under
@@ -87,6 +92,7 @@ return table.freeze({
     -- Between two looks of the shutdown at the sessions it waits for (E12): the most the close of
     -- a server is late on its last release.
     CLOSE_POLL_SECONDS = 0.1,
+    CLOSE_ORDER = CLOSE_ORDER,
     -- How long before the time of an announced restart the server saves every record a second
     -- time (E8): one renewal period, so the save lands before that time on a slow data store and
     -- with a wall clock that disagrees with the platform's by some seconds. Nothing is released

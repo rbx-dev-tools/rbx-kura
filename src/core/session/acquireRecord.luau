@@ -193,6 +193,7 @@ local function acquireRecord(
             session.removed = prepared.removed
             -- A copy of the table, not of the zones: a zone is replaced, never changed in place.
             session.zones = table.clone(seen.zones or {})
+            session.savedZones = table.clone(session.zones)
             if committed then
                 -- Read before the call that took the record was sent.
                 session.leaseStart = sentAt

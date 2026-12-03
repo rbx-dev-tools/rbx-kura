@@ -40,6 +40,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         forms = {},
         scalarSizes = {},
         zones = {},
+        savedZones = {},
         revision = 0,
         savedRevision = 0,
         unresolved = {},
