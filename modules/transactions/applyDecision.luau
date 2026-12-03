@@ -25,9 +25,9 @@ local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local askWrite = require("./askWrite")
-local asTable = Kura.plugin.asTable
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
-local safeRun = Kura.plugin.safeRun
+local asTable = Kura.internal.asTable
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
+local safeRun = Kura.internal.safeRun
 
 local function applyDecision(
     state: TransactionTypes.State,

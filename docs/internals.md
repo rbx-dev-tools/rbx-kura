@@ -16,7 +16,7 @@ These pages are for people who work on the library itself, or who want to check 
 
 ## How the modules of this library plug in
 
-This interface (`store.host`, `Kura.plugin`, the types of `src/HostTypes.luau`) is for the modules of this repository, not for game code, and it is **outside the 1.0 promise**: it may change in any 1.x version, and the modules of the same release follow. A game reacts to changes with the [signals and hooks](guides/reacting-to-changes.md) and keeps its data in slices.
+This interface (`Kura.internal`, with `Kura.internal.hostOf(store)` for the host of a store, and the types of `src/HostTypes.luau`) is for the modules of this repository, not for game code, and it is **outside the 1.0 promise**: it may change in any 1.x version, and the modules of the same release follow. A game reacts to changes with the [signals and hooks](guides/reacting-to-changes.md) and keeps its data in slices.
 
 [Receipts](modules/receipts.md) shows why it exists. Roblox asks the game to grant a purchase, and asks again until it is answered `PurchaseGranted`. The purchase id must therefore be saved **in the same write** as the coins it granted, and the answer given only after that write. Two writes, and a crash between them grants twice or loses the purchase.
 

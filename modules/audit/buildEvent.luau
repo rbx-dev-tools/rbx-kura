@@ -4,7 +4,7 @@
 -- category and the id of its one application from the settings of the audit (`context`).
 local AuditTypes = require("./AuditTypes")
 local Kura = require("./roblox_packages/Kura")
-local copyLists = Kura.plugin.copyLists
+local copyLists = Kura.internal.copyLists
 
 local function buildEvent(applied: AuditTypes.Applied, context: AuditTypes.EventContext): AuditTypes.OperationEvent
     return {

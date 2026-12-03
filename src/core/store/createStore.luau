@@ -19,6 +19,7 @@ local StorageFormat = require("../services/StorageFormat")
 local addAllowHook = require("./addAllowHook")
 local addRemovable = require("../../libraries/addRemovable")
 local applyAll = require("./applyAll")
+local attachHost = require("./attachHost")
 local callerSite = require("../../libraries/callerSite")
 local checkDerivedNames = require("../naming/checkDerivedNames")
 local checkNames = require("../control/checkNames")
@@ -376,7 +377,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         nameOf = function(id: Id)
             return nameRecord(context.naming, id, isStudio)
         end,
-        host = host,
         storage = storage.state,
         health = function(): KuraTypes.Health
             local health = context.health
@@ -399,6 +399,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         idOf = records.idOf,
         subjectOf = records.subjectOf,
     }
+    attachHost(instance, host)
     return instance
 end
 

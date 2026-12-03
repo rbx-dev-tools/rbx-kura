@@ -6,7 +6,7 @@ local PlayerTextTypes = require("./PlayerTextTypes")
 local cacheKeys = require("./cacheKeys")
 local readShown = require("./readShown")
 local showAsync = require("./showAsync")
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
 local function show(state: PlayerTextTypes.State, entry: PlayerTextTypes.Entry, viewer: number?): string?
     local key, viewerKey, call = cacheKeys(entry, viewer)

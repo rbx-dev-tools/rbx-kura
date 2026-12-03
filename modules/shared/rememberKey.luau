@@ -2,9 +2,9 @@
 -- this server already saw a newer version of it.
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
-local deepCopy = Kura.plugin.deepCopy
-local deepFreeze = Kura.plugin.deepFreeze
-local fillFromDefault = Kura.plugin.fillFromDefault
+local deepCopy = Kura.internal.deepCopy
+local deepFreeze = Kura.internal.deepFreeze
+local fillFromDefault = Kura.internal.fillFromDefault
 
 local function rememberKey(state: SharedTypes.State, key: string, stored: SharedTypes.Stored): SharedTypes.Seen
     local before = state.seen[key]

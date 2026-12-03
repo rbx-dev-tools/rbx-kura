@@ -10,6 +10,7 @@ local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TransactionFormat = require("../../modules/transactions/TransactionFormat")
 local createTransactions = require("../../modules/transactions/createTransactions")
+local hostOf = require("../../src/core/store/hostOf")
 
 type Id = KuraTypes.Id
 type Progress = CoreRunTypes.Progress
@@ -20,7 +21,7 @@ local function createStageTrade(
     services: ServiceTypes.Services
 ): CoreRunTypes.StageTrade
     local transactions = createTransactions(store)
-    local decisionStore = store.host.storeName(TransactionFormat.DECISION_KIND)
+    local decisionStore = hostOf(store).storeName(TransactionFormat.DECISION_KIND)
     local pay = progress.operation({
         name = "Progress.pay",
         run = function(data, coins: number): (Progress?, string?)

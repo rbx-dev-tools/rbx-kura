@@ -7,6 +7,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 
 type Session = KuraTypes.Session
 type Coins = createCoinsGame.Coins
@@ -35,7 +36,7 @@ local function stage(renewSeconds: number?, closeSeconds: number?): Stage
     local game = createCoinsGame(world, "a", renewSeconds)
     local store = game.store
     local reserved: string? = nil
-    store.host.register({
+    hostOf(store).register({
         name = "spec-reservation",
         zones = {},
         changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
@@ -43,7 +44,7 @@ local function stage(renewSeconds: number?, closeSeconds: number?): Stage
         end,
         beforeClose = function()
             if closeSeconds ~= nil then
-                store.host.services.tasks.wait(closeSeconds)
+                hostOf(store).services.tasks.wait(closeSeconds)
             end
         end,
     })
@@ -76,7 +77,7 @@ local function stage(renewSeconds: number?, closeSeconds: number?): Stage
         collected = collected,
         release = function(): () -> KuraTypes.SaveOutcome?
             local answer: { outcome: KuraTypes.SaveOutcome? } = {}
-            store.host.services.tasks.spawn(function()
+            hostOf(store).services.tasks.spawn(function()
                 answer.outcome = store.releaseAsync(loaded.value)
             end)
             return function(): KuraTypes.SaveOutcome?
@@ -108,7 +109,7 @@ return function(spec: SpecTypes.Spec)
         local answer = made.release()
         made.world.advance(2)
         expect.equal(answer(), nil, "the release waits")
-        expect.equal(made.game.store.host.isHeld(made.session), true)
+        expect.equal(hostOf(made.game.store).isHeld(made.session), true)
         expect.equal(made.collected, { coins = 0, notes = 0 }, "nothing was collected yet")
         expect.equal(made.game.store.canMoveValue(USER), false, "and value cannot move meanwhile")
         -- What a transaction does once it is decided.
@@ -167,9 +168,9 @@ return function(spec: SpecTypes.Spec)
         made.world.close("a")
         local budget = SessionFormat.CLOSE_BUDGET_SECONDS - SessionFormat.RELEASE_WRITE_SECONDS
         made.world.advance(budget - 0.2)
-        expect.equal(made.game.store.host.isHeld(made.session), true, "the release still waits")
+        expect.equal(hostOf(made.game.store).isHeld(made.session), true, "the release still waits")
         made.world.advance(0.4)
-        expect.equal(made.game.store.host.isHeld(made.session), false, "then goes, with its write time left")
+        expect.equal(hostOf(made.game.store).isHeld(made.session), false, "then goes, with its write time left")
         expect.equal(made.world.counts["collect.reserved"], 1)
         expect.equal(reloaded(made.world), 10)
     end)

@@ -6,9 +6,9 @@ local PlayerTextTypes = require("./PlayerTextTypes")
 local cacheKeys = require("./cacheKeys")
 local filterOnce = require("./filterOnce")
 local readShown = require("./readShown")
-local createGate = Kura.plugin.createGate
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
-local safeCall = Kura.plugin.safeCall
+local createGate = Kura.internal.createGate
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
+local safeCall = Kura.internal.safeCall
 
 -- The gate of a call for one viewer that is running, typed by what it carries.
 local createShowing: (resume: Kura.Resume) -> Kura.Gate<PlayerTextTypes.Shown> = createGate

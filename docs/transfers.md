@@ -71,7 +71,7 @@ through memory instead of a deposit. The entry then goes to the key like any oth
 
 ## What the modules ask of the core
 
-They know the core only through the host of an instance, `store.host`: the plug-in interface
+They know the core only through the host of an instance, `Kura.internal.hostOf(store)`: the plug-in interface
 of [`design.md`](design.md), section 11.1, which every module is built on. What the transfers use
 of it:
 

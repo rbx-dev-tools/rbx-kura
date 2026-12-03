@@ -3,7 +3,7 @@
 local DropFormat = require("./DropFormat")
 local DropTypes = require("./DropTypes")
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function setGrounded(host: Kura.Host, session: Kura.Session, item: string, entry: DropTypes.Grounded?)
     local ground: { [unknown]: unknown } = table.clone(asTable(host.zone(session, DropFormat.ZONE_GROUND)) or {})

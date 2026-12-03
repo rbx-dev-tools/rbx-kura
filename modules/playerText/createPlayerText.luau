@@ -22,10 +22,10 @@ local showAsync = require("./showAsync")
 
 local function createPlayerText(store: Kura.Store, config: PlayerTextTypes.Config?): PlayerTextTypes.PlayerText
     local settings: PlayerTextTypes.Config = config or {}
-    local services = store.host.services
+    local services = Kura.internal.hostOf(store).services
     local filter = settings.filter
     if filter == nil then
-        local engine = Kura.plugin.findRobloxEngine()
+        local engine = Kura.internal.findRobloxEngine()
         if engine == nil then
             error(PlayerTextFormat.NO_FILTER, 0)
         end

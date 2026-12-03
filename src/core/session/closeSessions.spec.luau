@@ -9,6 +9,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 
 local USER_ID = 1234567890
 local KEY = "u1234567890"
@@ -134,7 +135,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "job-a")
         local store = game.store
         local order: { string } = {}
-        store.host.register({
+        hostOf(store).register({
             name = "watcher",
             zones = {},
             beforeClose = function()

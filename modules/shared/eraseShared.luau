@@ -7,7 +7,7 @@ local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local readSharedKey = require("./readSharedKey")
 local rememberKey = require("./rememberKey")
-local safeCall = Kura.plugin.safeCall
+local safeCall = Kura.internal.safeCall
 
 local function eraseShared(state: SharedTypes.State, sharedId: string): Kura.Result<nil>
     local services = state.host.services

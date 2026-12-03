@@ -7,6 +7,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 
 local STORE = "spec"
 local FIRST, SECOND, THIRD = 1234567890, 1234567891, 1234567892
@@ -103,7 +104,7 @@ return function(spec: SpecTypes.Spec)
         -- The real shutdown is BindToClose, as for any close.
         expect.truthy(game.store.apply(FIRST, game.earn, 3).ok)
         local closed = false
-        game.store.host.services.tasks.spawn(function()
+        hostOf(game.store).services.tasks.spawn(function()
             world.close("job-a")
             closed = true
         end)
@@ -187,7 +188,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         game.store.loadAsync(FIRST)
-        game.store.host.services.tasks.spawn(function()
+        hostOf(game.store).services.tasks.spawn(function()
             world.close("job-a")
         end)
         world.advance(1)

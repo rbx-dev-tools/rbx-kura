@@ -6,7 +6,7 @@
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
 local queueOperation = require("./queueOperation")
-local sortedKeys = Kura.plugin.sortedKeys
+local sortedKeys = Kura.internal.sortedKeys
 
 local function queueIntents(
     state: SharedTypes.State,

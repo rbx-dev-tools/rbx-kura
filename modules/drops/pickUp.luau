@@ -12,8 +12,8 @@ local DropTypes = require("./DropTypes")
 local Kura = require("./roblox_packages/Kura")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
-local createPending = Kura.plugin.createPending
-local refusedPending = Kura.plugin.refusedPending
+local createPending = Kura.internal.createPending
+local refusedPending = Kura.internal.refusedPending
 
 local function pickUp(state: DropTypes.State, pickerId: Kura.Id, item: string): Kura.Pending<nil>
     local host = state.host

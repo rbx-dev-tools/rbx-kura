@@ -324,7 +324,7 @@ hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `servic
 `findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
 `entryGraph.spec` fails on any other that reads `game`, `Instance`, `Enum`, `workspace` or
 `script` (a scan of the sources with their comments and strings blanked, `findGlobalReads`).
-`bindPlayersAsync(store, messages?)` takes the services of the instance (`host.services`), and
+`bindPlayersAsync(store, messages?)` takes the services of the instance (`Kura.internal.hostOf(store).services`), and
 `sweepOutboxAsync` the engine's unless given others. Injection is kept for everything else: a spec
 passes a memory world's, a game that wants its own sinks passes
 `createRobloxServices({ fail = ..., log = ..., count = ... })`, a spec of the engine port passes a
@@ -1442,8 +1442,8 @@ Each official module is a package of its own (row 41 of the decisions): the fold
 `modules/<name>`, whose entry `init.luau` gives that function as `create`, with the tools of the
 module and its types. A game installs it from git with pesde only if it wants it
 (`docs/installation.md`); the core, `src/`, loads no module. A module reaches the core the way a
-third-party plug-in does, through the entry of `Kura` alone: the store, `store.host` below, the
-types the entry exports, and `Kura.plugin` (`src/core/plugin/pluginSurface.luau`), the parts of
+third-party plug-in does, through the entry of `Kura` alone: the store, its host below
+(`Kura.internal.hostOf(store)`), the types the entry exports, and `Kura.internal` (`src/core/plugin/pluginSurface.luau`), the parts of
 the core a module builds on and a game never needs: `readRecord`, `writeRecord`, `stampWritten`,
 `foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another
 server (the inbox deposit, an order), `fillFromDefault`, `inferValidator` and `BUDGET_FLOOR` for
@@ -1553,7 +1553,7 @@ Three rules keep a reservation from costing more than it protects:
 listener of `changed`. A listener that changes a slice a later step also changed is no longer
 written over, and a save a listener starts finds the record as all the steps left it.
 
-**The host.** What a module reaches the core through, `store.host`:
+**The host.** What a module reaches the core through, `Kura.internal.hostOf(store)`:
 
 | Member | What it is |
 |---|---|
@@ -2457,7 +2457,7 @@ the requirements; the others make T2 and T3 exact.
 it. None changes a guarantee of the requirements.
 
 42. **The plug-in types live in `KuraTypes.luau`**, not in a `core/store/PluginTypes.luau`:
-    the instance carries its host (`store.host`), so the two files would require each
+    the instance carries its host (`Kura.internal.hostOf`), so the two files would require each
     other. `src/modules/PluginTypes.luau` and the `Host` of `InboxTypes` are gone.
 43. **No `snapshot` hook.** The first draft of the interface asked each plug-in for a copy of its
     zone at every save. The zones of a session now live in the core's memory (`zone`, `setZone`)

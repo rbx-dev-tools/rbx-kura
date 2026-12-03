@@ -6,6 +6,7 @@ local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("./createStore")
+local hostOf = require("./hostOf")
 local startInstance = require("../../../bench/spec/startInstance")
 
 type Coins = { balance: number }
@@ -88,7 +89,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice and the zone of a plug-in never share a name, in either order", function(expect)
         local world = createMemoryWorld()
         local store = createStore({ services = world.server("job-a"), storeName = "spec" })
-        store.host.register({
+        hostOf(store).register({
             name = "spec-mail",
             zones = { "mail" },
             merge = function(_: string, stored: unknown, _: unknown, _: KuraTypes.SaveContext): unknown
@@ -101,7 +102,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(string.find(slice, 'zone "mail" of the plug-in "spec-mail"', 1, true) ~= nil, slice)
         store.slice({ key = "notes", default = { count = 0 } })
         local zone = expect.fails(function()
-            store.host.register({
+            hostOf(store).register({
                 name = "spec-notes",
                 zones = { "notes" },
                 merge = function(_: string, stored: unknown, _: unknown, _: KuraTypes.SaveContext): unknown

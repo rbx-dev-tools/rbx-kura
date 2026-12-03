@@ -4,8 +4,8 @@
 -- `FAILURE_RETRY_SECONDS`. The cache keeps at most `maxEntries` texts, dropping the oldest.
 local Kura = require("./roblox_packages/Kura")
 local PlayerTextTypes = require("./PlayerTextTypes")
-local createGate = Kura.plugin.createGate
-local safeCall = Kura.plugin.safeCall
+local createGate = Kura.internal.createGate
+local safeCall = Kura.internal.safeCall
 
 -- The gate of a filter that is running, typed by what it carries.
 local createFiltering: (resume: Kura.Resume) -> Kura.Gate<PlayerTextTypes.Filtered> = createGate

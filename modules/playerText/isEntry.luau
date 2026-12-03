@@ -1,7 +1,7 @@
 -- Whether a value is an entry of player text as `makeEntry` builds it: exactly a string of valid
 -- UTF-8 and the user id of its author. For the `validate` of a slice that stores entries.
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function isEntry(value: unknown): boolean
     local fields = asTable(value)

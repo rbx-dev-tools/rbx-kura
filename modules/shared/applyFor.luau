@@ -11,10 +11,10 @@ local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
 local askSave = require("./askSave")
 local readZone = require("./readZone")
-local createPending = Kura.plugin.createPending
-local deepCopy = Kura.plugin.deepCopy
-local isStorable = Kura.plugin.isStorable
-local refusedPending = Kura.plugin.refusedPending
+local createPending = Kura.internal.createPending
+local deepCopy = Kura.internal.deepCopy
+local isStorable = Kura.internal.isStorable
+local refusedPending = Kura.internal.refusedPending
 
 local function applyFor(
     state: SharedTypes.State,

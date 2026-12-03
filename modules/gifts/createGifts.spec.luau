@@ -2,6 +2,7 @@
 -- prompt, saved, and credited once whether online here, on another server or offline; the
 -- giver's receipt granted once; the refusals that change nothing.
 local GiftTypes = require("./GiftTypes")
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local ModuleBenchTypes = require("../../bench/modules/ModuleBenchTypes")
 local ReceiptBenchFormat = require("../../bench/modules/ReceiptBenchFormat")
@@ -138,7 +139,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = giftServer(bench, "a")
         local open = false
-        a.server.store.host.register({
+        Kura.internal.hostOf(a.server.store).register({
             name = "spec-switches",
             zones = {},
             allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?

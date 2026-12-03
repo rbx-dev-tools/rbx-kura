@@ -4,7 +4,7 @@
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
 local sweepTransaction = require("./sweepTransaction")
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
 local function sweepTransactionsAsync(ports: TransactionTypes.SweepPorts, ids: { string }): TransactionTypes.SweepReport
     local report: TransactionTypes.SweepReport = { removed = {}, left = {}, absent = {} }

@@ -8,6 +8,8 @@ What changes for a game that uses the library. The requirements have their own c
 ### Removed
 
 - The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
+- `store.host` leaves `Store`, and `Kura.plugin` is renamed `Kura.internal`, whose `hostOf(store)`
+  gives the modules of this repository the host. Both stay outside the 1.0 promise.
 
 ### Added
 

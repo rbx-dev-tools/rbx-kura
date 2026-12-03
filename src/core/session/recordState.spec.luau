@@ -5,6 +5,7 @@ local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 
 local USER_ID = 1234567890
 local KEY = "u1234567890"
@@ -50,7 +51,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "job-a")
         local store = game.store
         local services = world.server("job-a")
-        store.host.register({
+        hostOf(store).register({
             name = "slowLoad",
             zones = {},
             resolveOnLoad = function(): boolean

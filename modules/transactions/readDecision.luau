@@ -2,7 +2,7 @@
 -- that is not one.
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readDecision(value: unknown): TransactionTypes.Decision?
     local fields = asTable(value)

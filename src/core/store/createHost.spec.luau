@@ -5,6 +5,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createNotesPlugin = require("../../testing/createNotesPlugin")
+local hostOf = require("./hostOf")
 
 type Session = KuraTypes.Session
 type SaveContext = KuraTypes.SaveContext
@@ -12,7 +13,7 @@ type SaveContext = KuraTypes.SaveContext
 local USER = 1234567890
 
 local function sessionOf(store: KuraTypes.Store): Session
-    local session = store.host.sessionOf(store.host.recordOf(USER))
+    local session = hostOf(store).sessionOf(hostOf(store).recordOf(USER))
     if session == nil then
         error("no session is held")
     end
@@ -28,7 +29,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(events, event)
         end)
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         local earned = host.apply(session, "Coins.earn", 40, "player/u2345678901", "credit")
         expect.equal(earned.ok, true)
@@ -58,7 +59,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         local readOnly, gifts = false, true
-        game.store.host.register({
+        hostOf(game.store).register({
             name = "spec-switches",
             zones = {},
             moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
@@ -69,7 +70,7 @@ return function(spec: SpecTypes.Spec)
             end,
         })
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         game.store.apply(USER, game.earn, 10)
         readOnly = true
@@ -94,7 +95,7 @@ return function(spec: SpecTypes.Spec)
             local function broken(): KuraTypes.BlockReason?
                 error("boom", 0)
             end
-            game.store.host.register({
+            hostOf(game.store).register({
                 name = "spec-broken",
                 zones = {},
                 moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
@@ -114,7 +115,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "a")
         local plugin = createNotesPlugin(game.store)
         local loaded = game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local old = sessionOf(game.store)
         host.setZone(old, "notes", { mine = true })
         if loaded.ok then
@@ -136,7 +137,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("a record is named the same on every server, and placed by its name", function(expect)
         local world = createMemoryWorld()
-        local host = createCoinsGame(world, "a").store.host
+        local host = hostOf(createCoinsGame(world, "a").store)
         expect.equal(host.recordOf(USER), "player/u1234567890")
         expect.equal(host.recordOf("plot-17"), "world/wplot-17")
         expect.equal(host.locate("player/u1234567890"), { store = "spec", key = "u1234567890" })
@@ -155,7 +156,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a plug-in registers once, before any load, on zones that are free", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local host = game.store.host
+        local host = hostOf(game.store)
         local function merge(_: string, stored: unknown, _: unknown, _: SaveContext): unknown
             return stored
         end
@@ -182,15 +183,15 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         local order: { string } = {}
-        game.store.host.register({
+        hostOf(game.store).register({
             name = "spec-close",
             zones = {},
             beforeClose = function()
-                table.insert(order, if game.store.host.closing() then "closing" else "open")
+                table.insert(order, if hostOf(game.store).closing() then "closing" else "open")
                 table.insert(order, if game.balance(USER) ~= nil then "held" else "released")
             end,
         })
-        game.store.host.ended(function(_: Session)
+        hostOf(game.store).ended(function(_: Session)
             table.insert(order, "ended")
         end)
         game.store.loadAsync(USER)

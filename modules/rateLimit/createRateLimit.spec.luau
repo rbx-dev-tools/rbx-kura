@@ -1,4 +1,5 @@
 -- The rate limit plugin on the core over the memory world (requirements E6, A14).
+local Kura = require("./roblox_packages/Kura")
 local SessionFormat = require("../../src/core/session/SessionFormat")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../src/testing/createCoinsGame")
@@ -26,9 +27,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(limit.remaining(ALICE), 0)
 
         expect.truthy(game.store.apply(BOB, game.earn, 1).ok, "each player has a bucket")
-        local session = game.store.host.sessionOf("player/u1234567890")
+        local session = Kura.internal.hostOf(game.store).sessionOf("player/u1234567890")
         if session ~= nil then
-            local credit = game.store.host.apply(session, "Coins.earn", 1, "player/u2345678901", "credit")
+            local credit =
+                Kura.internal.hostOf(game.store).apply(session, "Coins.earn", 1, "player/u2345678901", "credit")
             expect.truthy(credit.ok, "a credit from another record spends no token")
         end
         expect.truthy(game.store.apply(ALICE, game.spend, 1).ok, "an operation not named passes")

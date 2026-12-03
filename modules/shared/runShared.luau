@@ -6,8 +6,8 @@
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
 local callGame = Kura.callGame
-local deepCopy = Kura.plugin.deepCopy
-local isStorable = Kura.plugin.isStorable
+local deepCopy = Kura.internal.deepCopy
+local isStorable = Kura.internal.isStorable
 
 local function runShared(
     rules: SharedTypes.Rules,

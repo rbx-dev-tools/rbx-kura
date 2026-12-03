@@ -22,7 +22,7 @@ local Kura = require("./roblox_packages/Kura")
 local SwitchFormat = require("./SwitchFormat")
 local SwitchTypes = require("./SwitchTypes")
 local readSwitches = require("./readSwitches")
-local createSignal = Kura.plugin.createSignal
+local createSignal = Kura.internal.createSignal
 
 type Stamp = Kura.Stamp
 
@@ -135,7 +135,7 @@ local function runSwitches(
         end
     end)
 
-    store.host.register({
+    Kura.internal.hostOf(store).register({
         name = SwitchFormat.PLUGIN_NAME,
         zones = {},
         -- `readOnly` blocks every move of value; saves continue.

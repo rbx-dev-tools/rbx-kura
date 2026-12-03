@@ -5,6 +5,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("./hostOf")
 
 type Session = KuraTypes.Session
 
@@ -12,7 +13,7 @@ local USER = 1234567890
 local KEY = "u1234567890"
 
 local function sessionOf(store: KuraTypes.Store): Session
-    local session = store.host.sessionOf(store.host.recordOf(USER))
+    local session = hostOf(store).sessionOf(hostOf(store).recordOf(USER))
     if session == nil then
         error("no session is held")
     end
@@ -28,7 +29,7 @@ return function(spec: SpecTypes.Spec)
             events += 1
         end)
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         game.store.apply(USER, game.earn, 10)
         local steps: { KuraTypes.NamedStep } = {
@@ -51,7 +52,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         local unknown = host.steps(session, { { operation = "Coins.gone", args = 1 } }, "decided", nil)
         expect.equal(unknown, { ok = false, reason = "UnknownOperation", detail = "Coins.gone", slices = {} })
@@ -79,7 +80,7 @@ return function(spec: SpecTypes.Spec)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
             local readOnly = false
-            game.store.host.register({
+            hostOf(game.store).register({
                 name = "spec-switches",
                 zones = {},
                 moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
@@ -93,13 +94,13 @@ return function(spec: SpecTypes.Spec)
                     return if readOnly and slice == "coins" then "Busy" else nil
                 end,
             }
-            game.store.host.register(owner)
+            hostOf(game.store).register(owner)
             local counterparts: { string? } = {}
             game.store.signals.applied.connect(function(event: KuraTypes.Applied)
                 table.insert(counterparts, event.counterpart)
             end)
             game.store.loadAsync(USER)
-            local host = game.store.host
+            local host = hostOf(game.store)
             local session = sessionOf(game.store)
             game.store.apply(USER, game.earn, 10)
             readOnly = true
@@ -122,7 +123,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("decided steps are run for the plug-in that reserves their slices, and for nobody else", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local host = game.store.host
+        local host = hostOf(game.store)
         local closed = true
         local switches: KuraTypes.Plugin = {
             name = "spec-switches",
@@ -197,7 +198,7 @@ return function(spec: SpecTypes.Spec)
                     return if reserved then "Busy" else nil
                 end,
             }
-            local host = game.store.host
+            local host = hostOf(game.store)
             host.register(owner)
             local origins: { KuraTypes.Origin } = {}
             local refuses = false

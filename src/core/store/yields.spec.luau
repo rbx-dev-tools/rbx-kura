@@ -10,6 +10,7 @@ local answerReason = require("../../../bench/libraries/answerReason")
 local anyHasText = require("../../../bench/libraries/anyHasText")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("./createStore")
+local hostOf = require("./hostOf")
 local startInstance = require("../../../bench/spec/startInstance")
 
 type Wallet = { balance: number }
@@ -182,7 +183,7 @@ return function(spec: SpecTypes.Spec)
             coroutine.yield()
             table.insert(rest, name)
         end
-        store.host.register({
+        hostOf(store).register({
             name = "spec-after-save",
             zones = {},
             afterSave = function()

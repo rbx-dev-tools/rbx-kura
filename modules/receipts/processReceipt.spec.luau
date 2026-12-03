@@ -1,6 +1,7 @@
 -- The steps of `processReceipt` that refuse before any grant: a closed shop, value that cannot move, and a
 -- product whose grant is missing, refused or broken; then the grants whose only change is a gift. On the
 -- real core, through the receipt bench.
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local ModuleBenchTypes = require("../../bench/modules/ModuleBenchTypes")
 local ReceiptBenchFormat = require("../../bench/modules/ReceiptBenchFormat")
@@ -23,7 +24,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         local open = false
-        a.store.host.register({
+        Kura.internal.hostOf(a.store).register({
             name = "spec-switches",
             zones = {},
             allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
@@ -182,7 +183,7 @@ return function(spec: SpecTypes.Spec)
         local name = server.store.nameOf(USER)
         local record = readRecord(bench.world.stored(name.store, name.key))
         local sent = asTable(record and record.zones.sent)
-        local count = sent and sent[server.store.host.recordOf(FRIEND)]
+        local count = sent and sent[Kura.internal.hostOf(server.store).recordOf(FRIEND)]
         local info = server.store.info(USER)
         local created = info and info.created
         local first = if created then math.floor(created * 1000 + 0.5) else 0

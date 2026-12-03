@@ -1,8 +1,7 @@
--- What a module builds on beyond the store and its host (design 11.1), public on purpose as
--- `Kura.plugin`: each official module is a package of its own that reaches the core only through
+-- What a module builds on beyond the store (design 11.1), reachable on purpose as
+-- `Kura.internal`: each official module is a package of its own that reaches the core only through
 -- the entry, as a third-party plug-in would, and these are the parts of the core it needs. A game
--- never needs them. They follow the version of the core like the rest of the entry: a change of
--- one of them is a change of the public surface, listed in the changelog.
+-- never needs them. They are outside the 1.0 promise.
 local RecordFormat = require("../record/RecordFormat")
 local ViewFormat = require("../view/ViewFormat")
 local asTable = require("../../libraries/asTable")
@@ -21,6 +20,7 @@ local failureVerb = require("../../libraries/failureVerb")
 local fillFromDefault = require("../slices/fillFromDefault")
 local findRobloxEngine = require("../services/findRobloxEngine")
 local foldClock = require("../record/foldClock")
+local hostOf = require("../store/hostOf")
 local inferValidator = require("../slices/inferValidator")
 local isStorable = require("../../libraries/isStorable")
 local keepNewest = require("../../libraries/keepNewest")
@@ -37,6 +37,8 @@ local stampWritten = require("../record/stampWritten")
 local writeRecord = require("../record/writeRecord")
 
 return table.freeze({
+    -- The host of a store: what a module registers on and reaches the core through.
+    hostOf = hostOf,
     -- The stored record of another server's player, for a module that writes it outside any
     -- session (the inbox deposit, a support order: design 6.3, 33.1). `readRecord` reads and
     -- checks a stored value, `writeRecord` builds one, `stampWritten` stamps a write, `foldClock`

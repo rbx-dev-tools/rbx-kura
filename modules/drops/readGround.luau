@@ -2,7 +2,7 @@
 -- out, and stays in the record.
 local DropTypes = require("./DropTypes")
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readGround(zone: unknown): { [string]: DropTypes.Grounded }
     local grounded: { [string]: DropTypes.Grounded } = {}

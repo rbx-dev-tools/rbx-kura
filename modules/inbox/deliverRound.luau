@@ -15,8 +15,8 @@ local deliverEntry = require("./deliverEntry")
 local entryKey = require("./entryKey")
 local readDeliveries = require("./readDeliveries")
 local sortedEntries = require("./sortedEntries")
-local asTable = Kura.plugin.asTable
-local nextBackoff = Kura.plugin.nextBackoff
+local asTable = Kura.internal.asTable
+local nextBackoff = Kura.internal.nextBackoff
 
 -- The target can never take the entry: erased, or it forgot its source and the entry is below its
 -- floor (design 11.3, "Bounded memory"). Returning an entry to its sender is not in version 1: it

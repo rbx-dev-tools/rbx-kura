@@ -8,6 +8,7 @@ local bindPlayersAsync = require("./bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
+local hostOf = require("./hostOf")
 local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
@@ -26,7 +27,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player who arrives is loaded, and released when they leave", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayersAsync(game.store, MESSAGES)
@@ -44,7 +45,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a slice declared after bindPlayersAsync raises as late, naming bindPlayersAsync", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         services.players = createPlayersPort(services.tasks.spawn).port
         bindPlayersAsync(game.store, MESSAGES)
         local message = expect.fails(function()
@@ -61,7 +62,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayersAsync(game.store, MESSAGES)
@@ -97,7 +98,7 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
             local game = createCoinsGame(world, "job-a")
-            local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+            local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
             local players = createPlayersPort(services.tasks.spawn)
             services.players = players.port
             bindPlayersAsync(game.store, MESSAGES)
@@ -131,7 +132,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads for an absent player is left alone", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayersAsync(game.store, MESSAGES)
@@ -145,7 +146,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("TeleportInitFailed loads the record again for the visit of a player who was sent", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayersAsync(game.store, MESSAGES)
@@ -180,7 +181,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player whose load fails is sent away, and nothing is written", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayersAsync(game.store, MESSAGES)

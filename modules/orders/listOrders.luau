@@ -8,9 +8,9 @@ local OrdersTypes = require("./OrdersTypes")
 local readHold = require("./readHold")
 local readOrders = require("./readOrders")
 local readRefused = require("./readRefused")
-local readNumbers = Kura.plugin.readNumbers
-local readRecord = Kura.plugin.readRecord
-local safeRun = Kura.plugin.safeRun
+local readNumbers = Kura.internal.readNumbers
+local readRecord = Kura.internal.readRecord
+local safeRun = Kura.internal.safeRun
 
 local function listOrders(services: Kura.Services, place: Kura.Name): Kura.Result<OrdersTypes.OrdersView>
     local value: unknown = nil

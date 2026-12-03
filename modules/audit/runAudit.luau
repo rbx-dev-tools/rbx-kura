@@ -148,7 +148,7 @@ local function runAudit(
 
     -- From the shutdown on, what waits leaves as soon as a session ends, whatever the sink holds.
     local closing = false
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     host.ended(function()
         if closing and not stopped then
             flush(0, true)

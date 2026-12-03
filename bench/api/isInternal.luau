@@ -1,5 +1,5 @@
--- Whether a line of the API snapshot is outside the 1.0 promise (requirement A35): `store.host`,
--- `Kura.plugin`, the types only a module needs, and a member of a module's type that holds one of
+-- Whether a line of the API snapshot is outside the 1.0 promise (requirement A35): `Kura.internal`,
+-- the types only a module needs, and a member of a module's type that holds one of
 -- them. Pure.
 local ApiFormat = require("./ApiFormat")
 
@@ -13,9 +13,7 @@ local function isInternal(line: string): boolean
     local kind, path = string.match(name, "^(%a+) ([^<]+)")
     if path == nil then
         return false
-    elseif path == "Kura.plugin" or string.sub(path, 1, #"Kura.plugin.") == "Kura.plugin." then
-        return true
-    elseif path == "Kura.Store.host" then
+    elseif path == "Kura.internal" or string.sub(path, 1, #"Kura.internal.") == "Kura.internal." then
         return true
     end
     for _, internal in ApiFormat.INTERNAL_TYPES do

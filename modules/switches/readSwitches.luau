@@ -7,7 +7,7 @@
 -- Entries that are not a boolean are left out without a complaint: a tool may keep notes of its
 -- own beside the switches.
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readSwitches(stored: unknown, defaults: { [string]: boolean }): { [string]: boolean }?
     local switches = table.clone(defaults)

@@ -2,7 +2,7 @@
 -- read still holds: a hold blocks on doubt, and a `lift` order removes it.
 local Kura = require("./roblox_packages/Kura")
 local OrdersTypes = require("./OrdersTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readHold(zone: unknown): OrdersTypes.Hold?
     if zone == nil then

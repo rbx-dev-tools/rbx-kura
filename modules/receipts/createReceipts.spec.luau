@@ -1,5 +1,6 @@
 -- The receipts module on the real core (requirement T5): every case runs servers of one simulated
 -- experience, and reads what the key holds.
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local ReceiptBenchFormat = require("../../bench/modules/ReceiptBenchFormat")
 local ReceiptTypes = require("./ReceiptTypes")
@@ -147,7 +148,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         a.load(USER)
-        local old = a.store.host.sessionOf(a.store.host.recordOf(USER))
+        local old = Kura.internal.hostOf(a.store).sessionOf(Kura.internal.hostOf(a.store).recordOf(USER))
         a.leave(USER)
         a.load(USER)
         local afterSave = a.plugin.afterSave

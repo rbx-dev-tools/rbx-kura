@@ -26,7 +26,7 @@ return function(spec: SpecTypes.Spec)
                 "member Kura.Store.loadAsync :: ",
                 "member Kura.Slice.update :: ",
                 "value Kura.createStore :: createStore",
-                "value Kura.plugin.asTable :: asTable",
+                "value Kura.internal.asTable :: asTable",
                 "value orders.create :: createOrders",
                 "type Kura.Reason :: ",
             }
@@ -53,7 +53,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an internal removal passes, a stable one or a move to internal does not", function(expect)
         local stable = "member Kura.Store.loadAsync :: () -> ()"
-        local host = "member Kura.Store.host :: Host"
+        local host = "value Kura.internal.hostOf :: hostOf"
         local zone = "member Kura.Host.zone :: () -> ()"
         local old = renderApi({ stable, host, zone })
         expect.equal(findRemoved(old, renderApi({ stable })), {}, "internal names may go")
@@ -62,12 +62,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(findRemoved(old, moved), { "member Kura.Store.loadAsync" }, "moved to internal")
     end)
 
-    spec.test("the host, the plugin surface and the types of a module only are internal", function(expect)
+    spec.test("Kura.internal and the types of a module only are internal", function(expect)
         for _, line in
             {
-                "member Kura.Store.host :: Host",
-                "value Kura.plugin :: pluginSurface",
-                "value Kura.plugin.asTable :: asTable",
+                "value Kura.internal :: pluginSurface",
+                "value Kura.internal.hostOf :: hostOf",
                 "type Kura.Host :: table",
                 "member Kura.Plugin.zones :: {string}",
                 "member drops.State.host :: Kura.Host",
@@ -85,6 +84,20 @@ return function(spec: SpecTypes.Spec)
         do
             expect.equal(isInternal(line), false, line)
         end
+    end)
+
+    spec.test("no member of Store has a type that is internal", function(expect)
+        local seen = 0
+        for _, line in buildApi() do
+            local what = string.match(line, "^member Kura%.Store%.[%w_]+ :: (.*)$")
+            if what ~= nil then
+                seen += 1
+                for _, internal in ApiFormat.INTERNAL_TYPES do
+                    expect.equal(string.find(what, `%f[%w_]{internal}%f[^%w_]`), nil, line)
+                end
+            end
+        end
+        expect.truthy(seen > 0, "the members of Store are in the snapshot")
     end)
 
     spec.test("a table type splits into its members; an arrow closes no bracket", function(expect)

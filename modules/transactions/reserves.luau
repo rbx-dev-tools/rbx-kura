@@ -11,7 +11,7 @@
 -- collectors, and a slice still reserved then loses what they held.
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
 local function reserves(hold: TransactionTypes.Hold?, slice: string?): boolean
     if hold == nil or hold.decision == "aborted" then

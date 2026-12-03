@@ -7,6 +7,7 @@ local bindPlayersAsync = require("./bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
+local hostOf = require("./hostOf")
 local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
@@ -21,7 +22,7 @@ type Stage = {
 
 local function stage(world: TestingTypes.MemoryWorld): Stage
     local game = createCoinsGame(world, "job-a")
-    local services = game.store.host.services -- the instance's: what bindPlayersAsync reads
+    local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
     local players = createPlayersPort(services.tasks.spawn)
     services.players = players.port
     bindPlayersAsync(game.store, MESSAGES)

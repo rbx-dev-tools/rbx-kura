@@ -5,6 +5,7 @@ local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 
 type Session = KuraTypes.Session
 type Coins = { balance: number }
@@ -25,7 +26,7 @@ return function(spec: SpecTypes.Spec)
                 return if reserved and slice == "purse" then "Busy" else nil
             end,
         }
-        store.host.register(owner)
+        hostOf(store).register(owner)
         store.retiredSlice({ key = "purse" })
         local empty: Coins = { balance = 0 }
         local coins = store.slice({
@@ -53,10 +54,10 @@ return function(spec: SpecTypes.Spec)
         end)
         expect.equal(update, { ok = false, reason = "Busy" }, "the reservation of the old name holds")
         expect.equal(asked, { "coins", "purse" })
-        local session = store.host.sessionOf(store.host.recordOf(USER))
+        local session = hostOf(store).sessionOf(hostOf(store).recordOf(USER))
         assert(session ~= nil, "no session")
         local steps: { KuraTypes.NamedStep } = { { operation = "Coins.earn", args = 5 } }
-        expect.equal(store.host.steps(session, steps, "decided", nil, owner).ok, true, "its own steps apply")
+        expect.equal(hostOf(store).steps(session, steps, "decided", nil, owner).ok, true, "its own steps apply")
         expect.equal(store.read(USER, coins), { balance = 5 })
         reserved = false
         expect.equal(

@@ -10,7 +10,7 @@ local TransactionTypes = require("./TransactionTypes")
 local groupSteps = require("./groupSteps")
 local readZone = require("./readZone")
 local runTransaction = require("./runTransaction")
-local createPending = Kura.plugin.createPending
+local createPending = Kura.internal.createPending
 
 local function startTransaction(state: TransactionTypes.State, steps: { Kura.OperationStep }): Kura.Pending<nil>
     local host = state.host

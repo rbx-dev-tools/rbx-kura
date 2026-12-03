@@ -33,7 +33,6 @@ local cases: { CompletionTypes.Fixture } = {
                         "health",
                         "createRecordAsync",
                         "deleteRecordAsync",
-                        "host",
                         "idOf",
                         "info",
                         "listMembers",

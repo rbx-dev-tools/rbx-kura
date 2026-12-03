@@ -4,6 +4,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createNotesPlugin = require("../../testing/createNotesPlugin")
+local hostOf = require("../store/hostOf")
 local readRecord = require("../record/readRecord")
 
 type Session = KuraTypes.Session
@@ -17,15 +18,15 @@ return function(spec: SpecTypes.Spec)
         local first = createCoinsGame(world, "a")
         createNotesPlugin(first.store)
         local loaded = first.store.loadAsync(USER)
-        local held = first.store.host.sessionOf("player/u1234567890")
+        local held = hostOf(first.store).sessionOf("player/u1234567890")
         if not loaded.ok or held == nil then
             error("the first load failed")
         end
-        first.store.host.setZone(held, "notes", { kept = 7 })
+        hostOf(first.store).setZone(held, "notes", { kept = 7 })
         expect.equal(first.store.releaseAsync(loaded.value), "Saved")
 
         local second = createCoinsGame(world, "b")
-        local host = second.store.host
+        local host = hostOf(second.store)
         local seenAtLoad: unknown = nil
         local heldAtLoad, readable = false, true
         createNotesPlugin(second.store, function(session: Session, seen: { [string]: unknown }): boolean

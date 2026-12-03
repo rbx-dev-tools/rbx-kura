@@ -3,14 +3,14 @@
 --
 --   local audit = Audit.create(store, { send = function(batch) ... end })
 --
--- It runs on the services of the instance (`store.host.services`): its clocks and tasks, its
+-- It runs on the services of the instance (`Kura.internal.hostOf(store).services`): its clocks and tasks, its
 -- reports, and the job id and build of the server, which every batch carries.
 local AuditTypes = require("./AuditTypes")
 local Kura = require("./roblox_packages/Kura")
 local runAudit = require("./runAudit")
 
 local function createAudit(store: Kura.Store, sink: AuditTypes.Sink, config: AuditTypes.Config?): AuditTypes.Audit
-    local services = store.host.services
+    local services = Kura.internal.hostOf(store).services
     return runAudit(store, {
         time = services.clocks.time,
         spawn = services.tasks.spawn,

@@ -8,6 +8,7 @@ local createManualPorts = require("./createManualPorts")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createStore = require("../../src/core/store/createStore")
 local exhaustiveMatch = require("../../src/libraries/exhaustiveMatch")
+local hostOf = require("../../src/core/store/hostOf")
 local runAudit = require("../../modules/audit/runAudit")
 local watchPlugins = require("../../src/testing/watchPlugins")
 
@@ -43,7 +44,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
     store.signals = signals
     -- The end of a session, which the spec announces when it wants (`endSession`).
     local endedListeners: { (session: KuraTypes.Session) -> () } = {}
-    store.host.ended = function(listener: (session: KuraTypes.Session) -> ()): KuraTypes.Cleanup
+    hostOf(store).ended = function(listener: (session: KuraTypes.Session) -> ()): KuraTypes.Cleanup
         table.insert(endedListeners, listener)
         return function()
             local at = table.find(endedListeners, listener)
@@ -100,7 +101,7 @@ local function createAuditBench(config: AuditTypes.Config?): Bench
                 deltas = { coins = coins },
                 uniquesIn = {},
                 uniquesOut = {},
-                record = made.host.recordOf(id),
+                record = hostOf(made).recordOf(id),
                 session = "job#1",
                 origin = "game",
                 balances = { coins = balances[id] },

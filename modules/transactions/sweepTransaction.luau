@@ -15,7 +15,7 @@ local TransactionTypes = require("./TransactionTypes")
 local acknowledgeTransform = require("./acknowledgeTransform")
 local readDecision = require("./readDecision")
 local readZone = require("./readZone")
-local safeRun = Kura.plugin.safeRun
+local safeRun = Kura.internal.safeRun
 
 local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string): TransactionTypes.SweepResult
     local decision: TransactionTypes.Decision? = nil

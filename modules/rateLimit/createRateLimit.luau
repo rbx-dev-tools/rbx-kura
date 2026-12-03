@@ -21,7 +21,7 @@ local function createRateLimit(store: Kura.Store, config: RateLimitTypes.Config)
     for _, name in config.operations do
         counted[name] = true
     end
-    local clock = store.host.services.clocks.clock
+    local clock = Kura.internal.hostOf(store).services.clocks.clock
     local buckets: { [Kura.Id]: RateLimitTypes.Bucket } = {}
 
     local function current(id: Kura.Id): RateLimitTypes.Bucket

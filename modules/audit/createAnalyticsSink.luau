@@ -12,10 +12,10 @@ local mapEconomyEvents = require("./mapEconomyEvents")
 
 local function createAnalyticsSink(store: Kura.Store, config: AuditTypes.AnalyticsConfig?): AuditTypes.Sink
     local settings: AuditTypes.AnalyticsConfig = config or {}
-    local services = store.host.services
+    local services = Kura.internal.hostOf(store).services
     local given = settings.analytics
     if given == nil then
-        local engine = Kura.plugin.findRobloxEngine()
+        local engine = Kura.internal.findRobloxEngine()
         if engine == nil then
             error(AuditFormat.NO_ANALYTICS, 0)
         end

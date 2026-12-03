@@ -2,7 +2,7 @@
 -- here assumes the value was written by this build.
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readStrings(value: unknown): { string }?
     local listed = asTable(value)

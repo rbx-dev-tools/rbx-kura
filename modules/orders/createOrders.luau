@@ -19,7 +19,7 @@ local placeOrder = require("./placeOrder")
 local readHold = require("./readHold")
 
 local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): OrdersTypes.Orders
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     local state: OrdersTypes.State = {
         host = host,
         limits = {

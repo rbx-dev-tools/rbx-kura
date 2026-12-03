@@ -4,6 +4,7 @@ local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 
 type Session = KuraTypes.Session
 type Coins = createCoinsGame.Coins
@@ -17,7 +18,7 @@ return function(spec: SpecTypes.Spec)
         local store = game.store
         local reserved: string? = nil
         local asked: { string } = {}
-        store.host.register({
+        hostOf(store).register({
             name = "spec-reservation",
             zones = {},
             changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
@@ -45,9 +46,13 @@ return function(spec: SpecTypes.Spec)
         expect.equal(edits, 0, "the edit is not even called")
         expect.equal(store.apply(USER, game.earn, 1), { ok = false, reason = "Busy" }, "a credit moves no value out")
         expect.equal(store.apply(USER, game.spend, 1), { ok = false, reason = "Busy" })
-        local session = store.host.sessionOf(store.host.recordOf(USER))
+        local session = hostOf(store).sessionOf(hostOf(store).recordOf(USER))
         assert(session ~= nil, "no session")
-        expect.equal(store.host.apply(session, "Coins.earn", 1, nil, "game").reason, "Busy", "a module is refused too")
+        expect.equal(
+            hostOf(store).apply(session, "Coins.earn", 1, nil, "game").reason,
+            "Busy",
+            "a module is refused too"
+        )
         expect.equal(store.saveAsync(USER), "Saved")
         expect.equal(collected, 0, "a collector of the slice is not called while it is reserved")
         expect.equal(world.counts["collect.reserved"], 1)
@@ -68,7 +73,7 @@ return function(spec: SpecTypes.Spec)
         function(expect)
             local world = createMemoryWorld()
             local game = createCoinsGame(world, "a")
-            local host = game.store.host
+            local host = hostOf(game.store)
             host.register({
                 name = "spec-broken",
                 zones = {},

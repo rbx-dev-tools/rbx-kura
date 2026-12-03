@@ -6,7 +6,7 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local entryKey = require("./entryKey")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function acknowledge(state: InboxTypes.State, source: InboxTypes.Source, entry: InboxTypes.Delivery)
     local host = state.host

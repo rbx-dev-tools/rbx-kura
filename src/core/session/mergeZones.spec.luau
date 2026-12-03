@@ -8,6 +8,7 @@ local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createNotesPlugin = require("../../testing/createNotesPlugin")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 local readRecord = require("../record/readRecord")
 
 local USER = 1234567890
@@ -32,7 +33,7 @@ local function put(world: TestingTypes.MemoryWorld, zone: string, key: string, v
 end
 
 local function sessionOf(store: KuraTypes.Store): KuraTypes.Session
-    local session = store.host.sessionOf(store.host.recordOf(USER))
+    local session = hostOf(store).sessionOf(hostOf(store).recordOf(USER))
     if session == nil then
         error("no session is held")
     end
@@ -47,7 +48,7 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(game.store.loadAsync(USER).ok)
         -- A zone of a module this server does not load, written by another build.
         put(world, "orders", "o1", "thaw")
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         host.setZone(session, "notes", { first = true })
         expect.equal(game.store.saveAsync(USER), "Saved")
@@ -64,7 +65,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "a")
         local plugin = createNotesPlugin(game.store)
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         put(world, "mail", "m1", "hello")
         host.setZone(session, "mail", { forged = "from memory" })
@@ -114,7 +115,7 @@ return function(spec: SpecTypes.Spec)
         local store = createStore({ services = services, storeName = "spec" })
         local plugin = createNotesPlugin(store)
         store.loadAsync(USER)
-        local host = store.host
+        local host = hostOf(store)
         local session = sessionOf(store)
 
         holding = true
@@ -143,7 +144,7 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "a")
         local plugin = createNotesPlugin(game.store)
         game.store.loadAsync(USER)
-        local host = game.store.host
+        local host = hostOf(game.store)
         local session = sessionOf(game.store)
         host.setZone(session, "notes", { n = 1 })
         world.failNext("UpdateAsync", KEY, "before")

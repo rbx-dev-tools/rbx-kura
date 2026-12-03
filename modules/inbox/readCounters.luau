@@ -1,7 +1,7 @@
 -- The sequence numbers of a zone (`sent`, `applied`), by partner record: one number per pair.
 -- A new table every time, so the caller may change it before it stores it.
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readCounters(zone: unknown): { [string]: number }
     local counters: { [string]: number } = {}

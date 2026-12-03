@@ -396,8 +396,6 @@ export type Store = {
     signals: StoreSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,
-    -- What a module is built on (design 11.1). A game that loads no module never reads it.
-    host: Host,
     -- Where the records of this instance live (A18): "roblox", "memory" or "readOnly", chosen once when the
     -- instance was made, or "probing" while the one read of the probe in Studio has not answered.
     storage: () -> ServiceTypes.StorageState,

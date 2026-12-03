@@ -87,7 +87,7 @@ return function(spec: SpecTypes.Spec)
             erasurePatterns = Kura.erasurePatterns,
             readPagesAsync = Kura.readPagesAsync,
             loadTesting = Kura.loadTesting,
-            readRecord = Kura.plugin.readRecord,
+            readRecord = Kura.internal.readRecord,
         }
         for name, value in given do
             expect.equal(type(value), "function", name)

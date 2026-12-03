@@ -7,7 +7,7 @@
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local splitKey = require("./splitKey")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readDelivery(value: unknown, key: unknown, self: string, outgoing: boolean): InboxTypes.Delivery?
     local fields = asTable(value)

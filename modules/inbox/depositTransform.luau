@@ -6,10 +6,10 @@
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local decideDeposit = require("./decideDeposit")
-local carryKeyInfo = Kura.plugin.carryKeyInfo
-local foldClock = Kura.plugin.foldClock
-local safeRun = Kura.plugin.safeRun
-local writeRecord = Kura.plugin.writeRecord
+local carryKeyInfo = Kura.internal.carryKeyInfo
+local foldClock = Kura.internal.foldClock
+local safeRun = Kura.internal.safeRun
+local writeRecord = Kura.internal.writeRecord
 
 type Seen = InboxTypes.DepositSeen
 

@@ -22,7 +22,7 @@ local prepareGift = require("./prepareGift")
 local readIntents = require("./readIntents")
 
 local function createGifts(store: Kura.Store, receipts: Receipts.Receipts, inbox: Inbox.Inbox): GiftTypes.Gifts
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     local context: GiftTypes.Context = { host = host, store = store, inbox = inbox, products = {} }
 
     host.register({

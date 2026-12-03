@@ -1,5 +1,5 @@
 -- The text filter of the player text module over Roblox's `TextService` (design 25), built over
--- the engine (`Kura.plugin.findRobloxEngine`) when the game gives no `filter`.
+-- the engine (`Kura.internal.findRobloxEngine`) when the game gives no `filter`.
 --
 -- Both are `any` here: this repository is analysed on the standard platform, which knows no
 -- Roblox type, and the module must load in Lune.

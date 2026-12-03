@@ -11,6 +11,7 @@ local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createNoAccessCheck = require("./createNoAccessCheck")
 local createPlayersPort = require("../../testing/createPlayersPort")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 
 local USER = 1234567890
 local READ =
@@ -89,7 +90,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store, calls = studio(world, READ, WRITE)
         local answer: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
-        store.host.services.tasks.spawn(function()
+        hostOf(store).services.tasks.spawn(function()
             answer = store.loadAsync(USER)
         end)
         world.advance(0.5)
@@ -115,7 +116,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("bindPlayers sends the player away at once", function(expect)
         local world = createMemoryWorld()
         local store, calls = studio(world, READ, WRITE)
-        local services = store.host.services
+        local services = hostOf(store).services
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
         bindPlayers(store, MESSAGES)
@@ -132,7 +133,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local store, calls = studio(world, OUTAGE, nil)
         local answer: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
-        store.host.services.tasks.spawn(function()
+        hostOf(store).services.tasks.spawn(function()
             answer = store.loadAsync(USER)
         end)
         world.advance(30)

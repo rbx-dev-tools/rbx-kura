@@ -11,6 +11,7 @@ local SwitchFormat = require("../../../modules/switches/SwitchFormat")
 local Switches = require("../../../modules/switches")
 local Testing = require("../../testing")
 local asTable = require("../../libraries/asTable")
+local hostOf = require("../store/hostOf")
 
 local ALICE, BRUNO, CLARA = 1234567890, 1234567891, 1234567892
 local NEWEST_SWITCH = "schema.inventory.serializer2.v1"
@@ -256,7 +257,7 @@ return function(spec: SpecTypes.Spec)
             rollout = "twoStep",
         })
         local switched: { [string]: boolean } = { ["schema.companions.serializer0.v0"] = true }
-        store.host.register({
+        hostOf(store).register({
             name = "spec-switches",
             zones = {},
             switchOn = function(name: string): boolean?

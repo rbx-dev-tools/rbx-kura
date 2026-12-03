@@ -11,8 +11,8 @@ local readSharedKey = require("./readSharedKey")
 local rememberKey = require("./rememberKey")
 local settleWaiting = require("./settleWaiting")
 local sharedTransform = require("./sharedTransform")
-local nextBackoff = Kura.plugin.nextBackoff
-local safeCall = Kura.plugin.safeCall
+local nextBackoff = Kura.internal.nextBackoff
+local safeCall = Kura.internal.safeCall
 
 -- Waits while the server's write budget is under the floor the saves of its sessions need (E3).
 local function waitForBudget(state: SharedTypes.State)
@@ -26,8 +26,8 @@ local function waitForBudget(state: SharedTypes.State)
         not state.closing
         and waited < SharedFormat.RETRY_LAST_SECONDS
         and (
-            budget.available("UpdateAsync") < Kura.plugin.BUDGET_FLOOR
-            or budget.available("SetIncrementAsync") < Kura.plugin.BUDGET_FLOOR
+            budget.available("UpdateAsync") < Kura.internal.BUDGET_FLOOR
+            or budget.available("SetIncrementAsync") < Kura.internal.BUDGET_FLOOR
         )
     do
         waited += services.tasks.wait(1)

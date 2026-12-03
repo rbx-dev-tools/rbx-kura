@@ -21,9 +21,9 @@
 local Kura = require("./roblox_packages/Kura")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
-local failureVerb = Kura.plugin.failureVerb
-local keepNewest = Kura.plugin.keepNewest
-local readNumbers = Kura.plugin.readNumbers
+local failureVerb = Kura.internal.failureVerb
+local keepNewest = Kura.internal.keepNewest
+local readNumbers = Kura.internal.readNumbers
 
 local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
     local host = context.host

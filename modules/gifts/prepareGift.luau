@@ -12,7 +12,7 @@ local GiftFormat = require("./GiftFormat")
 local GiftTypes = require("./GiftTypes")
 local Kura = require("./roblox_packages/Kura")
 local readIntents = require("./readIntents")
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
 local function prepareGift(
     context: GiftTypes.Context,

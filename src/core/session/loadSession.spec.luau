@@ -6,6 +6,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 
 local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"
@@ -132,7 +133,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(released, how)
         end)
         local answer: { result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
-        tool.store.host.services.tasks.spawn(function()
+        hostOf(tool.store).services.tasks.spawn(function()
             answer.result = tool.store.loadAsync(USER_ID, nil, "quiet")
         end)
         expect.equal(answer.result, nil, "it watches the holder")
@@ -157,7 +158,7 @@ return function(spec: SpecTypes.Spec)
         first.store.saveAsync(USER_ID)
         world.stop("job-a")
         local answer: { result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
-        tool.store.host.services.tasks.spawn(function()
+        hostOf(tool.store).services.tasks.spawn(function()
             answer.result = tool.store.loadAsync(USER_ID, nil, "quiet")
         end)
         world.advance(34.9)

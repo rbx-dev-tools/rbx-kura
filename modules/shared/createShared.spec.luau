@@ -1,6 +1,7 @@
 -- The shared mode on the memory world (requirement P6, design 34): a guild bank and a counter
 -- written from two servers, a write that lands and raises, crashes on both sides of the shared
 -- write, reads, erasure.
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local SharedTypes = require("./SharedTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
@@ -216,7 +217,7 @@ return function(spec: SpecTypes.Spec)
         local fresh = a.guilds.readAsync("g3")
         expect.equal(if fresh.ok then fresh.value.members else fresh.reason, { [tostring(ALICE)] = true })
         local forgotten: KuraTypes.Result<nil>? = nil
-        a.game.store.host.services.tasks.spawn(function()
+        Kura.internal.hostOf(a.game.store).services.tasks.spawn(function()
             forgotten = a.guilds.forgetAsync("g3", ALICE)
         end)
         world.advance(1)
