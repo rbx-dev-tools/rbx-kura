@@ -49,6 +49,8 @@ export type SessionState = {
 -- What `processReceipt` works with: the state `createReceipts` holds.
 export type Context = {
     host: Kura.Host,
+    -- The store the module was made on: what a warning names (`warnMisrouted`).
+    store: Kura.Store,
     -- By session id.
     states: { [string]: SessionState },
     grants: { [number]: Grant },

@@ -1679,7 +1679,16 @@ or a zone from that thread (`refuseForeignChange`). The grant changed nothing, t
 `processReceipt.spec.luau`). A thread the grant spawns is not seen; the documentation of
 `handleWith` says a grant never spawns.
 
-**Refund (T6).** The refund webhook is outside the game. It ends as a support order
+**One ProcessReceipt per server.** Roblox keeps one callback: a second assignment replaces the
+first, so two stores whose scripts each assign it leave the products of one with no module. The
+game assigns it once and hands each receipt to the module whose `products()` holds its product
+(the receipts page, example `receiptsTwoStores`). A receipt handed to a module with no handler
+for its product, while another receipts module of the server has one, answers `NotProcessedYet`
+and warns, naming both stores (`warnMisrouted`, the modules of a server known by their shared
+window, `serverReceipts`). The assignment itself is the game's and the library cannot see it.
+
+**Refund (T6).**
+ The refund webhook is outside the game. It ends as a support order
 `{ kind = "apply", operation = "<withdrawal>", args }` in `meta.orders`, keyed by the refund id.
 The owner applies an order like an inbox entry (below): effect and removal in one write. Built
 in 33.1: `orders.refundAsync` places the order `refund/<purchase>`, so a refund delivered twice is one

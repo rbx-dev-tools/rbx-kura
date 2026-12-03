@@ -207,6 +207,70 @@ end, receipts.products())
 
 A product has one handler at a time. Binding it again replaces its handler, with the warning `receipts: the product 1234567890 had a handler, which this one replaces`, so a game that reads its product ids from place attributes binds again when they change. The function a binding returns removes that binding only: once another replaced it, it does nothing. A product with no handler is never granted: its receipt answers `NotProcessedYet`, and Roblox asks again until a handler exists. A purchase already granted still answers `PurchaseGranted` after its handler was removed or replaced, because the purchase ids are checked before any handler is looked up. After a change of the products, call `BindReceiptHandler` again with the new `products()`.
 
+## Two stores on one server: one ProcessReceipt
+
+**A server has one `ProcessReceipt`.** Assigning it again replaces the function before: a game whose players' script and pets' script each assign it keeps only the one that ran last, and the products of the other answer `NotProcessedYet` until the game hands them to their module (Roblox asks again; nothing is lost, nothing is granted). Make one function that hands each receipt to the module that sells its product, through `products()`:
+
+<!-- example: modules/receiptsTwoStores -->
+```luau
+local ServerStorage = game:GetService("ServerStorage")
+local Kura = require(ServerStorage.Packages.Kura)
+local Receipts = require(ServerStorage.Packages.Receipts)
+
+local COINS_100, PET_EGG = 1234567890, 1234567891 -- the ids of your developer products
+
+-- Two stores: the players' coins, and their pets in a store of its own.
+local players = Kura.createStore({ storeName = "players" })
+local pets = Kura.createStore({ storeName = "pets" })
+local playerReceipts = Receipts.create(players) -- before any player is loaded
+local petReceipts = Receipts.create(pets)
+
+local coins = players.slice({ key = "coins", default = { balance = 0 } })
+local addCoins = coins.operation({
+    name = "Coins.add",
+    run = function(data, amount: number)
+        data.balance += amount
+        return data, nil
+    end,
+})
+playerReceipts.handle(COINS_100, addCoins, function(_receipt)
+    return 100
+end)
+
+local eggs = pets.slice({ key = "eggs", default = { count = 0 } })
+local addEgg = eggs.action({
+    name = "Eggs.add",
+    run = function(data)
+        data.count += 1
+        return data, nil
+    end,
+})
+petReceipts.handle(PET_EGG, addEgg, function(_receipt)
+    return nil
+end)
+
+local messages = {
+    loadFailed = "Your data could not be loaded. Please rejoin.",
+    sessionLost = "You joined another server.",
+}
+Kura.bindPlayers(players, messages)
+Kura.bindPlayers(pets, messages)
+
+-- A server has ONE ProcessReceipt: a second assignment replaces the first. So one function
+-- hands each receipt to the module that sells its product.
+game:GetService("MarketplaceService").ProcessReceipt = function(receiptInfo)
+    local receipts = playerReceipts
+    if table.find(petReceipts.products(), receiptInfo.ProductId) ~= nil then
+        receipts = petReceipts
+    end
+    return if receipts.processAsync(receiptInfo) == "PurchaseGranted"
+        then Enum.ProductPurchaseDecision.PurchaseGranted
+        else Enum.ProductPurchaseDecision.NotProcessedYet
+end
+```
+
+A receipt handed to the wrong module is not granted, and the module warns `receipts: the product 1234567890 is handled by the receipts of the store "players", but the receipt reached those of the store "pets": a server has one ProcessReceipt...`. Per-product handlers (`BindReceiptHandler` with each module's `products()`) avoid the question: each module binds its own products.
+
 ## Gifts bought for another player
 
 A receipt names the buyer and the product, never the friend the buyer chose. So the friend is saved in the buyer's record **before** the purchase prompt opens, and the receipt sends the gift through the [inbox](transfers.md). `Gifts.create(store, receipts, inbox)` packages that:

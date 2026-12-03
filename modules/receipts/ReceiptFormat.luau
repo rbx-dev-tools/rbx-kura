@@ -12,6 +12,8 @@ return table.freeze({
     COUNT_CLOSED = "receipts.refused.closed",
     COUNT_NOT_CONFIRMED = "receipts.refused.notConfirmed",
     COUNT_NO_HANDLER = "receipts.refused.unknownProduct",
+    -- A product with no handler here that the receipts of another store of the server handle.
+    COUNT_MISROUTED = "receipts.refused.otherStore",
     COUNT_GRANT_REFUSED = "receipts.refused.grant",
     -- A grant that raised, yielded or refused after it changed the data: its receipt is kept.
     COUNT_PARTIAL_GRANT = "receipts.partialGrant",
