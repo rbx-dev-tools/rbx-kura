@@ -57,6 +57,12 @@ export type Times = {
     loadTimeout: number,
 }
 
+-- What a shutdown can lose of a record if its release never lands (E4, design 7.7), the order its
+-- releases start in: `value` when a zone of a plug-in or a slice that declares valuables changed
+-- since the last confirmed save, or a save of the session has an unknown outcome; `progress` when
+-- another slice changed, or has a collector; `lock` when the release would only lift the lock.
+export type CloseRank = "value" | "progress" | "lock"
+
 export type Session = {
     id: Id,
     name: NamingTypes.Name,
@@ -100,6 +106,11 @@ export type Session = {
     -- load, then as the plug-ins replace them. A zone is replaced as a whole, never changed in
     -- place, so a shallow copy of this table is the snapshot of a save.
     zones: { [string]: unknown },
+    -- The zones as the last confirmed write of this session sent them, or as the load found them:
+    -- what a shutdown compares the zones with, to tell a release that carries a change of a
+    -- plug-in (a transaction resolved, a transfer sent) from one that only lifts the lock
+    -- (`closeRank`).
+    savedZones: { [string]: unknown },
 
     -- The last revision sent, and the last one seen saved.
     revision: number,

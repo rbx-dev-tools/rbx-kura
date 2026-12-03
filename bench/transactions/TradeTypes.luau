@@ -37,6 +37,8 @@ export type NodeOptions = {
     -- True for the second instance of `split` to keep the players' store name and stay out of the
     -- group: the setup in which the inbox crosses two instances (design 11.3, 36.11).
     shareName: boolean?,
+    -- True for a server whose instances read its request budget (`TransferTypes.NodeOptions`).
+    budget: boolean?,
 }
 
 -- An instance of a server beside the players': the worlds of a server made with `split`, or the
@@ -176,6 +178,18 @@ export type Scenario = {
     -- The broken variants of spec/broken whose counter-example the story plays.
     patterns: { string },
     run: (stage: Stage) -> (),
+}
+
+-- What one record a server holds held at one moment against its key (`markRecords`): what a
+-- shutdown that cannot write it would lose.
+export type RecordMark = {
+    -- Its coins, its bag or its zone of transactions differ from its key.
+    value: boolean,
+    -- Its progress (the `next` counter of its realm slice) differs from its key.
+    progress: boolean,
+    -- That counter in memory, and in its key.
+    next: number,
+    storedNext: number,
 }
 
 -- A write that changed the owned data of a record and did not come from its owner.

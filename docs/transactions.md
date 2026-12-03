@@ -592,6 +592,55 @@ chest session moves the same items with 1,464 trades where one trade per move ta
 despawns as a declared destruction and stays counted. The scenarios between players of the table
 of results above were run again for 40 seeds on this branch: 0 breached in each.
 
+### A short shutdown and a failed save
+
+Two families of stories, on servers that read their request budget as on Roblox (60 + 40 x
+players writes a minute for the server, a queue of 30 per call, 300 + 20 x players for the
+experience), 40 seeds each (`lune run transactions -- sweep --seeds 40 --scenario <name>`,
+2026-12-03, commit `7040308`):
+
+- `tradeSaveFails`: before each move, one of its two records is chosen and its next writes fail:
+  nothing written (Failed), written and answered with an error (Unknown), a throttle code, or a
+  call slower than its timeout that lands later. The failure hits the prepare of that side, or its
+  resolve once the other side's prepare is in its key. Between two players (one store) and between
+  a player and a world (two stores); 15 % of the moves are followed by a shutdown, 8 % by a crash,
+  and the next server takes the records.
+- `shutdownBudget<regions>x<players>`: a server holds 20, 100 or 300 region records with 0, 1 or
+  10 players, writes throttled at random on top, players and regions move coins and items and the
+  regions make progress for two minutes, then BindToClose with moves in flight and writes throttled
+  by the experience; the next server takes every region.
+
+| Scenario | Module: seeds breached | Moves | Done | Failed | Unresolved | Records released at shutdown | With a move of value, not released | Next server's longest wait | Naive: seeds breached |
+|---|---|---|---|---|---|---|---|---|---|
+| `tradeSaveFails` | 0 of 40 | 960 | 1 | 615 | 295 | | | | 40 (T2, T3, T1, I1) |
+| `shutdownBudget20x0` | 0 of 40 | 5,071 | 466 | 4,219 | 371 | 22 of 800 | 320 of 328 | 39 s | |
+| `shutdownBudget20x1` | 0 of 40 | 5,029 | 1,001 | 3,586 | 432 | 715 of 840 | 67 of 272 | 38 s | |
+| `shutdownBudget20x10` | 0 of 40 | 5,081 | 3,700 | 1,069 | 312 | 1,200 of 1,200 | 0 of 84 | 1 s | |
+| `shutdownBudget100x0` | 0 of 40 | 5,292 | 0 | 4,957 | 335 | 0 of 4,000 | 3,008 of 3,008 | 91 s | |
+| `shutdownBudget100x1` | 0 of 40 | 5,300 | 48 | 5,037 | 214 | 370 of 4,040 | 3,172 of 3,494 | 77 s | |
+| `shutdownBudget100x10` | 0 of 40 | 5,245 | 2,691 | 1,849 | 696 | 4,400 of 4,400 | 0 of 1,327 | 3 s | |
+| `shutdownBudget300x0` | 0 of 40 | 5,285 | 0 | 5,285 | 0 | 0 of 7,859 | 5,728 of 5,728 | 91 s | |
+| `shutdownBudget300x1` | 0 of 40 | 5,340 | 0 | 5,334 | 6 | 463 of 10,910 | 10,440 of 10,900 | 109 s | |
+| `shutdownBudget300x10` | 0 of 40 | 5,335 | 534 | 4,546 | 253 | 5,449 of 12,400 | 6,260 of 11,100 | 100 s | |
+
+**No coin or item copied or lost, no trade applied on one side, nothing left pending, in 400 runs
+of the module.** A save that fails at the prepare of one side aborts the trade; one that fails at
+its resolve leaves the record pending in its key, and its next load, here or on the next server,
+resolves it from the decision key. "Done" is near zero in `tradeSaveFails` by design: every move
+has a side whose writes fail, so the coordinator cannot see both resolved, and reports
+`unresolved` or `failed` while the keys end all or nothing.
+
+The shutdown stories are the measure of the rule of [recipes](guides/recipes.md#how-many-records-a-server-can-hold):
+a server under it (20 regions with 10 players, 100 with 10) released every record, every move
+of value included; past it the renewals fall behind in play (most moves refused with
+`NotConfirmed`, the counts of "Failed") and the shutdown releases what its budget allows, the
+records that would lose a move of value first (design 7.7). "With a move of value, not
+released" counts records whose value in memory differed from their key when the shutdown began:
+the move is undone, never half done. Records the shutdown did not release wait out their lease;
+a next server with no player also loads at its own budget, so past 20 regions it had not taken
+them all within 10 minutes (`next.unheld` in the summary). The table of the capacity measure is
+in the recipe.
+
 ### Results with the built-in decision store
 
 Since 2026-12-02 every trade node keeps its decisions in the built-in store, over the fake data

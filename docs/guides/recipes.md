@@ -558,7 +558,58 @@ end
 
 To read one slice of a world no server holds here, `viewAsync` then the slice: the same one request whatever slice is read, never a write.
 
+**Anything of value lives in the record, never only in the region bytes.** The contents of a chest, an item left on the ground, a block a player can mine and sell: each is in a slice of the world record that declares it among its valuables, and the region bytes keep only what has no value (the shape of the terrain, the look of the chest). The bytes are written outside Kura with no lock and no epoch: a crash between them and the record, or a server that lost the world without knowing it, can leave them a step ahead of or behind the record. That is harmless for the shape of the terrain and a copy or a loss for an item. In the record, a move of value is all or nothing with the player's record (a transaction or the inbox, below), a crash loses only what came after the last save, and the next server finds exactly what that save holds.
+
+<!-- example: recipes/worldRecord.chest -->
+```luau
+type Chest = { items: { [string]: boolean } }
+
+-- What a world holds of value (a chest's contents, an item left on the ground) is a slice of its
+-- record that declares it, never only a part of the region bytes.
+local chest = worlds.slice<<Chest>>({
+    key = "chest",
+    default = { items = {} },
+    valuables = {
+        items = function(data: Chest): { [string]: boolean }
+            return data.items
+        end,
+    },
+})
+
+local putInChest = chest.operation({
+    name = "Chest.put",
+    run = function(data, item: string)
+        local items = table.clone(data.items)
+        items[item] = true
+        return { items = items }, nil
+    end,
+})
+```
+
 **Moving value between a player and a world** (a chest, an item left on the ground, the creation of a world in its owner's list) is in [Players and worlds](../transactions.md#players-and-worlds). In short: a transaction works only when one instance holds both records, and the inbox crosses two instances only when they name the world's key the same, so a game that wants to move value between its two stores gives both the same `storeName` (the worlds then live in `<storeName>.world`) rather than the separate `"worlds"` above.
+
+### How many records a server can hold
+
+Every record a server holds costs one write each renewal period (10 s, stretched to 20 s at most when the budget is short), and its release at shutdown one more. A server writes 60 + 40 x its players a minute, and BindToClose leaves 25 s. A game that holds a record per region with few players on the server runs out of both. **The rule: a server holds at most (60 + 40 x players) / 6 records, its players counted.** That is 10 with no player, 16 with one, 43 with five, 76 with ten, 143 with twenty. Under it, the bench measured no move refused and every record released at shutdown; past it, the renewals fall behind (moves of value are refused with `NotConfirmed`, the player keeps playing) and the shutdown leaves records locked.
+
+Measured with `lune run transactions -- capacity` (a server holds the region records and its players, the players and the regions move coins and items, then the server shuts down; 3 seeds a pair, no injected fault, 2026-12-03):
+
+| Players | Regions held | Released at shutdown | Moves refused (`NotConfirmed`) | Next server's longest wait |
+|---|---|---|---|---|
+| 0 | 10 | 30 of 30 | 2 of 347 | 1 s |
+| 0 | 20 | 1 of 60 | 200 of 377 | 38 s |
+| 1 | 10 | 33 of 33 | 0 of 388 | 1 s |
+| 1 | 20 | 56 of 63 | 20 of 416 | 38 s |
+| 5 | 50 | 165 of 165 | 1 of 419 | 2 s |
+| 5 | 75 | 173 of 240 | 193 of 442 | 38 s |
+| 10 | 75 | 255 of 255 | 0 of 424 | 1 s |
+| 10 | 100 | 327 of 330 | 46 of 443 | 38 s |
+| 20 | 100 | 360 of 360 | 0 of 422 | 1 s |
+| 20 | 150 | 510 of 510 | 12 of 424 | 22 s |
+
+Past the rule nothing of value is copied or lost (every run of the bench checks it): a record the shutdown did not release keeps its last save whole, a transaction it held is finished by its next load, and the next server waits out the lease, about 35 s, to take it. What is lost is the change since that save. Kura releases first the records that would lose a move of value, so a short shutdown loses progress before it loses a trade.
+
+Three more limits are the experience's, not the server's: every server shares 300 + 20 x players writes a minute, so the regions held by servers with no player, across the whole experience, stay under about 50 at once; a new server can load about 120 records in its first two minutes, so a world of hundreds of regions is loaded as players reach them, not at start; and the next server loads the regions of a server that shut down at its own budget, the same rule.
 
 ## Moving players
 

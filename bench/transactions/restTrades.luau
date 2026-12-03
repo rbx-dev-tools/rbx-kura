@@ -64,6 +64,20 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
 
     for round = 1, TradeFormat.REST_ROUNDS do
         local rest = stage.node(`rest{round}`, stage.layout)
+        local worldRecords = 0
+        for _, place in TransferFormat.RECORD_STORES do
+            if place.store ~= TransferFormat.PLAYER_STORE then
+                worldRecords += #world.backend.keys(place.store)
+            end
+        end
+        if worldRecords > TradeFormat.REST_MANY_RECORDS then
+            -- A story with hundreds of records: the budget of a server with no player could not
+            -- load them all in a round, so the rest server counts as a full one. The others keep
+            -- their timing.
+            for index = 1, TradeFormat.REST_PLAYERS do
+                rest.server.playerJoined(TradeFormat.REST_FIRST_USER + index)
+            end
+        end
         local users: { number } = {}
         for _, key in world.backend.keys(TransferFormat.PLAYER_STORE) do
             local userId = userOf(key)

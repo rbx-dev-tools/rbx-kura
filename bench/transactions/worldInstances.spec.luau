@@ -7,6 +7,7 @@ local SpecTypes = require("../spec/SpecTypes")
 local TradeTypes = require("./TradeTypes")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
 local checkTrades = require("./checkTrades")
+local createCore = require("../transfers/createCore")
 local runTradeScenario = require("./runTradeScenario")
 local shaped = require("../transfers/shaped")
 
@@ -56,6 +57,31 @@ return function(spec: SpecTypes.Spec)
             credited = worldHolds(node, item)
         end)
         expect.truthy(ok, "one transaction across the two instances")
+        expect.truthy(credited, "the world holds the item")
+        expect.equal(found, {}, "no copy and no loss")
+    end)
+
+    spec.test("the instances of a server with a request budget share its one write window", function(expect)
+        local ok = false
+        local credited = false
+        local shared = true
+        local found = violationsOf(function(stage)
+            local node, item = open(stage, { span = true, budget = true })
+            -- The window the budget gives this server: any instance made with it later gets it too.
+            local later = createCore(node.server, stage.world, "benchspec", nil, true)
+            local window = later.services.writes
+            shared = window ~= nil and node.base.core.services.writes == window
+            for _, instance in { node.split, node.extras.box, node.extras.loot } do
+                shared = shared and instance ~= nil and instance.core.services.writes == window
+            end
+            local trade = stage.move(node, USER, WORLD, item, 5)
+            stage.sleep(5)
+            local result = if trade ~= nil then trade.pending.result() else nil
+            ok = result ~= nil and result.ok
+            credited = worldHolds(node, item)
+        end)
+        expect.truthy(shared, "one window, the budget's, on the four instances")
+        expect.truthy(ok, "one transaction across the instances")
         expect.truthy(credited, "the world holds the item")
         expect.equal(found, {}, "no copy and no loss")
     end)
