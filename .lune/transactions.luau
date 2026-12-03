@@ -99,6 +99,15 @@ elseif command == "replay" then
         if report.counters["worlds.sent"] ~= nil then
             stdio.write(`  inbox legs sent between players and worlds {report.counters["worlds.sent"]}\n`)
         end
+        if report.counters["shop.purchases"] ~= nil then
+            local counters = report.counters
+            stdio.write(
+                `  purchases {counters["shop.purchases"]}, granted {counters["shop.granted"]}, `
+                    .. `presented {counters["shop.presented"]}, applied to worlds {counters["shop.applied"]}, `
+                    .. `redemptions {counters["shop.redemptions"]} (done {counters["shop.redeemed"]}, `
+                    .. `failed {counters["shop.redeemFailed"]})\n`
+            )
+        end
         if report.counters["worlds.created"] ~= nil then
             stdio.write(
                 `  worlds created {report.counters["worlds.created"]}, `

@@ -12,6 +12,7 @@
 --          transfers on their way
 --          (checkCoins and checkItems of the transfer scenarios; a gift lost shows as T3)
 --   T4     a world and the indexes that list it disagree (checkRealms)
+--   T5, E2 a purchase that acts on a world is lost, never applied, or applied twice (checkPurchases)
 --   CHECK  a thread threw; the module counted a conflict or a transaction it cannot apply; the
 --          run did not come to rest
 local KuraTypes = require("../../src/KuraTypes")
@@ -21,6 +22,7 @@ local TransferFormat = require("../transfers/TransferFormat")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
 local checkCoins = require("../transfers/checkCoins")
 local checkItems = require("../transfers/checkItems")
+local checkPurchases = require("./checkPurchases")
 local checkRealms = require("./checkRealms")
 local collectTransit = require("../transfers/collectTransit")
 local readStored = require("../transfers/readStored")
@@ -122,6 +124,11 @@ local function checkTrades(result: TradeTypes.RunResult): TradeTypes.Report
     if #result.creations > 0 then
         counters["worlds.created"] = created
         counters["worlds.empty"] = shells
+    end
+
+    -- The purchases of a product that acts on a world.
+    if #result.shop.purchases > 0 then
+        checkPurchases(stored, result.shop, violations, counters)
     end
 
     -- The coins and the items as a whole, with the gifts of the same run.

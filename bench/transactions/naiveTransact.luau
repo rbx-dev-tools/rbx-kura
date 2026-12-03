@@ -10,7 +10,13 @@ local TransferTypes = require("../transfers/TransferTypes")
 local createPending = require("../../src/libraries/createPending")
 
 -- The operation that sets a slice to a whole value, by slice.
-local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt", realm = "Realm.adopt" }
+local ADOPT: { [string]: string } = {
+    coins = "Coins.adopt",
+    bag = "Bag.adopt",
+    realm = "Realm.adopt",
+    vouchers = "Voucher.adopt",
+    boosts = "Boost.adopt",
+}
 
 type Leg = { core: TransferTypes.Core, session: KuraTypes.Session, future: { KuraTypes.NamedStep } }
 

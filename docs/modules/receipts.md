@@ -191,7 +191,8 @@ end
     it again on the next server. So the library refuses it: the other store raises
     `the instance "worlds" refuses a change made in a grant of another instance`, the grant changes
     nothing and the receipt answers `NotProcessedYet` until the game is fixed. Grant the purchase to
-    the buyer's own record (a credit, a token), and let the game spend it from there.
+    the buyer's own record (a credit, a token), and let the game spend it from there: [A purchase
+    that acts on a world](#a-purchase-that-acts-on-a-world).
     A thread the grant spawns escapes the check, and the guarantee with it: a grant never spawns.
 
 `processAsync` and `processBoundAsync` read and write the same purchase ids, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
@@ -356,6 +357,180 @@ The buyer's record after `prepareAsync`, then after the purchase (the friend, `1
 | `intended(giverId, productId)` | no | The friend chosen for the product and not yet sent, or nil. |
 
 A receipt with no friend chosen grants nothing and answers `NotProcessedYet` (counted as `gifts.refused.noIntent`): a gift never goes to the buyer instead. A receipt still waiting when the buyer prepares another gift of the same product goes to the newer friend.
+
+## A purchase that acts on a world
+
+A product that upgrades a world, or gives an effect to every player in it, changes a record of
+another store: the world. The grant cannot change it (the warning above): the purchase id is saved
+in the buyer's record, and no write carries both. So the purchase is two steps, each safe alone:
+
+1. **The grant credits a voucher in the buyer's record.** One store, one write, `PurchaseGranted`
+   after it: the receipt is exactly as safe as one that grants coins.
+2. **A trade spends the voucher on the world**, with the [transactions module](../transactions.md#players-and-worlds)
+   over both stores: the voucher leaves the buyer's record and the effect enters the world's, both
+   or neither. It runs when this server holds the buyer and the world; until then the voucher
+   waits in the buyer's record, saved.
+
+The grant, on the players' store (`players` and `worlds` are the two stores of the server):
+
+<!-- example: modules/worldPurchase.grant -->
+```luau
+-- The world each voucher is for, by purchase id, and the world the next purchase is for.
+type Vouchers = { aim: string, held: { [string]: string } }
+type Boosts = { level: number }
+local WORLD_BOOST = 1234567890 -- the id of your developer product
+
+-- Both before any record is loaded.
+local receipts = Receipts.create(players)
+local transactions = Transactions.create(players, { instances = { worlds } })
+
+local vouchers = players.slice<<Vouchers>>({ key = "vouchers", default = { aim = "", held = {} } })
+local boosts = worlds.slice<<Boosts>>({ key = "boosts", default = { level = 0 } })
+
+-- The grant: one voucher in the buyer's record, and nothing else. The receipt is as safe as
+-- any other: the voucher and the purchase id leave in one write.
+local credit = vouchers.operation({
+    name = "Vouchers.credit",
+    run = function(data, purchaseId: string)
+        data.held[purchaseId] = data.aim
+        return data, nil
+    end,
+})
+receipts.handle(WORLD_BOOST, credit, function(receipt)
+    return receipt.PurchaseId
+end)
+```
+
+Spending it, when the buyer and the world are both held here:
+
+<!-- example: modules/worldPurchase.redeem -->
+```luau
+-- Spending a voucher on its world: one trade, both records or neither.
+local spend = vouchers.operation({
+    name = "Vouchers.spend",
+    run = function(data, purchaseId: string): (Vouchers?, string?)
+        if data.held[purchaseId] == nil then
+            return nil, "NoVoucher"
+        end
+        data.held[purchaseId] = nil
+        return data, nil
+    end,
+})
+local boost = boosts.operation({
+    name = "Boosts.add",
+    run = function(data, _purchaseId: string)
+        data.level += 1
+        return data, nil
+    end,
+})
+
+-- Run when the buyer and the world are both held here (the buyer joins, the world loads, a
+-- purchase is granted), and again when a trade settles `failed`. Never yields. Every voucher
+-- for the world in ONE trade: a record takes one trade at a time (`Busy`), and forty steps
+-- cost the writes of one. Nil when there is nothing to spend here: the vouchers wait.
+local function redeem(userId: number, worldId: string): Kura.Pending<nil>?
+    local data = players.read(userId, vouchers)
+    if data == nil or worlds.read(worldId, boosts) == nil then
+        return nil
+    end
+    local steps: { Kura.OperationStep } = {}
+    for purchaseId, target in data.held do
+        if target == worldId then
+            table.insert(steps, transactions.step(userId, spend, purchaseId))
+            table.insert(steps, transactions.step(worldId, boost, purchaseId))
+        end
+    end
+    return if #steps > 0 then transactions.transact(steps) else nil
+end
+```
+
+A receipt names the buyer and the product, never the world. So the world is saved in the buyer's
+record **before** the prompt opens, as the friend of a gift is:
+
+<!-- example: modules/worldPurchase.aim -->
+```luau
+-- Before the prompt opens: the world the purchase is for, in the buyer's record, saved. Prompt
+-- only when it answers "Saved": a receipt names no world, so the grant reads it from there.
+local aim = vouchers.operation({
+    name = "Vouchers.aim",
+    run = function(data, worldId: string)
+        data.aim = worldId
+        return data, nil
+    end,
+})
+local function aimAsync(userId: number, worldId: string): Kura.SaveOutcome
+    if not players.apply(userId, aim, worldId).ok then
+        return "NotOwned"
+    end
+    return players.saveAsync(userId)
+end
+```
+
+### What it answers, what it stores
+
+=== "Answer"
+
+    ```lua
+    -- The buyer, 1234567890, is on the server of the world "plot1".
+    aimAsync(1234567890, "plot1") --> "Saved": now open the prompt
+    -- The purchase "a1b2c3":
+    receipts.processAsync(receiptInfo) --> "PurchaseGranted", once the voucher and the id are saved
+    redeem(1234567890, "plot1") --> a Pending: { ok = true } once the voucher is spent and the world boosted
+    redeem(1234567890, "plot1") --> nil: no voucher left for this world
+    -- The same receipt again, here or on another server:
+    receipts.processAsync(receiptInfo) --> "PurchaseGranted", and no second voucher
+    -- Bought from a lobby, which holds no world:
+    redeem(1234567890, "plot1") --> nil: the voucher waits in the buyer's record
+    ```
+
+=== "Stored after the grant"
+
+    ```json
+    { "data": { "vouchers": { "aim": "plot1", "held": { "a1b2c3": "plot1" } } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+    ```
+
+=== "Stored after the trade"
+
+    ```json
+    { "data": { "vouchers": { "aim": "plot1", "held": {} } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+    ```
+
+    and the world `plot1`, in the worlds' store:
+
+    ```json
+    { "data": { "boosts": { "level": 1 } }, "meta": {} }
+    ```
+
+### Every case
+
+| Case | What happens |
+|---|---|
+| The world is held by this server | The grant saves the voucher, `redeem` spends it at once: the world has the effect about a second later. |
+| The world is held by no server, or by another one (bought from a lobby) | The voucher waits in the buyer's record. It is spent on the server that holds both: when the buyer joins the world's server, or when a server loads the world while the buyer is there. |
+| The buyer leaves, or the server crashes, at any step | Before the grant's write: nothing is saved, nothing was answered, Roblox presents the receipt again. After it: the voucher is saved. During the trade: the next load of either record finishes it or undoes it, so the voucher is gone exactly when the world has the effect. |
+| Roblox presents the same receipt again (after a crash, on another server) | The purchase id is in the buyer's record: `PurchaseGranted`, no second voucher. |
+| The world's server shuts down in the middle | No trade commits while the store of one of its records is closing; one already decided is finished by the next load of each record. The voucher waits for the next server of the world. |
+| A second purchase while a voucher is being spent | The trade holds the buyer's vouchers for about a second: the grant is refused, the receipt answers `NotProcessedYet`, and Roblox presents it again. |
+
+**Call `redeem` often.** When the buyer joins, when the server loads a world, right after a
+receipt answers `PurchaseGranted` (after `processAsync` returns, never inside the grant), and
+again when a trade settles `failed`: a record takes one trade at a time, so two buyers of the same
+world at the same instant get `Busy` for one of them, and the voucher waits for the next call. A
+trade that settles `unresolved` is left alone: the next load of its records finishes it, and the
+next `redeem` finds the voucher there or gone.
+
+**Why the voucher does not travel to the world by the inbox.** The inbox crosses two instances
+only when they share the store name (design 36.11), and the two-store setup keeps worlds under a
+name of their own. A game that keeps players and worlds under one store name can instead send the
+effect from the grant through the inbox, as a [gift](#gifts-bought-for-another-player) whose
+receiver is the world record: it then reaches the world wherever it loads, even if the buyer
+never comes back. With two store names, a voucher whose buyer never returns to a server of the
+world stays in the buyer's record, where the game can show it.
+
+Proved by the bench scenario `worldPurchase` (forty seeds, [Transactions](../transactions.md#results-of-a-purchase-that-acts-on-a-world)):
+each purchase acts on its world exactly once, never zero once Roblox was told `PurchaseGranted`,
+never twice, with crashes at any write, Unknown answers, players leaving mid-purchase, receipts
+presented again on another server, and the world's server shutting down.
 
 ## What is guaranteed
 

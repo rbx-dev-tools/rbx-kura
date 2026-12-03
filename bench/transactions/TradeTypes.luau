@@ -7,8 +7,10 @@
 -- transaction made of one write per record with no decision, which every scenario must catch.
 local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
+local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
 local RecordTypes = require("../../src/core/record/RecordTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
+local ShopTypes = require("./ShopTypes")
 local SimTypes = require("../sim/SimTypes")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local TransferTypes = require("../transfers/TransferTypes")
@@ -39,6 +41,9 @@ export type NodeOptions = {
     shareName: boolean?,
     -- True for a server whose instances read its request budget (`TransferTypes.NodeOptions`).
     budget: boolean?,
+    -- True for a server that sells a product acting on a world (`worldPurchase`): the receipts
+    -- module on the players' instance, vouchers there and boosts on the worlds (`ShopTypes`).
+    shop: boolean?,
 }
 
 -- An instance of a server beside the players': the worlds of a server made with `split`, or the
@@ -79,6 +84,8 @@ export type Node = {
     split: WorldInstance?,
     -- The instances of chests and loot tables, on a server made with `span`, by id prefix.
     extras: { [string]: WorldInstance },
+    -- The receipts module of a server made with `shop`.
+    receipts: ReceiptTypes.Receipts?,
 }
 
 -- One trade a story started: an item against coins, or a move of an item and coins between a
@@ -122,8 +129,10 @@ export type Stage = {
     nodes: { Node },
     trades: { Trade },
     creations: { Creation },
+    -- The purchases and the redemptions of a story that sells a product acting on a world.
+    shop: ShopTypes.Shop,
     -- The instances of the stage's servers, from the first server made: what the rest phase
-    -- makes its servers with (`split`, `span`, `shareName` only).
+    -- makes its servers with (`split`, `span`, `shareName`, `shop` only).
     layout: NodeOptions,
     -- What a story itself found wrong.
     violations: { Violation },
@@ -202,6 +211,7 @@ export type RunResult = {
     world: WorldTypes.World,
     trades: { Trade },
     creations: { Creation },
+    shop: ShopTypes.Shop,
     -- What `outcome` of the module answered for each trade at the end, by trade id.
     late: { [string]: string },
     violations: { Violation },

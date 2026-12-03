@@ -9,7 +9,12 @@
 -- over all of them, one group, as `Transactions.create(players, { instances = ... })` does
 -- (design 36). With `shareName` the second instance keeps the players' store name and stays out of
 -- the group: the inbox crosses the two, the module does not.
+-- With `shop` the server sells a product that acts on a world (`worldPurchase`): the receipts
+-- module on the players' instance credits a voucher, which a trade spends on the world.
 local KuraTypes = require("../../src/KuraTypes")
+local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
+local ShopFormat = require("./ShopFormat")
+local ShopTypes = require("./ShopTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
@@ -18,8 +23,11 @@ local TransferTypes = require("../transfers/TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
+local createReceipts = require("../../modules/receipts/createReceipts")
 local createWorldInstance = require("./createWorldInstance")
+local declareBoosts = require("./declareBoosts")
 local declareRealm = require("../transfers/declareRealm")
+local declareVouchers = require("./declareVouchers")
 local naiveTransact = require("./naiveTransact")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("./sweepPortsOf")
@@ -84,6 +92,20 @@ local function createTradeNode(
             extras[extra.idPrefix] = instance
             table.insert(members, instance)
         end
+    end
+
+    -- A product that acts on a world: the voucher on the players' instance, credited by the
+    -- receipts module, the boost on the instance that holds the worlds.
+    local receipts: ReceiptTypes.Receipts? = nil
+    if given.shop then
+        local credit = declareVouchers(core)
+        declareBoosts(if split ~= nil then split.core else core)
+        local made = createReceipts(base.store)
+        made.handle(ShopFormat.PRODUCT, credit, function(receipt: ReceiptTypes.ReceiptInfo): unknown
+            local args: ShopTypes.CreditArgs = { id = receipt.PurchaseId }
+            return args
+        end)
+        receipts = made
     end
 
     -- What a spec puts on the server beside the module: a rule of the game, a block of moves.
@@ -151,6 +173,7 @@ local function createTradeNode(
         worlds = {},
         split = split,
         extras = extras,
+        receipts = receipts,
         transact = transact,
         sweep = function(ids: { string }): TransactionTypes.SweepReport
             return sweepTransactionsAsync(ports, ids)

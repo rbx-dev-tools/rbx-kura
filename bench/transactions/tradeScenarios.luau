@@ -18,6 +18,7 @@ local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local storeSpan = require("./stories/storeSpan")
 local tradeSoup = require("./stories/tradeSoup")
 local transactionInterleaved = require("./stories/transactionInterleaved")
+local worldPurchase = require("./stories/worldPurchase")
 
 local tradeScenarios: { TradeTypes.Scenario } = {
     transactionInterleaved,
@@ -50,6 +51,7 @@ local tradeScenarios: { TradeTypes.Scenario } = {
     createBudgetStory(300, 0),
     createBudgetStory(300, 1),
     createBudgetStory(300, 10),
+    worldPurchase,
 }
 
 return tradeScenarios

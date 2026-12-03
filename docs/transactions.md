@@ -472,6 +472,7 @@ there: the debit saved, then the credit saved, and for a creation the index befo
 | `chestFrenzyBatched` | T2, T1, I1, E2, T6 | | The same with each player's moves batched into one trade per chest session (on close, on leaving, every 5 seconds); a crash loses the uncommitted pile |
 | `deathDrop` | T2, T1, I1, E2, T6 | | A player dies and 40 to 48 items fall to the ground of a world in one trade across two instances; the killer first, then one or two others race for each item, the dead player rage quits or respawns; crash right after the death, during pick-ups, or with nobody left; after a timer what lies there despawns, a declared destruction |
 | `storeSpan` | T2, T1, I1, E2, T6 | | Trades over three and four stores of one server (players, a world, a chest, a loot table), each one call; crash at the write the seed picks in any store, Unknown answers on every store and on the decisions, players leaving mid-trade, a shutdown; the next server takes the three records |
+| `worldPurchase` | T5, T2, T4, E2, P1, T6 | | Players buy an effect for a whole world, on its server or from a lobby: the receipt credits a voucher in the buyer's record, a trade across two instances spends it on the world (design 37); crash at the write the seed picks on the lobby or the server of the worlds, Unknown answers, players leaving mid-purchase, receipts presented again on another server (granted ones too), the server of the worlds shutting down; at the end one server holds every world and buyer, presents what is not granted and spends every voucher. Judged by `checkPurchases`: each purchase on its world exactly once |
 
 Every broken variant of [`spec/broken`](../spec/broken) that concerns the transaction has its
 scenario, which the naive transaction fails and the module passes
@@ -640,6 +641,29 @@ the move is undone, never half done. Records the shutdown did not release wait o
 a next server with no player also loads at its own budget, so past 20 regions it had not taken
 them all within 10 minutes (`next.unheld` in the summary). The table of the capacity measure is
 in the recipe.
+
+### Results of a purchase that acts on a world
+
+Forty seeds of `worldPurchase` with each library, on the core (`lune run transactions -- sweep
+--seeds 40 --scenario worldPurchase --library both`, 2026-12-03, branch `feat/world-purchases`,
+through the heavy queue; design 37). The naive library spends the voucher and applies the effect
+in two writes, one per record.
+
+| Library | Seeds breached | Purchases | Granted | Receipts presented | Applied to a world | Trades started | Done | Failed | Unresolved |
+|---|---|---|---|---|---|---|---|---|---|
+| Module | 0 of 40 | 1,120 | 1,120 | 1,801 | 1,120 | 1,250 | 780 | 458 | 10 |
+| Naive | 40 of 40 (T2 x328, T5 x230, E2 x141) | | | | | | | | |
+
+**Each of the 1,120 purchases acts on its world exactly once**, none lost once Roblox was told
+`PurchaseGranted`, none applied twice. 584 receipts presented again were answered from the
+purchase ids already saved; 96 reached a server where the buyer had no session yet and answered
+`NotProcessedYet`. Of the 458 trades that failed, 438 were `Busy` (two buyers redeeming on the same
+world at the same instant: the voucher waits for the next call), 10 aborted and 10 refused while
+value could not move; each of their vouchers was spent later. The naive form is caught in every
+seed: a voucher removed and the world never written (T5), the world written and the voucher kept,
+then spent again (E2). Not reached, by the bench nor by the example's spec: a grant at the very instant a trade holds
+the buyer's vouchers. The core refuses it as it refuses every change to a reserved slice
+(`changeRefusal`), and the receipt then answers `NotProcessedYet`.
 
 ### Results with the built-in decision store
 
