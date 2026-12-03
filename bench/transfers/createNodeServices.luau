@@ -13,11 +13,17 @@ local resumeThread = require("../../src/libraries/resumeThread")
 -- A stream of its own, away from those of the simulation.
 local STREAM_NODE = 31
 
+-- The write window of each simulated server, shared by its instances (`budget`). Weak keys, so a
+-- world that ends takes its windows with it.
+local windows: { [WorldTypes.Server]: ServiceTypes.WriteWindow } = {}
+setmetatable(windows, { __mode = "k" })
+
 local function createNodeServices(
     server: WorldTypes.Server,
     world: WorldTypes.World,
     counters: { [string]: number },
-    warnings: { string }
+    warnings: { string },
+    budget: boolean?
 ): ServiceTypes.Services
     local scheduler = world.scheduler
     local random = createPrng(world.seed, STREAM_NODE + #world.servers)
@@ -75,7 +81,7 @@ local function createNodeServices(
         end)
     end
 
-    return {
+    local services: ServiceTypes.Services = {
         dataStores = { get = get, getFresh = getFresh },
         clocks = { clock = server.clock.clock, time = server.clock.time },
         tasks = {
@@ -111,6 +117,23 @@ local function createNodeServices(
         },
         json = { encode = encodeRobloxJson },
     }
+    if budget then
+        -- The budgets of the simulated server, as GetRequestBudgetForRequestType reports them, and
+        -- one write window for every instance of the server, as `serverShareOf` gives on Roblox.
+        services.budget = {
+            available = function(requestType: ServiceTypes.RequestType): number
+                return server.budget.available(requestType)
+            end,
+            players = server.playerCount,
+        }
+        local window = windows[server]
+        if window == nil then
+            window = { sent = {}, pausedUntil = 0 }
+            windows[server] = window
+        end
+        services.writes = window
+    end
+    return services
 end
 
 return createNodeServices

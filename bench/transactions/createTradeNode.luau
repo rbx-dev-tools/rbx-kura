@@ -33,7 +33,8 @@ local function createTradeNode(
     library: TradeTypes.Library,
     options: TradeTypes.NodeOptions?
 ): TradeTypes.Node
-    local base = createNode(world, name)
+    local budget = options and options.budget
+    local base = createNode(world, name, if budget then { budget = true } else nil)
     local core = base.core
     -- What the naive transaction and its sweep use; the module makes its own.
     local decisions = createDecisionStore(base.server, world)
@@ -46,7 +47,7 @@ local function createTradeNode(
     core.collect("bag", keep)
     declareRealm(core)
     core.operation({ name = "Realm.adopt", slice = "realm", run = adopt })
-    local split = if options and options.split then createWorldInstance(base.server, world) else nil
+    local split = if options and options.split then createWorldInstance(base.server, world, budget) else nil
 
     -- What a spec puts on the server beside the module: a rule of the game, a block of moves.
     local allow, moveBlocked = options and options.allow, options and options.moveBlocked

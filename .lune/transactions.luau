@@ -3,17 +3,21 @@
 --   lune run transactions -- list
 --   lune run transactions -- replay <scenario> <seed> [--library ours|naive]
 --   lune run transactions -- sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]
+--   lune run transactions -- capacity [--seeds <count>]
 --
 -- `replay` runs one scenario for one seed and prints the violations and the counts. `sweep` runs
 -- the seeds of every scenario, or of the one given (20 by default, from seed 1), prints the
 -- summary and writes it to `bench-out/`. With `ours`, the default, it exits with 1 on a breach;
 -- with `naive` it exits with 1 when a scenario did NOT catch the naive transaction.
+-- `capacity` runs the short shutdown with no injected fault over a grid of records and players
+-- (3 seeds each by default) and writes the table to `bench-out/capacity.md`.
 --
 -- The servers run on the core of the library, as the transfer scenarios do.
 local TradeTypes = require("../bench/transactions/TradeTypes")
 local checkTrades = require("../bench/transactions/checkTrades")
 local formatTradeSweep = require("../bench/transactions/formatTradeSweep")
 local fs = require("@lune/fs")
+local measureCapacity = require("../bench/transactions/measureCapacity")
 local process = require("@lune/process")
 local runTradeScenario = require("../bench/transactions/runTradeScenario")
 local stdio = require("@lune/stdio")
@@ -98,8 +102,32 @@ elseif command == "replay" then
                     .. `empty world records {report.counters["worlds.empty"] or 0}\n`
             )
         end
+        local measured: { string } = {}
+        for name in report.counters do
+            for _, prefix in { "load.", "shutdown.", "next.", "budget.", "core.", "saves." } do
+                if string.sub(name, 1, #prefix) == prefix then
+                    table.insert(measured, name)
+                end
+            end
+        end
+        table.sort(measured)
+        for _, name in measured do
+            stdio.write(`  {name} {string.format("%.4g", report.counters[name])}\n`)
+        end
+        for reason, times in report.refused do
+            stdio.write(`  reported failed with "{reason}": {times}\n`)
+        end
         process.exit(if #report.violations > 0 then 1 else 0)
     end
+elseif command == "capacity" then
+    local seeds = tonumber(options.seeds or "3") or 3
+    local text = measureCapacity(seeds, function(line: string)
+        stdio.write(line .. "\n")
+    end)
+    fs.writeDir(OUT)
+    fs.writeFile(`{OUT}/capacity.md`, text)
+    stdio.write(`\n{text}\nwritten to {OUT}/capacity.md\n`)
+    process.exit(0)
 elseif command == "sweep" then
     local seeds = tonumber(options.seeds or "20") or 20
     local first = tonumber(options.from or "1") or 1
@@ -133,7 +161,7 @@ elseif command == "sweep" then
     process.exit(if bad then 1 else 0)
 else
     fail(
-        "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | "
+        "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | capacity | "
             .. "sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]"
     )
 end
