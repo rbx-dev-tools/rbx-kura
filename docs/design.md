@@ -5753,10 +5753,10 @@ with the transform a server runs. The choices:
 - **The key.** From `--api-key` or `ROBLOX_API_KEY`, sent in the `x-api-key` header and nowhere
   else; every detail quoted from an answer goes through `redact`. It needs read, create and update
   on the universe's data stores.
-- **Not verified on the real service yet**: that an update whose etag is stale is refused (the
-  reference says the etag "may be sent on update ... to ensure the client has an up-to-date
-  value" and gives no status), with which status, and that `value` comes back as the JSON value a
-  server stored. A record whose value came back as text reads as `Corrupt` and is not written.
+- **Measured on the real service** (2026-12-02, [`requirements.md`](requirements.md), section 0): an
+  update whose etag is stale is refused with 409 and leaves the entry as it was, and `value` comes
+  back as the JSON value that was written. A record whose value came back as text would read as
+  `Corrupt` and is not written.
 
 Specs: `sendCloudOrder.spec` against a fake of the entries API (`createFakeCloud`): the order
 lands as `placeOrder` writes it on the same record of a memory world, an absent record created
