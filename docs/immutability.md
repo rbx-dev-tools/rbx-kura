@@ -43,7 +43,6 @@ its identity** in the new value.
 | Totals and uniques (A3, A4, `runOperation`) | `measureTotals(old)` and `measureTotals(new)` | yes: a forgotten clone makes `old` and `new` agree, and a move of value goes unseen (spec `manualOps.spec.luau`) | no for a full pass; yes for any cache or incremental total (section 5.3) |
 | `changed`, the game's stores, React | `old ~= new` per subtable, by reference | yes: `changed` hands out `old` | yes: if every table is new, everything looks changed, and every row re-renders |
 | The save snapshot (6.2) | nothing: it holds references to the slices while `UpdateAsync` yields | yes: an operation during the yield must not change what is being written | no |
-| The audit (11.5) | the deltas and the totals after, from `runOperation` | as the totals | as the totals |
 | Transactions (11.4) | the future value of a reserved slice, kept beside the current one until the decision | yes: "an abort has nothing to undo" holds only if computing the future did not touch the current value | for memory: the future shares the untouched part of the current value instead of doubling it |
 
 So the old value must never change, in production too: three guarantees (exits of value, the save,
