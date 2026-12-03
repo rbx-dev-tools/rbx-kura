@@ -42,6 +42,7 @@ local askAllow = require("./askAllow")
 local callGame = require("../../libraries/callGame")
 local changeRefusal = require("../session/changeRefusal")
 local classifyFlow = require("../operations/classifyFlow")
+local explainDroppedField = require("./explainDroppedField")
 local failureVerb = require("../../libraries/failureVerb")
 local findEditLowered = require("./findEditLowered")
 local isMandatory = require("./isMandatory")
@@ -152,6 +153,10 @@ local function applySteps(
         end
         local reason: KuraTypes.Reason? = ran.refusal
         if reason ~= nil then
+            if reason == "Invalid" then
+                local who = if operation ~= nil then operation.name else planned.what
+                ran.detail = explainDroppedField(who, entry, old, outcome.data) or ran.detail
+            end
             local message: string = ran.detail or reason
             return refuseStep(reason, ran.detail, index, planned, { kind = "invalid", message = message }),
                 results,

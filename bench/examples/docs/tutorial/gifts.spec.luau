@@ -21,6 +21,12 @@ return function(spec: SpecTypes.Spec)
         a.fire(ALICE, "GiftCoins", CAROL, 50)
         a.fire(ALICE, "GiftCoins", BOB, 500)
         a.fire(ALICE, "GiftCoins", "not a number", 5)
+        local wrong: { unknown } = { 0, -5, 1.5, 0 / 0, math.huge, "5" }
+        for _, bad in wrong do
+            a.fire(ALICE, "GiftCoins", bad, 5)
+            a.fire(ALICE, "GiftCoins", BOB, bad)
+        end
+        a.fire(ALICE, "GiftCoins", 999999999999, 5)
         expect.equal(a.stat(ALICE, "Coins"), 20, "both gifts leave at once; the others are refused")
         world.advance(60)
         expect.equal(a.stat(BOB, "Coins"), 130)

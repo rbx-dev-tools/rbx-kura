@@ -72,6 +72,10 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
         if reason ~= nil then
             return { ok = false, reason = reason, detail = detail }
         end
+        local badTarget = host.checkTarget(id)
+        if badTarget ~= nil then
+            return { ok = false, reason = "Invalid", detail = badTarget }
+        end
         local where = host.locate(host.recordOf(id))
         if where == nil then
             return { ok = false, reason = "WrongKind" }
@@ -114,6 +118,10 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
             return place(id, buildOrder(request, purchase, 1), OrdersFormat.REFUND_PREFIX .. purchase)
         end,
         listAsync = function(id: Kura.Id): Kura.Result<OrdersTypes.OrdersView>
+            local badTarget = host.checkTarget(id)
+            if badTarget ~= nil then
+                return { ok = false, reason = "Invalid", detail = badTarget }
+            end
             local where = host.locate(host.recordOf(id))
             if where == nil then
                 return { ok = false, reason = "WrongKind" }

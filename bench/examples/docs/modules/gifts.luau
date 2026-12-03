@@ -26,7 +26,8 @@ return function(store: Kura.Store)
             if gift.amount % 1 ~= 0 or gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - gift.amount }, nil
+            data.balance -= gift.amount
+            return data, nil
         end,
     })
     -- The credit raises the receiver by exactly what the debit took, and never refuses a gift that
@@ -34,7 +35,8 @@ return function(store: Kura.Store)
     local receiveCoins = coins.operation({
         name = "Coins.receive",
         run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
+            data.balance += gift.amount
+            return data, nil
         end,
     })
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })

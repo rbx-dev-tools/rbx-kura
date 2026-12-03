@@ -26,13 +26,15 @@ return function(store: Kura.Store)
             if data.balance < amount then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - amount }, nil
+            data.balance -= amount
+            return data, nil
         end,
     })
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
     local give = swords.operation({

@@ -10,7 +10,8 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
     local refundPack = coins.operation({
         name = "Shop.refundPack",
         run = function(data, amount: number)
-            return { balance = math.max(data.balance - amount, 0) }, nil
+            data.balance = math.max(data.balance - amount, 0)
+            return data, nil
         end,
     })
     local orders = Orders.create(store) -- before the first load

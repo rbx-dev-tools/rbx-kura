@@ -99,9 +99,8 @@ return function(
     local giveSword = armory.operation({
         name = "Armory.giveSword",
         run = function(data, sword: string)
-            local swords = table.clone(data.swords)
-            table.insert(swords, sword)
-            return { swords = swords }, nil
+            table.insert(data.swords, sword)
+            return data, nil
         end,
     })
     passes.onOwned("vip", giveSword, function(_: number): string

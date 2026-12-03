@@ -25,7 +25,8 @@ return function(
     local earn = coins.operation({
         name = "Coins.earn",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
 
@@ -36,10 +37,11 @@ return function(
     local spend = coins.operation({
         name = "Coins.spend",
         run = function(data, price: number): ({ balance: number }?, string?)
-            if data.balance < price then
+            if not (price > 0) or data.balance < price then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
 
@@ -60,27 +62,16 @@ return function(
         sessionLost = "You joined another server.",
     })
 
-    -- Each loaded player gets leaderstats, kept up to date, removed when their session ends.
-    store.observe(function(id)
+    -- The leaderboard: each loaded player's coins, then each change.
+    coins.observe(function(id, data)
         local player = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
         if player == nil then
-            return nil
+            return
         end
-        local leaderstats = Instance.new("Folder")
-        leaderstats.Name = "leaderstats"
-        local shown = Instance.new("IntValue")
-        shown.Name = "Coins"
-        shown.Parent = leaderstats
-        leaderstats.Parent = player
-        local stop = coins.observe(function(changedId, data)
-            if changedId == id then
-                shown.Value = data.balance
-            end
-        end)
-        return function()
-            stop()
-            leaderstats:Destroy()
-        end
+        local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+        stats.Name, stats.Parent = "leaderstats", player
+        local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+        shown.Name, shown.Value, shown.Parent = "Coins", data.balance, stats
     end)
 
     --- piece buy

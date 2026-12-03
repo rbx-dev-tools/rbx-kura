@@ -16,6 +16,7 @@
 -- `isStudio` is true.
 local NamingFormat = require("./NamingFormat")
 local NamingTypes = require("./NamingTypes")
+local judgedUserId = require("./judgedUserId")
 local storeOf = require("./storeOf")
 
 local function checkPart(what: string, part: string)
@@ -30,14 +31,9 @@ local function checkCount(what: string, count: number)
     end
 end
 
--- `u<userId>`. A local playtest of Studio gives its players the user ids -1, -2... (requirements,
--- section 0): accepted in Studio only, where no real player ever is.
+-- `u<userId>`. The negative ids of Studio's test players pass in Studio only (`judgedUserId`).
 local function userPart(userId: number, isStudio: boolean?): string
-    if isStudio and userId < 0 then
-        checkCount("user id", -userId)
-    else
-        checkCount("user id", userId)
-    end
+    checkCount("user id", judgedUserId(userId, isStudio))
     return NamingFormat.PLAYER_PREFIX .. string.format("%d", userId)
 end
 

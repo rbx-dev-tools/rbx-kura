@@ -17,14 +17,16 @@ local giveCoins = coins.operation({
         if data.balance < amount then
             return nil, "NotEnough"
         end
-        return { balance = data.balance - amount }, nil
+        data.balance -= amount
+        return data, nil
     end,
 })
 -- Runs on the receiver, now or at their next load: never refuses.
 local receiveCoins = coins.operation({
     name = "Coins.receive",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, nil
+        data.balance += amount
+        return data, nil
     end,
 })
 local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })
@@ -36,6 +38,8 @@ end
 ```
 
 A **transfer** pairs a debit operation on the sender with a credit operation on the receiver. The credit is applied by whichever server next holds the receiver's record: this one, another one, or the one of their next visit.
+
+**Check the recipient before you send.** A recipient id no player can have (`0`, `1.5`, NaN, a number sent as a string, and a negative id on a live server) is answered `Invalid`, with nothing taken. In Studio the negative ids of [test players](../guides/studio-and-testing.md#test-players-in-studio) are accepted: do not refuse them in your own checks, and do not ask for an account when the player is on your server. Whether an account exists cannot be known without waiting, so the library does not ask: ask Roblox yourself (`pcall` around `Players:GetNameFromUserIdAsync(id)`), or offer only players met in your game. A gift sent to an account that never plays your game waits in that account's key for good: the value has left the sender and does not come back by itself.
 
 ### What it answers, what it stores
 
@@ -146,7 +150,8 @@ return function(store: Kura.Store)
             if gift.amount % 1 ~= 0 or gift.amount <= 0 or data.balance < gift.amount then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - gift.amount }, nil
+            data.balance -= gift.amount
+            return data, nil
         end,
     })
     -- The credit raises the receiver by exactly what the debit took, and never refuses a gift that
@@ -154,7 +159,8 @@ return function(store: Kura.Store)
     local receiveCoins = coins.operation({
         name = "Coins.receive",
         run = function(data, gift: { amount: number })
-            return { balance = data.balance + gift.amount }, nil
+            data.balance += gift.amount
+            return data, nil
         end,
     })
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })

@@ -160,7 +160,7 @@ Errors the library reports start with `[kura]` in the output.
 
 ## Test players in Studio
 
-A local server test with several players names them with negative user ids (-1, -2, ...). The library accepts them in the `studio` environment only, under keys `u-1`, `u-2`, ...; anywhere else a negative user id is refused. **Play** uses your own account and id.
+A local server test with several players names them with negative user ids (-1, -2, ...). The library accepts them in the `studio` environment only, under keys `u-1`, `u-2`, ...; anywhere else a negative user id is refused. A gift or a transfer to another test player follows the same rule, so check in your handlers that an id is a whole number, not that it is positive. **Play** uses your own account and id.
 
 In those runs, a solo playtest teleported to another place of the experience, and a local multiplayer test refused to teleport.
 
@@ -169,6 +169,50 @@ In those runs, a solo playtest teleported to another place of the experience, an
 The library ships its simulated services in an entry the game's own code never loads. A memory world is one experience: data stores in memory, any number of servers over them, and a clock that moves only when you say so.
 
 Lune has no Roblox engine, so every instance a spec makes is given the services of one server of the world, `services = world.server("server-a")`. An instance made without them raises ``no Roblox engine here: pass `services` ``.
+
+The test requires the module your server Script requires. Here it is whole:
+
+<!-- example: studio/declareCoins -->
+```luau
+-- src/server/declareCoins.luau
+local Kura = require("../../roblox_packages/Kura")
+
+type Coins = { balance: number }
+
+return function(store: Kura.Store)
+    local coins = store.slice<<Coins>>({
+        key = "coins",
+        default = { balance = 0 },
+        valuables = {
+            coins = function(data)
+                return data.balance
+            end,
+        },
+    })
+    local earn = coins.operation({
+        name = "Coins.earn",
+        run = function(data, amount: number)
+            data.balance += amount
+            return data, nil
+        end,
+    })
+    local spend = coins.operation({
+        name = "Coins.spend",
+        run = function(data, price: number): (Coins?, string?)
+            if not (price > 0) or data.balance < price then
+                return nil, "NotEnough"
+            end
+            data.balance -= price
+            return data, nil
+        end,
+    })
+    return { coins = coins, earn = earn, spend = spend }
+end
+```
+
+Lune has no `game`: a module that calls `game:GetService` fails there (`attempt to index nil with 'GetService'`). Keep engine calls in your Script, and hand a module what it needs as an argument (`return function(store, marketplace)`); the test passes a table with the same functions.
+
+And the test, `tests/coins.luau`:
 
 <!-- example: studio/memoryWorld -->
 ```luau

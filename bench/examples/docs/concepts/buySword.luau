@@ -11,7 +11,8 @@ return function(store: Kura.Store, player: DocsTypes.Player)
             if data.balance < price then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
     --- page

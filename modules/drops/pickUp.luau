@@ -20,6 +20,10 @@ local function pickUp(state: DropTypes.State, pickerId: Kura.Id, item: string): 
     local raise = host.services.report.fail
     local resume = host.services.tasks.resume
     local label = `pickUp>{item}`
+    local badPicker = host.checkTarget(pickerId)
+    if badPicker ~= nil then
+        return refusedPending(label, resume, raise, "Invalid", badPicker)
+    end
     local dropped = state.ground[item]
     if dropped == nil then
         return refusedPending(label, resume, raise, "NotOnGround")

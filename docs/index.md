@@ -65,7 +65,8 @@ local coins = store.slice({ key = "coins", default = { balance = 0 } })
 local earn = coins.operation({
     name = "Coins.earn",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, nil
+        data.balance += amount
+        return data, nil
     end,
 })
 

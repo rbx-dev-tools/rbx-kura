@@ -7,7 +7,8 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
         name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, data.balance + amount
+            data.balance += amount
+            return data, data.balance
         end,
     })
     local orders = Orders.create(store) -- before the first load

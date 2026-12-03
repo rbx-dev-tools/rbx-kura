@@ -23,7 +23,8 @@ return function(store: Kura.Store)
     local grantGems = gems.operation({
         name = "Gems.purchase",
         run = function(data, bought: number)
-            return { amount = data.amount + bought }, data.amount + bought
+            data.amount += bought
+            return data, data.amount
         end,
     })
 
@@ -41,8 +42,9 @@ return function(store: Kura.Store)
     local perks = store.slice({ key = "perks", default = { starter = false } })
     local unlock = perks.action({
         name = "Perks.starter",
-        run = function(_data)
-            return { starter = true }, nil
+        run = function(data)
+            data.starter = true
+            return data, nil
         end,
     })
     receipts.handleWith(STARTER_PACK, function(receipt)

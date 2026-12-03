@@ -5,7 +5,7 @@ local Kura = require("../../../../src")
 local PER_SECOND, MAX_AWAY_SECONDS = 1, 8 * 3600
 
 -- Call it before any player is loaded.
-return function(store: Kura.Store, earn: Kura.Operation<number, number>)
+return function(store: Kura.Store, earn: Kura.Operation<number, nil>)
     -- At each load, the time away the data store service measured is paid, once per session.
     return store.observe(function(id)
         -- World records are observed too, and their id is a string.

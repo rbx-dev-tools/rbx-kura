@@ -21,7 +21,8 @@ local coins = store.slice({ key = "coins", default = { balance = 0 } })
 local addCoins = coins.operation({
     name = "Coins.add",
     run = function(data, amount: number)
-        return { balance = data.balance + amount }, nil
+        data.balance += amount
+        return data, nil
     end,
 })
 
@@ -113,7 +114,8 @@ return function(store: Kura.Store)
     local grantGems = gems.operation({
         name = "Gems.purchase",
         run = function(data, bought: number)
-            return { amount = data.amount + bought }, data.amount + bought
+            data.amount += bought
+            return data, data.amount
         end,
     })
 
@@ -131,8 +133,9 @@ return function(store: Kura.Store)
     local perks = store.slice({ key = "perks", default = { starter = false } })
     local unlock = perks.action({
         name = "Perks.starter",
-        run = function(_data)
-            return { starter = true }, nil
+        run = function(data)
+            data.starter = true
+            return data, nil
         end,
     })
     receipts.handleWith(STARTER_PACK, function(receipt)
@@ -216,7 +219,8 @@ local give = gems.operation({
 local receive = gems.operation({
     name = "Gems.receive",
     run = function(data, gift: { amount: number })
-        return { count = data.count + gift.amount }, nil
+        data.count += gift.amount
+        return data, nil
     end,
 })
 local gemsGift = inbox.transfer({ name = "Gems.gift", debit = give, credit = receive })

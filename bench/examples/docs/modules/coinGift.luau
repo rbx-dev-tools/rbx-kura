@@ -15,14 +15,16 @@ return function(store: Kura.Store, coins: Kura.Slice<Coins>)
             if data.balance < amount then
                 return nil, "NotEnough"
             end
-            return { balance = data.balance - amount }, nil
+            data.balance -= amount
+            return data, nil
         end,
     })
     -- Runs on the receiver, now or at their next load: never refuses.
     local receiveCoins = coins.operation({
         name = "Coins.receive",
         run = function(data, amount: number)
-            return { balance = data.balance + amount }, nil
+            data.balance += amount
+            return data, nil
         end,
     })
     local coinGift = inbox.transfer({ name = "Coins.gift", debit = giveCoins, credit = receiveCoins })

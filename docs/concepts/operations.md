@@ -34,13 +34,13 @@ A slice can hold numbers, strings, booleans and tables of them. A `Vector3` or a
 local earn = coins.operation({
     name = "Coins.earn", -- unique in the game: "Feature.verb"
     run = function(data, amount: number)
-        local balance = data.balance + amount
-        return { balance = balance }, balance -- the new data, then a result for the caller
+        data.balance += amount -- change the table you received
+        return data, nil -- the new data, then a result for the caller (here none)
     end,
 })
 
 local earned = store.apply(player.UserId, earn, 25)
--- earned = { ok = true, value = 25, data = { balance = 25 } }
+-- earned = { ok = true, data = { balance = 25 } }
 ```
 
 === "Stored before"
@@ -55,13 +55,13 @@ local earned = store.apply(player.UserId, earn, 25)
     { "data": { "coins": { "balance": 25 } } }
     ```
 
-`run` gets the current data and the arguments, and returns the new data and a result. `apply` runs it at once, in memory, and answers `value`, the result, and `data`, the slice as `run` left it. The library saves a few seconds later: nothing waits for the network.
+`run` gets a copy of the current data and the arguments, changes it, and returns it with a result. `apply` runs it at once, in memory, and answers `value`, the result (nothing here), and `data`, the slice as `run` left it. The library saves a few seconds later: nothing waits for the network.
 
 Three rules for `run`:
 
 - **It never waits** (`task.wait`, a web request). A `run` that waits is stopped and the call answers `Yielded`.
 - **It reads only its arguments**: no clock, no random number, no other slice. In Studio and in tests each operation runs twice and must give the same answer twice, so a mistake shows at once.
-- **`data` is a copy**: change it in place and return it, or return a new table. For a very large slice (thousands of items), `writes = "clone"` hands the frozen value instead, and `run` clones only the path it changes ([API](../reference/api.md)).
+- **`data` is a copy**: change it in place and return it. Do not build a new table: a field you add to the default later would be missing from it, and the call answers `Invalid`. For a very large slice (thousands of items), `writes = "clone"` hands the frozen value instead, and `run` clones only the path it changes ([API](../reference/api.md)).
 
 The argument is typed: `store.apply(player.UserId, earn, "ten")` is a type error.
 
@@ -75,7 +75,8 @@ local spend = coins.operation({
         if data.balance < price then
             return nil, "NotEnough" -- nil: nothing changes, and the caller is told why
         end
-        return { balance = data.balance - price }, nil
+        data.balance -= price
+        return data, nil
     end,
 })
 
@@ -89,26 +90,28 @@ Returning `nil` as the new data refuses the operation. `reason` is always one of
 
 ## Operations with no arguments
 
-A daily reward or a starter pack needs no argument. Declare it with `action`, and apply it with none:
+A starter pack needs no argument. Declare it with `action`, and apply it with none:
 
-<!-- example: concepts/claimDaily -->
+<!-- example: concepts/claimStarter -->
 ```luau
-type Rewards = { claimedToday: boolean, streak: number }
-local rewards = store.slice<<Rewards>>({ key = "rewards", default = { claimedToday = false, streak = 0 } })
+type Rewards = { starterClaimed: boolean, gems: number }
+local rewards = store.slice<<Rewards>>({ key = "rewards", default = { starterClaimed = false, gems = 0 } })
 
-local claimDaily = rewards.action({
-    name = "Rewards.claimDaily",
+local claimStarter = rewards.action({
+    name = "Rewards.claimStarter",
     run = function(data): (Rewards?, string | number)
-        if data.claimedToday then
+        if data.starterClaimed then
             return nil, "AlreadyClaimed"
         end
-        return { claimedToday = true, streak = data.streak + 1 }, data.streak + 1
+        data.starterClaimed = true
+        data.gems += 100
+        return data, data.gems
     end,
 })
 
-local first = store.apply(player.UserId, claimDaily) -- no argument
--- first = { ok = true, value = 1, data = { claimedToday = true, streak = 1 } }
-local again = store.apply(player.UserId, claimDaily)
+local first = store.apply(player.UserId, claimStarter) -- no argument
+-- first = { ok = true, value = 100, data = { starterClaimed = true, gems = 100 } }
+local again = store.apply(player.UserId, claimStarter)
 -- again = { ok = false, reason = "Refused", detail = "AlreadyClaimed" }
 ```
 
@@ -150,7 +153,7 @@ local again = store.apply(player.UserId, redeemCode, "SUMMER")
 { "data": { "coins": { "balance": 50, "claimed": { "SUMMER": true } } } }
 ```
 
-The claim and the coins are one change of one slice, saved by the same write: a crash loses both or neither, and no other server can grant the code meanwhile. Give the field an empty table in the default (`claimed = {}`). A reward that comes back (a daily one) keeps a date in the slice the same way.
+The claim and the coins are one change of one slice, saved by the same write: a crash loses both or neither, and no other server can grant the code meanwhile. Give the field an empty table in the default (`claimed = {}`). A reward that comes back keeps a date in the slice the same way: [Daily reward](../guides/daily-reward.md).
 
 ## Several slices at once
 

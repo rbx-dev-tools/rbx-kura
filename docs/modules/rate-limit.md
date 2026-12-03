@@ -17,8 +17,9 @@ return function(store: Kura.Store)
     local sign = store.slice<<Sign>>({ key = "sign", default = { text = "" } })
     local write = sign.operation({
         name = "Signs.write",
-        run = function(_data, text: string)
-            return { text = text }, nil
+        run = function(data, text: string)
+            data.text = text
+            return data, nil
         end,
     })
     -- Three writes at once, then one every ten seconds: a fourth in a burst is refused with

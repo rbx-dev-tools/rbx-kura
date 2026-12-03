@@ -2,7 +2,7 @@
 -- its spec requires it.
 --- page
 local Kura = require("../../../../src") -- shown: local Kura = require("../roblox_packages/Kura")
-local declareCoins = require("../recipes/coins") -- shown: local declareCoins = require("../src/server/declareCoins")
+local declareCoins = require("./declareCoins") -- shown: local declareCoins = require("../src/server/declareCoins")
 local Testing = Kura.loadTesting()
 
 local USER = 1234567890

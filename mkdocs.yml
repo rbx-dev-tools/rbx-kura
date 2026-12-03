@@ -132,9 +132,9 @@ extra:
       link: https://github.com/rbx-dev-tools/rbx-kura
       name: KuraStore on GitHub
 
-# The order a newcomer reads in: install, build a first game, the concepts the guides and the
-# modules build on, then the reference. The design and its proofs are left out of the sidebar and
-# listed on the Internals page, the last entry.
+# The order a newcomer reads in: install, build a first game, the concepts, the guides and the
+# modules of a first game, the reference; then, last, what a first game never needs. The design
+# and its proofs are left out of the sidebar and listed on the Internals page.
 nav:
   - Home: index.md
   - Installation: installation.md
@@ -145,33 +145,34 @@ nav:
       - Slices and operations: concepts/operations.md
       - When value can move: concepts/moving-value.md
       - Modules: concepts/modules.md
-      - Order of execution: concepts/order-of-execution.md
   - Guides:
       - "Migrations: changing your data": guides/migrations.md
       - Saving Roblox types: guides/roblox-serializers.md
       - Reading data: guides/reading-data.md
       - Testing and resetting: guides/studio-and-testing.md
-      - Deploying a format change: guides/deploying-a-format-change.md
+      - Daily reward: guides/daily-reward.md
       - Recipes: guides/recipes.md
-      - Support tools: guides/support-tools.md
       - Reacting to changes: guides/reacting-to-changes.md
       - The example game: guides/example-game.md
       - Troubleshooting: guides/troubleshooting.md
   - Modules:
       - Receipts: modules/receipts.md
-      - Game passes: modules/game-passes.md
       - Gifts and dropped items: modules/transfers.md
+      - Game passes: modules/game-passes.md
+  - Reference:
+      - API: reference/api.md
+      - Reasons: reference/reasons.md
+  - Going further:
+      - Order of execution: concepts/order-of-execution.md
+      - Deploying a format change: guides/deploying-a-format-change.md
+      - Support tools: guides/support-tools.md
+      - Options: reference/options.md
       - Orders, holds and refunds: modules/orders.md
       - Shared data (guilds, counters): modules/shared.md
       - Trades: modules/trades.md
       - Audit and switches: modules/audit-and-switches.md
       - Player text: modules/player-text.md
       - Rate limit: modules/rate-limit.md
-  - Reference:
-      - API: reference/api.md
-      - Options: reference/options.md
-      - Reasons: reference/reasons.md
-  - Why Kura:
       - What is guaranteed: guarantees.md
       - Compared with ProfileStore: comparison.md
-  - Internals: internals.md
+      - Internals: internals.md

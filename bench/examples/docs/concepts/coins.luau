@@ -20,13 +20,13 @@ return function(store: Kura.Store, player: DocsTypes.Player)
     local earn = coins.operation({
         name = "Coins.earn", -- unique in the game: "Feature.verb"
         run = function(data, amount: number)
-            local balance = data.balance + amount
-            return { balance = balance }, balance -- the new data, then a result for the caller
+            data.balance += amount -- change the table you received
+            return data, nil -- the new data, then a result for the caller (here none)
         end,
     })
 
     local earned = store.apply(player.UserId, earn, 25)
-    -- earned = { ok = true, value = 25, data = { balance = 25 } }
+    -- earned = { ok = true, data = { balance = 25 } }
     --- end piece
     --- piece refusal
     local spend = coins.operation({
@@ -35,7 +35,8 @@ return function(store: Kura.Store, player: DocsTypes.Player)
             if data.balance < price then
                 return nil, "NotEnough" -- nil: nothing changes, and the caller is told why
             end
-            return { balance = data.balance - price }, nil
+            data.balance -= price
+            return data, nil
         end,
     })
 

@@ -22,7 +22,8 @@ return function(services: Kura.Services)
     -- Never yields. The last server to save a change of this slice wins.
     local function setMusic(userId: number, volume: number): Kura.Reason?
         local changed = settings.update(userId, function(data)
-            return { music = math.clamp(volume, 0, 1), language = data.language }
+            data.music = math.clamp(volume, 0, 1)
+            return data
         end)
         return if changed.ok then nil else changed.reason
     end

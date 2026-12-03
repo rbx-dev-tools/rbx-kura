@@ -146,7 +146,8 @@ export type Orders = {
         from: Sender
     ) -> Kura.Result<nil>,
     -- What the key holds of the record's orders, from a fresh read. Yields. "ReadFailed",
-    -- "Corrupt", "WrongKind". A record that does not exist has no order.
+    -- "Corrupt", "WrongKind", "Invalid" (an id that cannot name a record, as on every call here).
+    -- A record that does not exist has no order.
     listAsync: (id: Kura.Id) -> Kura.Result<OrdersView>,
 }
 
