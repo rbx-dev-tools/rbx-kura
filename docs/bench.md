@@ -415,8 +415,10 @@ I4: the transfer scenarios (`replayedDelivery`, `lateRedelivery`, `floodedInbox`
 deposit now run through `inbox.send`. T4 is held in a narrow sense there: no server of the test
 game holds a chest on this adapter, so the credit of a deposit never runs, and T4 proves only that
 the debit and its outbox entry are written together. A chest credited twice, and I1 for the items
-in a chest, are not tested on the core yet. What is left is T1 and I1, in 9 scenarios that crash,
-freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
+in a chest, are tested by the world scenarios of `lune run transactions` (`worldChest`,
+`worldChestSplit`, `groundDrop`, `groundDropSplit`: a server holds the world and credits it, see
+[`transactions.md`](transactions.md#players-and-worlds)), not by this sweep. What is left is T1
+and I1, in 9 scenarios that crash, freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
 `renewalFailing`, `serverLosesDataStore`, the two outages, `receiptGrantImpossible`, `soup`),
 and every case is a trade or a dropped item the test game still moves by hand on two keys, as
 long as the core has no transaction: the measure of the game's exposure, not of the library's

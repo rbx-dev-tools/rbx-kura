@@ -74,6 +74,11 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- [Players and worlds](docs/transactions.md#players-and-worlds): what moves value between a player
+  and a world today (a transaction on one instance; the inbox across two instances that share
+  the store name), what one store for both costs, and the pattern that creates a world and its
+  index without an index pointing to no world or a world created twice.
+
 - [Support from an Open Cloud task](docs/guides/support-tools.md#from-an-open-cloud-task): what
   to submit, the 5-minute limit, a write whose result is unknown, and a player who is online.
 - `host.checkTarget(id)`, for modules: why an id cannot name the record a call writes into.
