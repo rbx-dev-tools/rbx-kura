@@ -77,17 +77,26 @@ local checkRestart: InvariantTypes.Check = function(facts, report)
         return (closing == nil or closing > t) and (ended == nil or ended > t) and facts.restAt >= t
     end
     -- Whether the server wrote the record of `user` by a call made between `from` and
-    -- `from + RESTART_CALL_SECONDS`, landed by `from + window`. A write called before `from` (a
-    -- periodic save in flight at the announcement) is not a save for the restart.
+    -- `RESTART_CALL_SECONDS` after it, landed within `window` of `from`. A write called before
+    -- `from` (a periodic save in flight at the announcement) is not a save for the restart, but the
+    -- save of the restart waits for it: one call at a time per record. Both bounds then start from
+    -- the landing of that write instead, which a call that met another write and ran its transform
+    -- again makes later than one latency (2026-12-03, `restartAnnouncedSlowStore` seed 3).
     local function written(server: string, user: number, from: number): boolean
         local commits: { InvariantTypes.ProfileCommit } = facts.commits[facts.adapter.keyOf(user)] or {}
+        local start = from
+        for _, commit in commits do
+            if commit.server == server and commit.calledAt < from and commit.t > start then
+                start = commit.t
+            end
+        end
         for _, commit in commits do
             local called = commit.calledAt
             if
                 commit.server == server
                 and called >= from
-                and called <= from + InvariantFormat.RESTART_CALL_SECONDS
-                and commit.t <= from + window
+                and called <= start + InvariantFormat.RESTART_CALL_SECONDS
+                and commit.t <= start + window
             then
                 return true
             end

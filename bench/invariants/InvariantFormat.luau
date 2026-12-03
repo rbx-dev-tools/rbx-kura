@@ -76,7 +76,9 @@ return table.freeze({
     RESTART_SAVE_LEAD_SECONDS = SessionFormat.RESTART_SAVE_LEAD_SECONDS,
     -- How long after the announcement, or after the second moment as the restart nears, the call
     -- of the save may be made: at once, or once a save already in flight is back, at the slowest
-    -- latency of the restart scenarios (three seconds), with half a second of margin. A save
+    -- latency of the restart scenarios (three seconds), with half a second of margin. When a write
+    -- of the server to that key was in flight then, the span starts from its landing: a call that
+    -- met another write runs its transform again and takes longer than one latency. A save
     -- called later is not that save. A renewal period is 8 to 10 s (`RENEW_PERIOD_SECONDS` with
     -- `RENEW_JITTER`), so a periodic save is called in this span about 3.5 times in 9 for one
     -- record, and a library that ignores the announcement fails on any run that holds a few.
