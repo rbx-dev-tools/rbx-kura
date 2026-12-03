@@ -8,21 +8,24 @@
 -- live server holds it, is left to that server and the key stays for a later sweep. The key is
 -- removed only when every participant is acknowledged.
 --
+-- Each call to the decision store is tried again after a wait when it raises (`callSweep`): an
+-- acknowledgement that landed with an error for its answer would otherwise leave the key for a
+-- later sweep, with every participant acknowledged in it.
+--
 -- Returns what became of the key: removed, left, or absent when it held no decision.
-local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local acknowledgeTransform = require("./acknowledgeTransform")
+local callSweep = require("./callSweep")
 local readDecision = require("./readDecision")
 local readZone = require("./readZone")
-local safeRun = Kura.internal.safeRun
 
 local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string): TransactionTypes.SweepResult
     local decision: TransactionTypes.Decision? = nil
-    local unread = safeRun(function()
+    local read = callSweep(ports, function()
         decision = readDecision(ports.decisions.read(id))
     end)
-    if unread ~= nil then
+    if not read then
         return "left"
     elseif decision == nil then
         return "absent"
@@ -48,7 +51,7 @@ local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string):
     -- The loads above acknowledge what they resolve: the key may be gone by now, removed by the
     -- one that completed the set.
     local complete, gone = false, false
-    local unreached = safeRun(function()
+    local reached = callSweep(ports, function()
         local seen, absent = false, false
         ports.decisions.update(id, function(stored: unknown): unknown
             local value, done = acknowledgeTransform(stored, clean)
@@ -57,15 +60,15 @@ local function sweepTransaction(ports: TransactionTypes.SweepPorts, id: string):
         end)
         complete, gone = seen, absent
     end)
-    if unreached == nil and gone then
+    if reached and gone then
         return "removed"
-    elseif unreached ~= nil or not complete then
+    elseif not reached or not complete then
         return "left"
     end
-    local kept = safeRun(function()
+    local removed = callSweep(ports, function()
         ports.decisions.remove(id)
     end)
-    return if kept == nil then "removed" else "left"
+    return if removed then "removed" else "left"
 end
 
 return sweepTransaction

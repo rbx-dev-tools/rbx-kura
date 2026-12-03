@@ -117,4 +117,36 @@ return function(spec: SpecTypes.Spec)
         expect.equal(sweepTransaction(bench.ports, "t1"), "removed")
         expect.equal(sweepTransaction(bench.ports, "t1"), "absent")
     end)
+
+    spec.test("a call that raised is tried again: one that landed and answered an error leaves no key", function(expect)
+        local bench = createBench()
+        local update, remove = bench.ports.decisions.update, bench.ports.decisions.remove
+        local failures = { update = 1, remove = 1 }
+        local waits: { number } = {}
+        bench.ports.decisions.update = function(id: string, transform: (stored: unknown) -> unknown)
+            update(id, transform)
+            if failures.update > 0 then
+                failures.update -= 1
+                error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
+            end
+        end
+        bench.ports.decisions.remove = function(id: string)
+            if failures.remove > 0 then
+                failures.remove -= 1
+                error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
+            end
+            remove(id)
+        end
+        bench.ports.wait = function(seconds: number): number
+            table.insert(waits, seconds)
+            return seconds
+        end
+        expect.equal(
+            sweepTransaction(bench.ports, "t1"),
+            "removed",
+            "the acknowledgement and the removal are tried again"
+        )
+        expect.equal(bench.keys.t1, nil)
+        expect.equal(#waits, 2, "one wait before each second try")
+    end)
 end
