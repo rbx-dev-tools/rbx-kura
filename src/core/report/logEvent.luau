@@ -30,7 +30,7 @@ local function logEvent(
         record = if handle ~= nil then handle.record else nil,
         user = if handle ~= nil then handle.id else nil,
         session = if handle ~= nil then handle.sessionId else nil,
-        epoch = if session ~= nil and context.mode == "session" then session.epoch else nil,
+        epoch = if session ~= nil then session.epoch else nil,
         outcome = fields.outcome,
         operation = fields.operation,
         counterpart = fields.counterpart,

@@ -44,7 +44,6 @@ and nothing is stored: the coins stay where they are. Ask the player to try agai
 | The last save `Failed` or is `Unknown` | A failing save may be the first sign that another server took the player. |
 | The player is leaving | Another server asked for the player, the player is leaving, or the server is shutting down. |
 | The load reported an error | Until the first `Saved` after it, the server cannot be sure it holds the player. |
-| An `unlocked` store | It has no owner, so value never moves there. |
 | A module blocks it | A trade is in progress on the slice (`"Busy"`), a feature is closed (`"Closed"`), support holds the player. |
 
 It is computed at each call, from the clock, not by a timer: a server that wakes from a long pause cannot move value, whatever order its code resumes in.

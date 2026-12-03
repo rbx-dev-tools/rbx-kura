@@ -20,6 +20,7 @@ local KuraTypes = require("../../KuraTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
+local acquireTransform = require("./acquireTransform")
 local announceCleared = require("./announceCleared")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
@@ -111,7 +112,7 @@ local function acquireRecord(
             -- The shutdown began while the read was away: nothing more is sent.
             return "Closing", nil
         end
-        local record, seen = context.transforms.acquire(input, foldClock(fresh.value, fresh.info))
+        local record, seen = acquireTransform(input, foldClock(fresh.value, fresh.info))
         local keyInfo: ServiceTypes.KeyInfo? = nil
         local committed = false
         local sentAt = readStamp(clocks)
@@ -120,7 +121,7 @@ local function acquireRecord(
             context.budget.spend()
             local function call(): boolean
                 local value, written = session.store:UpdateAsync(session.name.key, function(stored, info)
-                    local new, saw = context.transforms.acquire(input, foldClock(stored, info))
+                    local new, saw = acquireTransform(input, foldClock(stored, info))
                     last.seen = saw
                     if new == nil then
                         return nil, nil, nil
@@ -186,16 +187,15 @@ local function acquireRecord(
             session.keyFacts = readKeyFacts(keyInfo or fresh.info)
             -- A20 (design 29.5): the stamp of the write that took the record, or of the read an
             -- adopted record was found on, and the last owner write the fold found before it.
-            -- The unlocked mode makes no acquiring write and no owner write: it tells none.
             local facts = session.keyFacts
-            session.ownerWrites = mode ~= "quiet" and context.mode == "session"
+            session.ownerWrites = mode ~= "quiet"
             session.loaded = if session.ownerWrites and facts ~= nil then facts.updated else nil
             session.ownerWrite = if session.ownerWrites then seen.ownerWrite else nil
             session.data = prepared.data
             session.versions = prepared.versions
             session.serializers = prepared.serializers
             session.held = prepared.held
-            -- A slice the steps reshaped is a change: the unlocked mode writes it with its first save.
+            -- A slice the steps reshaped is a change.
             for _, key in prepared.migrated do
                 session.changed[key] = 0
             end
@@ -207,9 +207,8 @@ local function acquireRecord(
                 session.leaseStart = sentAt
                 session.lastOutcome = "Saved"
             end
-            -- An adopted record earns its lease with a save at once; an unlocked one has none to earn.
-            local earned = committed or context.mode == "unlocked"
-            session.due = { from = sentAt, after = if earned then context.times.renew else 0 }
+            -- An adopted record earns its lease with a save at once.
+            session.due = { from = sentAt, after = if committed then context.times.renew else 0 }
             if context.debug then
                 logStep(context, if input.due and committed then "takeover" else "acquire", session, {
                     outcome = if seen.adopted then "Adopted" elseif committed then "Acquired" else "Read",

@@ -55,7 +55,6 @@ The library checks every answer against these lists in its tests, so a call neve
 | `UnknownKeys` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
 | `Erased` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
 | `Unresolved` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
-| `OtherMode` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `restoreAsync` |
 | `Held` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `resetAsync`, `eraseAsync`, `repairCorruptAsync`, `restoreAsync` |
 | `Left` | `waitForLoadAsync`, `forPlayer().waitForLoadAsync` |
 | `ReadFailed` | `loadAsync`, `waitForLoadAsync`, `forPlayer().waitForLoadAsync`, `viewAsync`, `resetAsync`, `eraseAsync`, `readQuarantineAsync`, `listVersionsAsync`, `restoreAsync` |
@@ -136,7 +135,6 @@ end
 | `UnknownKeys` | Opt-in, with `unknownSlices` set to `"refuse"`: the record holds a slice this build does not declare (a slice removed by mistake, a record a newer build wrote). The warning names the slice. A field of a slice is not searched: a slice that must refuse one has a strict `validate` ([recipe](../guides/recipes.md#a-strict-shape-for-a-slice)), and its load is then `Corrupt`. | Operator: nothing was written, not even a release; declare the slice again, or retire it with a move. |
 | `Erased` | The record was erased, or the shared key (`eraseAsync`): every later operation on it is refused. | Tell the player. |
 | `Unresolved` | A module could not settle what the record held (a trade whose decision cannot be read). A trade whose outcome is not known yet answers it too. A shared operation whose writer the key forgot (`maxWriters`) while it may have landed: it is not applied again. | Retry later. For a trade, ask `transactions.outcomeAsync`; never undo it yourself. |
-| `OtherMode` | An `unlocked` instance met a record of the session mode. | Fix: give each instance its own `storeName`. |
 | `Held` | A tool's load (`loadAsync(id, nil, "quiet")`) found a server that uses the record. | Retry later: a tool never takes a record from players. |
 | `Left` | `waitForLoadAsync`: the player left this server before their record was loaded. | Ignore: the next server loads it. |
 | `ReadFailed` | `viewAsync`: its one read raised or gave no answer in time. Nothing was kept: the next view reads again. A view also answers the reasons of a load (`NewerData`, `Corrupt`, `MissingField`, `Erased`, `MigrationFailed`, `UnknownKeys`, `OtherMode`). | Retry later. |

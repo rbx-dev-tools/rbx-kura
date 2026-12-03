@@ -199,7 +199,7 @@ local function prepareLoad(registry: SliceTypes.Registry, record: RecordTypes.Re
     end
     for _, key in retiredKeys do
         if (storedVersions[key] or 0) ~= versions[key] or record.data[key] ~= nil then
-            -- The unlocked mode writes its removal with its first save (C3).
+            -- A change: the first save writes its removal.
             table.insert(migrated, key)
         end
     end

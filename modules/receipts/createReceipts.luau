@@ -47,7 +47,6 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
 
     host.register({
         name = ReceiptFormat.PLUGIN_NAME,
-        movesValue = true,
         zones = { ReceiptFormat.ZONE },
         -- The union of the stored receipts and of the snapshot's, trimmed to the most recent: a
         -- write never removes a receipt the key holds.

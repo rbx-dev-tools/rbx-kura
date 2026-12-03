@@ -323,7 +323,6 @@ local cases: { CompletionTypes.Fixture } = {
                 what = "the options of `createStore({ services = services, ... })` not written yet",
                 expect = {
                     items = {
-                        "mode",
                         "freezeValues",
                         "strictUpdates",
                         "writes",

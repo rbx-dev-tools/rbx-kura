@@ -188,8 +188,7 @@ export type Prepared = {
     -- (`writePair`).
     held: { [string]: Pair },
     -- The keys of the slices whose steps this load ran, and of the retired slices whose stored
-    -- number is not yet one above their list: the unlocked mode writes them with its first save
-    -- (C3).
+    -- number is not yet one above their list: changes the first save carries.
     migrated: { string },
     -- The keys the next save removes from the key, with their numbers from `versions` and `serializers`:
     -- every retired slice (design 30.3, step 7), whether or not the record held its data.

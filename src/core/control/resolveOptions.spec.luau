@@ -31,7 +31,6 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("each option is taken at each of its scopes, the narrowest scope winning", function(expect)
         local settings = resolve({
-            mode = "unlocked",
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
@@ -48,7 +47,6 @@ return function(spec: SpecTypes.Spec)
             unknownSlices = "refuse",
         }, nil, "live")
         expect.equal(settings, {
-            mode = "unlocked",
             freezeValues = false,
             strictUpdates = true,
             maxBytes = 1000,
@@ -96,7 +94,6 @@ return function(spec: SpecTypes.Spec)
         local wrong: { { [string]: unknown } } = {
             { freezeValues = "no" },
             { maxBytes = -1 },
-            { mode = "shared" },
             { writes = "draft" },
             { rollout = "oneStep" },
             { unknownSlices = "drop" },

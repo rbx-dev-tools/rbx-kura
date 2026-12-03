@@ -422,45 +422,6 @@ The client is only told; it never writes data.
 
 ## Other kinds of data
 
-### Settings on any server: the `unlocked` mode
-
-Data with no value (a volume, a language, a key binding) needs no lock: an instance in the [`unlocked` mode](../reference/options.md#mode) loads a record on any server at once, and a player who changes server never waits for it.
-
-<!-- example: recipes/settings -->
-```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
-type Settings = { music: number, language: string }
-
-return function(services: Kura.Services)
-    -- A second instance beside the game's, for data with no value: no owner and no lease, so a
-    -- player who changes server never waits for it. Its own `storeName`: an unlocked instance
-    -- never takes a record of the session mode.
-    local settingsData = Kura.createStore({
-        services = services,
-        storeName = "mysettings",
-        mode = "unlocked",
-    })
-    local settings = settingsData.slice<<Settings>>({
-        key = "settings",
-        default = { music = 0.5, language = "en" },
-    })
-
-    -- Never yields. The last server to save a change of this slice wins.
-    local function setMusic(userId: number, volume: number): Kura.Reason?
-        local changed = settings.update(userId, function(data)
-            data.music = math.clamp(volume, 0, 1)
-            return data
-        end)
-        return if changed.ok then nil else changed.reason
-    end
-
-    return { store = settingsData, settings = settings, setMusic = setMusic }
-end
-```
-
-Two servers may hold the record at the same time; a save writes only the slices its server changed, and the last such save wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. The instance refuses anything that moves value (`valuables`, receipts, transfers), so keep coins and items in the instance of the `session` mode.
-
 ### A strict shape for a slice
 
 A slice keeps the fields its stored value has, even those its type does not name: a field an old build left, or a newer build added, stays in the value and is saved again. A game that wants one slice closed gives it a strict `validate`. Types are erased at run time, so the validator is the one place that says which fields exist, an optional field (`lastDaily: number?`) and a nested record (`pet`) included. A stored value that fails it refuses the load as `Corrupt`, or as `MigrationFailed` when a step of this load produced it, and is never reset to the default.

@@ -1,8 +1,7 @@
--- The modules of the library that move value, as a game in the session mode turns them on: one
+-- The modules of the library that move value, as a game turns them on: one
 -- inbox (`modules/inbox`) for the transfers of `gameTransfers` and for the pick-ups of dropped
 -- items (`modules/drops`), and the transactions (`modules/transactions`) for the trades.
--- The unlocked mode holds no value and refuses all of them (C3): the adapter does not call this
--- there.
+
 local AdapterTypes = require("./AdapterTypes")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local KuraTypes = require("../../src/KuraTypes")

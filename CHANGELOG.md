@@ -51,6 +51,10 @@ What changes for a game that uses the library. The requirements have their own c
   `"player"`), and the type `Kura.RecordKind`, which nothing public used any more, leaves the
   entry.
 - The reserved field `Services.messaging`: the library sends and receives no message (P5).
+- The `unlocked` mode: the option `mode` itself goes, since `"session"` would be its only value,
+  with the reason `OtherMode`, which nothing else answered. Every instance keeps one owner per
+  record and a lease. Data with no value (settings) is a slice of the profile like any other.
+  For modules: the `Plugin` field `movesValue`, which only served that mode, is gone too.
 
 ### Fixed
 

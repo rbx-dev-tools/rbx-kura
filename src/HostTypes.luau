@@ -92,9 +92,6 @@ export type SaveContext = {
 export type Plugin = {
     name: string,
     zones: { string },
-    -- True for a module that moves value: receipts, transfers, transactions, drops. Refused by an
-    -- `unlocked` instance (C3).
-    movesValue: boolean?,
     -- Pure, never yields. Runs inside write 2, and again whenever the service runs the transform
     -- again: what the zone becomes in this write, from the stored zone and the snapshot of memory.
     -- Nil removes the zone from the record. Required of a plug-in that owns a zone.

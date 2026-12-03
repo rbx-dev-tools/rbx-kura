@@ -32,7 +32,6 @@ local function createOrders(store: Kura.Store, config: OrdersTypes.Config?): Ord
 
     host.register({
         name = OrdersFormat.PLUGIN_NAME,
-        movesValue = true,
         zones = {
             OrdersFormat.ZONE_ORDERS,
             OrdersFormat.ZONE_DONE,

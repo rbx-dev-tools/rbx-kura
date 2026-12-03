@@ -172,7 +172,7 @@ src/
       createSessions.luau           the sessions of this server, by key
       loadSession.luau              the load loop
       acquireTransform.luau         write 1
-      acquireUnlocked.luau          write 1 of the unlocked mode, and saveUnlocked.luau write 2
+      acquireUnlocked.luau          removed 03/12, owner (unlocked), and saveUnlocked.luau
       refuseAcquire.luau            what write 1 saw when it refuses, for every mode
       saveTransform.luau            write 2
       saveSession.luau              snapshot, send, resolve
@@ -2324,7 +2324,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | N4 | overrides in the switches store | `isolatedTester` |
 | N5 | the manifest and `acknowledgedReset` | `nameVersionChanged` |
 | C1, C2, C4 | `ControlFormat`, `resolveOptions` (18.1) | to add: spec of every option at every scope, forced checks in Studio and test modes |
-| C3 | the mode component; `unlocked` (18.2) | to add: spec of the refusals of `unlocked`; the core's scenarios per mode |
+| C3 | the mode component; `unlocked` (18.2, removed 03/12, owner) | to add: spec of the refusals of `unlocked`; the core's scenarios per mode |
 | A10 | `deepFreeze` everywhere, `writes`, `copyWithOrigins`, `restoreByOrigin`, `perItem`, incremental `checkSlice` (19) | bench: frozen and unfrozen summaries identical (mission 17); specs `values`, `restoreByOrigin`, `perItem` (random edits), `checkSlice` (property); `lune run devchecks` |
 | A11 | double run, `replayLog` (20.1, 20.2) | specs `doubleRun` (clock, random, captured counter, outside table) and `replay` (outside state, buffer written in place, total kept outside, bound); the sweep runs both, forced in the test world |
 | A12 | `callGame`, `noYield` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
@@ -2648,7 +2648,8 @@ A record kind declares its mode: `session` (version 1), `unlocked`, later `nativ
 is the component that builds write 1 and write 2 (section 6) and decides `canMoveValue`.
 
 - **`session`** is sections 6 to 8.
-- **`unlocked`** has no owner, no epoch and no lease: write 1 reads and writes nothing, write 2
+- **`unlocked`** (removed 03/12, owner: the option `mode` is gone, every instance is `session`)
+  has no owner, no epoch and no lease: write 1 reads and writes nothing, write 2
   writes the slices this server changed and keeps every other slice as the key holds it, so the
   last write wins per slice, among the servers that changed it. `canMoveValue` is always false, so
   any operation that lowers a total is refused; `declareSlice` refuses a slice with `totals` or
@@ -2662,7 +2663,9 @@ is the component that builds write 1 and write 2 (section 6) and decides `canMov
 No option turns one rule of a mode off (the epoch check, the lease, the release in one write).
 A developer who wants fewer guarantees for some data picks another mode for that kind of record.
 
-**As built.** A kind of record is an instance: `createStore({ mode = "unlocked",
+**As built** (removed 03/12, owner: `mode`, `modeTransforms`, `acquireUnlocked`, `saveUnlocked`,
+`isSessionRecord`, `movesValue` and the reason `OtherMode` are gone; the load and the save call
+`acquireTransform` and `saveTransform`). A kind of record is an instance: `createStore({ mode = "unlocked",
 game = ... })`, with its own `game` prefix so its stores are its own; one sharing `game` with a
 session instance is kept out of the session's records by `isSessionRecord` (an owner, an epoch
 above 0 or a release request: only an acquisition makes them), which `acquireUnlocked` refuses as
@@ -3338,7 +3341,7 @@ service; "layer" a test layer of requirements section 8.
 | # | Work | Requirement | Design | Proved by |
 |---|---|---|---|---|
 | 1 | `ControlFormat`, `resolveOptions`, unknown options refused, development checks forced | C1, C2, C4 | 18.1 | spec: each option at each scope; unknown name refused; a forced check stays on in Studio and test modes; the requirements' table matches `ControlFormat` |
-| 2 | The `unlocked` mode | C3 | 18.2 | spec: slice with `totals` refused; modules refuse to attach; scenarios of the core run against what the mode states |
+| 2 | The `unlocked` mode (removed 03/12, owner) | C3 | 18.2 | spec: slice with `totals` refused; modules refuse to attach; scenarios of the core run against what the mode states |
 | 3 | Freeze by default everywhere, per-slice override in production | A10 | 19.1 | spec: mutation of a read value raises in live mode by default; bench: summaries identical frozen and not (done by mission 17) |
 | 4 | `writes = "copy"` with `copyWithOrigins` and `restoreSharing`; `"clone"`; per-operation override; Studio timing warning | A10 | 19.2 | spec: sharing kept across moves and removals; forgotten clone raises; warning above the threshold |
 | 5 | Totals cached per item table | A10 | 19.3 | spec: random edits, cached totals equal the full pass |

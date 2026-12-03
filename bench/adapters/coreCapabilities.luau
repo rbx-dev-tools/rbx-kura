@@ -1,9 +1,5 @@
--- The capabilities of the adapter of the core (docs/bench.md, "The adapter interface"): the
--- `unlocked` mode moves no value.
-local function coreCapabilities(unlocked: boolean): { [string]: boolean }
-    if unlocked then
-        return { schema = true, view = true }
-    end
+-- The capabilities of the adapter of the core (docs/bench.md, "The adapter interface").
+local function coreCapabilities(): { [string]: boolean }
     return {
         schema = true,
         transfers = true,

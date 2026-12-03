@@ -82,7 +82,7 @@ A typo never keeps a default silently: the declaration raises and lists the name
 the slice "nil": "kye" is not an option
 ```
 
-An option set where it means nothing says `cannot be set per slice` (or per operation). A value of the wrong kind reads `the option "writes" takes a writes, not cloned`: `writes` is `"copy"` or `"clone"`, `mode` is `"session"` or `"unlocked"`. The full list is in [Options](../reference/options.md).
+An option set where it means nothing says `cannot be set per slice` (or per operation). A value of the wrong kind reads `the option "writes" takes a writes, not cloned`: `writes` is `"copy"` or `"clone"`. The full list is in [Options](../reference/options.md).
 
 ## 5. A slice over its size limit
 

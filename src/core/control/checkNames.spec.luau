@@ -67,8 +67,8 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("an option set at a scope that does not take it is refused", function(expect)
         local message = expect.fails(function()
-            checkNames("slice", { key = "coins", default = {}, mode = "unlocked" }, 'the slice "coins"')
+            checkNames("slice", { key = "coins", default = {}, storage = "memory" }, 'the slice "coins"')
         end)
-        expect.truthy(string.find(message, '"mode" cannot be set per slice', 1, true) ~= nil, message)
+        expect.truthy(string.find(message, '"storage" cannot be set per slice', 1, true) ~= nil, message)
     end)
 end

@@ -76,9 +76,9 @@ export type Session = {
     loadPhase: KuraTypes.LoadPhase,
     -- Every declared slice by its key, as the game reads it.
     data: { [string]: unknown },
-    -- Each slice this session changed, by key, with the last revision sent when it changed: the
-    -- `unlocked` mode writes these and no other (C3), until a save sent after the change is
-    -- confirmed. A slice whose migration steps the load ran counts as a change before the first save.
+    -- Each slice this session changed, by key, with the last revision sent when it changed, until a
+    -- save sent after the change is confirmed: whether a save carries a change. A slice whose
+    -- migration steps the load ran counts as a change before the first save.
     changed: { [string]: number },
     -- The migration version and the serializer version of each declared slice, as the load prepared
     -- them (design 30.3): what the saves write with each slice.
@@ -255,13 +255,11 @@ export type Context = {
     restartAt: number?,
     -- The durations that follow from the option `renewSeconds`.
     times: Times,
-    -- The rules this instance keeps (C3), where it runs (C4), and every option in force (C1, C2).
-    mode: ControlTypes.Mode,
+    -- Where this instance runs (C4), and every option in force (C1, C2).
     environment: ControlTypes.Environment,
     settings: ControlTypes.Settings,
     -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
     debug: boolean,
-    transforms: Transforms,
     strictUpdates: boolean,
     -- Game code runs through the yield check (A12).
     detectYields: boolean,
@@ -366,19 +364,12 @@ export type SaveInput = {
     lease: number,
     -- One more than the last revision sent.
     revision: number,
-    -- The declared slices, encoded, by key.
-    -- The slices this session changed that no confirmed save carries yet: the only ones the
-    -- `unlocked` mode writes. The session mode writes every declared slice.
+    -- The declared slices, encoded, by key: a save writes every one of them.
     slices: { [string]: unknown },
-    changed: { [string]: boolean },
     -- The migration version and the serializer version of each declared slice, written with each slice
     -- the save writes (design 30.1).
     versions: { [string]: number },
     serializers: { [string]: number },
-    -- Whether a stored record holds a slice this build declares at a version above its lists: a
-    -- newer build wrote it. The unlocked mode, which has no owner to keep an older build out,
-    -- writes nothing then (S3).
-    isNewerData: (meta: RecordTypes.Meta) -> boolean,
     -- Keys to remove from the key: slices a record migration of the load moved elsewhere (S6).
     removed: { string }?,
     -- Whether this save releases the record: saving and releasing are one write (P4).
@@ -423,13 +414,6 @@ export type Sent = {
     committed: boolean,
     outcome: SaveOutcome,
     throttle: BudgetTypes.ThrottleLevel?,
-}
-
--- Write 1 and write 2 of the mode of an instance (`modeTransforms`): pure functions of the stored
--- value, run by the service as many times as it needs.
-export type Transforms = {
-    acquire: (input: AcquireInput, value: unknown) -> (RecordTypes.Record?, AcquireSeen),
-    save: (input: SaveInput, value: unknown) -> (RecordTypes.Record?, SaveSeen),
 }
 
 -- What became of the quarantine copy of a record a load refused as `Corrupt` (I4, design 32.4):

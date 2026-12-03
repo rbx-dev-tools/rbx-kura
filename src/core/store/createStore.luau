@@ -39,7 +39,6 @@ local declareSlice = require("../slices/declareSlice")
 local findReconcileTrap = require("../slices/findReconcileTrap")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
 local guardSwitch = require("../slices/guardSwitch")
-local modeTransforms = require("../session/modeTransforms")
 local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
 local narrowReason = require("../../libraries/narrowReason")
@@ -68,9 +67,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     local environment: ControlTypes.Environment = readEnvironment(services.server)
     local warnedOptions: { [string]: boolean } = {}
     local settings = resolveOptions(config, nil, nil, environment, warnedOptions, services.report.warn)
-    if settings.freshOnJoin and settings.mode == "unlocked" then
-        error("freshOnJoin needs the session mode: an unlocked instance has no load that takes a record (C3)", 0)
-    end
     local naming = resolveContext(config.storeName, config.storeNames)
     -- Every store name the instance derives, checked at once (N3), before any request: a name too
     -- long fails here, never at the first quarantine.
@@ -115,11 +111,9 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         cancelRestart = nil,
         restartAt = nil,
         times = sessionTimes(settings.renewSeconds),
-        mode = settings.mode,
         environment = environment,
         settings = settings,
         debug = settings.debug,
-        transforms = modeTransforms(settings.mode),
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         missingFieldRaised = false,
@@ -175,10 +169,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
     local function slice<T>(definition: KuraTypes.SliceDefinition<T>): Slice<T>
         local label = `the slice "{tostring(definition.key)}"`
         checkNames("slice", definition, label)
-        if context.mode == "unlocked" and definition.valuables ~= nil then
-            -- No lease keeps a move of value behind an unlocked record (C3).
-            error(`{label} declares valuables: an unlocked instance holds none (C3)`, 0)
-        end
         for _, plugin in context.plugins do
             if table.find(plugin.zones, definition.key) ~= nil then
                 error(

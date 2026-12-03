@@ -38,7 +38,6 @@ local function createInbox(store: Kura.Store, config: InboxTypes.Config?): (Inbo
 
     host.register({
         name = "inbox",
-        movesValue = true,
         zones = {
             InboxFormat.ZONE_SENT,
             InboxFormat.ZONE_APPLIED,

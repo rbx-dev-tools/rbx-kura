@@ -133,7 +133,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#world.failures, 0)
     end)
 
-    spec.test("a quiet load clears nothing, and unlocked is refused", function(expect)
+    spec.test("a quiet load clears nothing", function(expect)
         local world = createMemoryWorld()
         local live = createGame(world, "job-live", false)
         expect.truthy(live.store.loadAsync(USER_ID).ok)
@@ -142,9 +142,7 @@ return function(spec: SpecTypes.Spec)
         local tool = createGame(world, "job-tool", true)
         expect.truthy(tool.store.loadAsync(USER_ID, nil, "quiet").ok)
         expect.equal(balanceOf(tool), 9)
-        expect.fails(function()
-            createStore({ services = world.server("job-c"), storeName = STORE, mode = "unlocked", freshOnJoin = true })
-        end, "freshOnJoin needs the session mode")
+
     end)
 
     spec.test(

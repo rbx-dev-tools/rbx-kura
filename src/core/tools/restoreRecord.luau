@@ -106,7 +106,7 @@ local function restoreRecord(
         end
         old = version
     end
-    local decoded = decodeView(context.slices, context.mode, old)
+    local decoded = decodeView(context.slices, old)
     if decoded.kind == "absent" then
         return refuse("Invalid", "the key held nothing at that time")
     elseif decoded.kind == "refused" then

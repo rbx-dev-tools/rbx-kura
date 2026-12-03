@@ -9,8 +9,7 @@ local WorldTypes = require("../sim/WorldTypes")
 export type CoreOperations = { [string]: KuraTypes.Operation<GameTypes.OperationArgs, boolean> }
 
 -- The core started on one server with the slice and the operations of a build: its services, the
--- instance, the game's slice, its operations, and the records beyond the profile (none in the
--- unlocked mode). What the adapter and its tools (`createCoreTools`) both start.
+-- instance, the game's slice, its operations. What the adapter and its tools (`createCoreTools`) both start.
 export type Start = (
     server: WorldTypes.Server,
     options: AdapterTypes.BootOptions

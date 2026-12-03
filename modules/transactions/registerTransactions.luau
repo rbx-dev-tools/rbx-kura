@@ -53,8 +53,6 @@ local function registerTransactions(
     local plugin: Kura.Plugin = {
         name = TransactionFormat.PLUGIN_NAME,
         zones = { TransactionFormat.ZONE },
-        -- A transaction moves value between records: the unlocked mode refuses the module (C3).
-        movesValue = true,
         merge = function(_: string, stored: unknown, memory: unknown, _: Kura.SaveContext): unknown
             return mergeTransaction(stored, memory, state.limits.outcomesKept)
         end,

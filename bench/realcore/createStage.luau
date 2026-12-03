@@ -92,16 +92,6 @@ local function createStage(
     })
     local default: CoreRunTypes.Progress = { coins = 0, visits = {} }
     local progress = store.slice({ key = CoreRunFormat.SLICE_KEY, default = default })
-    -- The `unlocked` mode (C3) on the same services and store: its records hold no owner.
-    local unlocked = createStore({
-        services = wire.services,
-        storeName = coreStoreName(options.runId),
-        mode = "unlocked",
-    })
-    local settings = unlocked.slice<<CoreRunTypes.Settings>>({
-        key = CoreRunFormat.SETTINGS_KEY,
-        default = { volume = 0, by = "" },
-    })
     -- Before any record is loaded, as every module (design 34).
     local counter = createShared(store, {
         kind = CoreRunFormat.SHARED_KIND,
@@ -283,8 +273,6 @@ local function createStage(
         engine = engine,
         store = store,
         progress = progress,
-        unlocked = unlocked,
-        settings = settings,
         wire = wire,
         sync = sync,
         emit = emit,

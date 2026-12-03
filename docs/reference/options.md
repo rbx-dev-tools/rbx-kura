@@ -67,7 +67,6 @@ On a live server your value is used. What decides is where the code runs, as the
 
 | Option | Scopes | Default | Studio and tests |
 |---|---|---|---|
-| [`mode`](#mode) | instance | `"session"` | as set |
 | [`writes`](#writes) | instance, slice, operation | `"copy"` | as set |
 | [`maxBytes`](#maxbytes) | instance, slice | 262,144 | as set |
 | [`budgetReserve`](#budgetreserve) | instance | 0.5 | as set |
@@ -84,15 +83,6 @@ On a live server your value is used. What decides is where the code runs, as the
 | [`storage`](#storage) | instance | `"auto"` | as set |
 | [`unknownSlices`](#unknownslices) | instance | `"keep"` | as set |
 | [`freshOnJoin`](#freshonjoin) | instance | off | as set |
-
-### `mode`
-
-The rules the records of this instance follow.
-
-- `"session"`: one server owns a record at a time, and value is protected. **Keep it** for anything a player owns.
-- `"unlocked"`: no owner, for data with no value, such as settings. A save writes only the slices this server changed, and the last such write wins per slice. A change can be lost to another server's change of the same slice up to one renewal period after a server hop, and at a crash. `canMoveValue` is always false, and a slice with `valuables` or a module that moves value is refused.
-
-An `unlocked` instance never takes a record a `session` instance wrote (the load answers `OtherMode`): a game that uses both gives each instance its own `storeName`.
 
 ### `writes`
 

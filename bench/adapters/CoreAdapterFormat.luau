@@ -4,13 +4,6 @@ local buildName = require("../../src/core/naming/buildName")
 
 local GAME = "bench"
 
--- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2),
--- the schema (S1 to S6) and its views (A17). Not E5: its checker judges a load by the key at
--- `loaded`, not at the read, which a mode with no lock does not keep; C3 claims it again once a
--- checker judges that.
-local UNLOCKED_STATES = { "E1", "E2", "S1", "S2", "S3", "S4", "S5", "S6", "A17" }
-table.freeze(UNLOCKED_STATES)
-
 local CoreAdapterFormat = {
     -- The game prefix and the data version of the naming context (design 11.7).
     GAME = GAME,
@@ -36,7 +29,6 @@ local CoreAdapterFormat = {
     GUILD_MAX_MEMBERS = 6,
     EGGS_KIND = "eggs",
     EGGS_ID = "eggs",
-    UNLOCKED_STATES = UNLOCKED_STATES,
     -- One change of the game in this many goes as a mixed `applyAll` (requirement A19, design
     -- 29.4): an update step that copies the data, then the operation on what it left.
     MIXED_STEP_EVERY = 3,

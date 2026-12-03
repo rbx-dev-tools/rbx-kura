@@ -1,6 +1,6 @@
 -- What a view makes of one stored value (requirement A17, design 29.1). Pure, like the load it
--- follows (design 10, 30.3), and on a copy: `readRecord`, the refusals of a load (an erased record,
--- one of the other mode), then `prepareLoad` as a load runs it: "NewerData" from the stored
+-- follows (design 10, 30.3), and on a copy: `readRecord`, the refusal of a load of an erased record,
+-- then `prepareLoad` as a load runs it: "NewerData" from the stored
 -- numbers, `validateSerialized`, each slice decoded with its stored serializer entry, the steps and
 -- moves in the sealed order, the check after decoding; then `deepFreeze`. Nothing it produces is
 -- ever written: the steps it ran are forgotten with the view (S2).
@@ -9,13 +9,11 @@
 -- owns the record, read from the stored owner: the value is then what that session last saved.
 --
 -- `facts` is what the key info of the read said (A31): the view's `info` carries it.
-local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local RecordTypes = require("../record/RecordTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local ViewTypes = require("./ViewTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
-local isSessionRecord = require("../record/isSessionRecord")
 local prepareLoad = require("../slices/prepareLoad")
 local readRecord = require("../record/readRecord")
 local storedInfo = require("./storedInfo")
@@ -26,7 +24,6 @@ end
 
 local function decodeView(
     registry: SliceTypes.Registry,
-    mode: ControlTypes.Mode,
     value: unknown,
     facts: RecordTypes.KeyFacts?
 ): ViewTypes.Decoded
@@ -36,8 +33,6 @@ local function decodeView(
     local record, problem: RecordTypes.Problem? = readRecord(value)
     if record == nil then
         return refuse(problem or "Corrupt", "the stored value is not a record of a known format")
-    elseif mode == "unlocked" and isSessionRecord(record) then
-        return refuse("OtherMode", "the record belongs to an instance of the session mode")
     elseif record.meta.erased ~= nil then
         return refuse("Erased", nil)
     end

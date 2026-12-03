@@ -7,7 +7,6 @@
 -- read, because the transform may have been given a cached value (design 6.5): when the fresh
 -- read disagrees, nothing was written and the save counts as failed, to be tried again.
 local KuraTypes = require("../../KuraTypes")
-local RecordTypes = require("../record/RecordTypes")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
@@ -19,7 +18,6 @@ local checkReplay = require("./checkReplay")
 local collectSlices = require("./collectSlices")
 local encodeSlices = require("../slices/encodeSlices")
 local endSession = require("./endSession")
-local findNewerData = require("../slices/findNewerData")
 local logStep = require("../report/logStep")
 local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
@@ -138,12 +136,8 @@ local function saveSession(
             lease = context.times.lease,
             revision = revision,
             slices = slices,
-            changed = changed,
             versions = versions,
             serializers = serializers,
-            isNewerData = function(meta: RecordTypes.Meta): boolean
-                return findNewerData(context.slices, meta) ~= nil
-            end,
             removed = session.removed,
             release = release,
             handoff = handoff,

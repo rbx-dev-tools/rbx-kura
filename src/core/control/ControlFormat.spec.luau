@@ -35,7 +35,7 @@ end
 -- What the default cell of the requirements says, compared with the default of the code.
 local function sameDefault(
     text: string,
-    value: boolean | number | ControlTypes.Mode | ControlTypes.Writes | ControlTypes.StorageOption | ControlTypes.Rollout | ControlTypes.UnknownKeys
+    value: boolean | number | ControlTypes.Writes | ControlTypes.StorageOption | ControlTypes.Rollout | ControlTypes.UnknownKeys
 ): boolean
     if value == true then
         return text == "on" or string.sub(text, 1, 3) == "on;"

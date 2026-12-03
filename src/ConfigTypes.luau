@@ -24,9 +24,6 @@ export type Config = {
     storeNames: NamingTypes.StoreNames?,
     -- The options below are declared with their scopes and defaults in `ControlFormat` (C1, C2);
     -- an unknown name is refused. "Forced": always on in Studio and under the test world (C4).
-    -- The rules of the records of this instance (C3): "session" by default, or "unlocked" for data
-    -- with no value (settings), with no owner and no lease.
-    mode: ControlTypes.Mode?,
     -- Where the records live (A18): "auto" by default, Roblox's data stores, and memory stores when
     -- one probing read in Studio says Studio has no access to them; "roblox", the data stores
     -- whatever Studio says (a load then fails as on an outage); "memory", memory stores, in Studio

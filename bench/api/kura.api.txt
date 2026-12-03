@@ -26,7 +26,6 @@ member Kura.Config.doubleRun :: boolean?
 member Kura.Config.freezeValues :: boolean?
 member Kura.Config.freshOnJoin :: boolean?
 member Kura.Config.maxBytes :: number?
-member Kura.Config.mode :: ControlTypes.Mode?
 member Kura.Config.renewSeconds :: number?
 member Kura.Config.replayCheck :: boolean?
 member Kura.Config.rollout :: ControlTypes.Rollout?
@@ -445,7 +444,7 @@ member transactions.Transactions.busy :: (id: Kura.Id, slice: string?) -> boolea
 member transactions.Transactions.outcomeAsync :: (id: string, ids: {Kura.Id}) -> Outcome?
 member transactions.Transactions.step :: <A, R, T>(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A) -> Kura.OperationStep
 member transactions.Transactions.transact :: (steps: {Kura.OperationStep}) -> Kura.Pending<nil>
-type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode" | "Held" | "Unresolved"
+type Kura.AcquireReason :: "Closing" | "Cancelled" | "Timeout" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "Held" | "Unresolved"
 type Kura.AllowHook :: (request: Request) -> AllowReason?
 type Kura.AllowReason :: "Limited" | "Closed" | "Refused"
 type Kura.AnySerializer :: Serializer<any>
@@ -494,7 +493,7 @@ type Kura.PlayersPort :: table
 type Kura.PlayersStage :: table
 type Kura.QuarantineCopy :: table
 type Kura.QuarantineReason :: "Closing" | "ReadFailed"
-type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
+type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "Held" | "Left" | "ReadFailed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
 type Kura.RecordHolder :: table
 type Kura.RecordInfo :: table
 type Kura.RecordProblem :: "Corrupt" | "NewerData"
@@ -544,7 +543,7 @@ type Kura.UpdateStep :: table
 type Kura.VersionInfo :: table
 type Kura.VersionsReason :: "Closing" | "ReadFailed"
 type Kura.View :: table
-type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
+type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased"
 type Kura.WaitReason :: LoadReason | "Left"
 type drops.Config :: table
 type drops.Drops :: table
@@ -646,7 +645,6 @@ member Kura.Plugin.beforeClose :: (() -> ())?
 member Kura.Plugin.changeBlocked :: ((session: Session, slice: string) -> BlockReason?)?
 member Kura.Plugin.merge :: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?
 member Kura.Plugin.moveBlocked :: ((session: Session, slice: string?) -> BlockReason?)?
-member Kura.Plugin.movesValue :: boolean?
 member Kura.Plugin.name :: string
 member Kura.Plugin.resolveOnLoad :: ((session: Session, seen: {[string]: unknown}) -> boolean)?
 member Kura.Plugin.zones :: {string}

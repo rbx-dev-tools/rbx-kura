@@ -33,7 +33,7 @@ end
 -- The answer a read that answered gives: the view, or the refusal a load would give.
 local function answerOf(context: SessionTypes.Context, value: unknown, info: ServiceTypes.KeyInfo?): Result
     local registry = context.slices
-    local decoded = decodeView(registry, context.mode, value, readKeyFacts(info))
+    local decoded = decodeView(registry, value, readKeyFacts(info))
     if decoded.kind == "absent" then
         return { ok = true, value = buildView(registry, false, false, {}, nil) }
     elseif decoded.kind == "found" then

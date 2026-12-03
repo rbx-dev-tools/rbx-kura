@@ -55,7 +55,7 @@ local function exportRecord(context: SessionTypes.Context, id: KuraTypes.Id): To
     if problem ~= nil then
         return entry("refused", {}, "ReadFailed", problem)
     end
-    local decoded = decodeView(context.slices, context.mode, value)
+    local decoded = decodeView(context.slices, value)
     if decoded.kind == "absent" then
         return entry("absent", {}, nil, nil)
     elseif decoded.kind == "refused" then

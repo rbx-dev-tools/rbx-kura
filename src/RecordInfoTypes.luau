@@ -99,7 +99,7 @@ export type RecordInfo = {
     -- it, and `awaySeconds` the difference, never below 0. Over the true time away by one renewal
     -- period at most (a crash, a session of an older build), never under. Nil when the record
     -- cannot say, never guessed: a first session, a last session by a build older than A20, a
-    -- tool's quiet load, the `unlocked` mode, and in a view.
+    -- tool's quiet load, and in a view.
     loaded: number?,
     lastOwnerWrite: number?,
     awaySeconds: number?,

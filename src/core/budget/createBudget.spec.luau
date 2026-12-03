@@ -149,7 +149,7 @@ return function(spec: SpecTypes.Spec)
                 return 20
             end,
         }
-        -- A session instance and an unlocked one (world records), made over the same services.
+        -- Two instances made over the same services.
         local sessions, worlds = createBudget(services, 0.5), createBudget(services, 0.5)
         for _ = 1, 180 do
             sessions.spend()

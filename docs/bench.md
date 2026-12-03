@@ -65,8 +65,7 @@ lune run overhead                               what each library keeps in a rec
   program the `LUNE` environment variable names, else the Lune binary rokit installed (never its
   shim), else `lune` on the path. Its report is the one a single process writes, byte for byte.
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
-  60 seconds), `kura` and `kura-unlocked` (the core of this repository in each of its
-  two modes), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
+  60 seconds), `kura` (the core of this repository), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
   variants, see below).
 - `bench-out/` is ignored by git.
 - The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
@@ -76,7 +75,7 @@ lune run overhead                               what each library keeps in a rec
 
 | Tier | Command | When | Takes |
 |---|---|---|---|
-| Quick | `sweep --quick --expected`, on `kura`, `kura-unlocked`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
+| Quick | `sweep --quick --expected`, on `kura`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
 | Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
 
@@ -113,7 +112,7 @@ every push to any branch and on every pull request, with no secret, in four jobs
 | `specs` | `lune run spec` | any exit code but 0: a failed spec (1), a spec file that did not finish (3) |
 | `analysis` | `lune setup`, `lune run analyze -- old`, `-- new`, `stylua --check`, `selene` | any diagnostic; every step runs even when an earlier one failed |
 | `commits` | `lune run commits -- <base> <head>`: the commits of the pull request, or those the push added (from origin/main for the push that creates a branch) | a message `committed` refuses |
-| `bench` | the quick sweep with `--expected` on `kura`, `kura-unlocked`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
+| `bench` | the quick sweep with `--expected` on `kura`, `profilestore` and `naive-modules`, 4 workers, reports kept as an artifact | a breach outside the list of expected breaches (exit 1), a run that crashed or hung, or an error of the bench itself (3), or a refused command (2) |
 
 A breach fails the `bench` job unless the list of expected breaches holds it
 (`bench/sweep/ExpectedBreachFormat.luau`, section "Expected breaches" below). Only the baselines
@@ -377,7 +376,7 @@ Adapters today:
   of a corrupt record from its quarantined copy (`repair`). It has no
   limit of its own.
 - `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
-- `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`): the same core in the
+- Removed 03/12, owner, with the `unlocked` mode: `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`), the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
   protects. The adapter declares in `states` what the mode keeps (E1, E2, S1 to S6): the sweep

@@ -55,7 +55,6 @@ The code is `modules/receipts`. The rules every module follows:
 - **`merge` is pure and never waits.** It runs inside the save, and the data store may run it again. `nil` removes the zone.
 - **A zone and a slice never share a name**, and a zone never takes a name of the core.
 - **A server that does not load the module keeps its zones as they are.**
-- **A module that moves value says so** (`movesValue = true`): a store with `mode = "unlocked"` refuses it.
 
 The other points a module can answer (before the server closes, to block moves of value or changes) are in the type `Plugin` of `src/HostTypes.luau`.
 

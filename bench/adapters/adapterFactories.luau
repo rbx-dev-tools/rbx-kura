@@ -6,25 +6,21 @@ local createNaiveAdapter = require("./createNaiveAdapter")
 local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
-    -- The core of this repository, session mode.
+    -- The core of this repository.
     kura = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, nil)
-    end,
-    -- The same core in the `unlocked` mode, judged on what that mode states (C3).
-    ["kura-unlocked"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("unlocked", nil, nil)
+        return createKuraAdapter(nil, nil)
     end,
     -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
     ["kura-unfrozen"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", false, nil)
+        return createKuraAdapter(false, nil)
     end,
     -- The core with a renewal period of 20 s and of 30 s, the longest the option accepts: the
     -- lease and renewal scenarios measure the range of `renewSeconds` (docs/bench.md).
     ["kura-renew20"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, 20)
+        return createKuraAdapter(nil, 20)
     end,
     ["kura-renew30"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, 30)
+        return createKuraAdapter(nil, 30)
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter
