@@ -113,6 +113,11 @@ local function saveSession(
             1
         )
         local slices = encoded.stored
+        -- A release asked for meanwhile replaced the reason: only a teleport's write marks it.
+        local handoff = release and session.releaseReason == "Teleported"
+        if handoff then
+            session.handoffSent = true
+        end
         local versions: { [string]: number } = table.clone(session.versions)
         local serializers: { [string]: number } = table.clone(session.serializers)
         for key, form in encoded.forms do
@@ -142,8 +147,7 @@ local function saveSession(
             end,
             removed = session.removed,
             release = release,
-            -- A release asked for meanwhile replaced the reason: only a teleport's write marks it.
-            handoff = release and session.releaseReason == "Teleported",
+            handoff = handoff,
             releaseRevisions = session.releaseRevisions,
             savedRevision = session.savedRevision,
             written = stampWritten(),

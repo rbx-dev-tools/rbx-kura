@@ -6288,6 +6288,13 @@ mark, and write 1 of the next owner writes a new owner with none, so the mark li
 teleport's write to the next acquisition. A teleport that fails after its release
 (`SendFailed`, `TeleportInitFailed`, an unknown write that had landed) is loaded again here and
 finds the mark: the player stays, nothing is cleared.
+A release asked for while the write of a teleport is away (the player left, the server closes)
+keeps the player here, whatever that write answers. When that write released the record with the
+mark, the release that follows it in the lane sends one more write, `dropHandoff`: it removes the
+mark if the key is still the record this session released, free, at the same epoch (2026-12-03,
+found by the bench, `teleportFreshOnJoin` seed 33: the player left as the teleport began, and
+their next join kept the data of the visit). A call that fails leaves the mark, counted
+(`teleport.markKept`) and warned.
 
 **Clearing.** `freshRule` decides the rule once per load, `freshStart` applies it inside write 1,
 in the branch that takes the record only (never a record another server holds, never the write of
