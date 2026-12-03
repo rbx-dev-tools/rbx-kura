@@ -228,7 +228,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 | `"done"` | The entry is durably in the receiver's record. A receiver on another server sees it within one renewal period; an offline one at the next load. | Tell the player. |
 | `"unresolved"` | The sender's session ended first (`SessionEnded`), or the receiver's record was erased (`Erased`). | **Never give the value back**: it left with the debit. |
 
-`send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a plug-in, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
+`send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a module, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
 
 `withdraw` gives the debit back through the transfer's credit, applied to the sender, in the same change that removes the entry; the send's `Pending` then settles as `"failed"` with `Withdrawn`. It works only while no deposit of the entry was ever tried: an entry this session sent, still waiting for its first save or its turn. Once its delivery started, the answer is `TooLate` and the entry arrives once. It also answers `NotLoaded`, `NotConfirmed`, or what the credit answered on the sender. To change a gift, withdraw it and send a new one.
 

@@ -222,7 +222,7 @@ A rule that applies to many operations (a shop closed by a switch, an anti-cheat
 - **`store.allow(hook)`** is asked before every operation and every plain update. It returns `nil` to let the change through, or a [reason](../reference/reasons.md) to refuse it: nothing changes, and the caller gets `{ ok = false, reason = ... }`. `coins.allow(hook)` is asked only about the coins.
 - **`store.signals.applied`** fires after every operation that changed something, with its name, the player, and what moved under each valuable name.
 
-<!-- example: plugins/shopRules.rules -->
+<!-- example: reacting/shopRules.rules -->
 ```luau
 -- A switch of your game: while it is false, the shop sells nothing.
 local shop = { open = true }
@@ -261,7 +261,7 @@ What to know about hooks:
 - **They are asked in the order they were added**, store and slice hooks together; the first reason refuses, and the hooks after it are not asked. What `allow` returns removes the hook, as does what `connect` returns.
 - **A gift arriving, the grant of a purchase and a support order cannot be refused**: the hooks see them with `request.mandatory = true`, and the answer is ignored, since refusing them could only lose what was already paid or sent. Stop value where it leaves instead: at the sender, or at the shop.
 
-The request a hook sees: `id` (the player), `slice` (its key), `operation` (the name, `nil` for a plain update), `args`, `counterpart` (the other player of a gift), and `origin` (`"game"` for your own calls, `"debit"` when a module sends value away, `"restore"` when an item goes back to its owner). To reuse a rule in several games, or to keep data of its own, see [Writing a plug-in](../guides/writing-a-plugin.md).
+The request a hook sees: `id` (the player), `slice` (its key), `operation` (the name, `nil` for a plain update), `args`, `counterpart` (the other player of a gift), and `origin` (`"game"` for your own calls, `"debit"` when a module sends value away, `"restore"` when an item goes back to its owner). More examples are in [Reacting to changes](../guides/reacting-to-changes.md).
 
 ## Saving Roblox types (Vector3, CFrame, Color3...)
 

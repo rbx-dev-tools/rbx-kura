@@ -57,9 +57,10 @@ What changes for a game that uses the library. The requirements have their own c
   answers and what the stored record looks like before and after, as JSON (`meta.receipts`,
   `meta.passes`, `meta.orders`, `meta.outbox` and `meta.inbox`, `meta.tx`, a shared key). The
   long sword-for-coins example of [Trades](docs/modules/trades.md) is replaced by a shorter one.
-- [Writing a plug-in](docs/guides/writing-a-plugin.md) has two kinds, a plug-in (no data of its
-  own) and a module (its own data); a rule of one game, a `store.allow` hook, moves to the page
-  of operations.
+- [Reacting to changes](docs/guides/reacting-to-changes.md) shows ordinary game code on the
+  store's signals and hooks: a coin log, a cooldown, cleaning up. A rule of one game, a
+  `store.allow` hook, moves to the page of operations. `store.host`, `Kura.plugin` and the types
+  of `HostTypes.luau` are internal, outside the 1.0 promise.
 - `signals.corrupt` gives a third value: whether the quarantine key holds the raw value now
   (false when the copy failed; the next load tries again).
 - The circuit breaker the docs promised for corrupt loads was never built, and is no longer

@@ -14,6 +14,51 @@ These pages are for people who work on the library itself, or who want to check 
 | [Study: values, buffers and serializers](values.md) | What a data store keeps, and how the library measures and stores it. |
 | [The Studio test layer](studio.md) | How the library is tested inside Roblox Studio, on real engines. |
 
+## How the modules of this library plug in
+
+This interface (`store.host`, `Kura.plugin`, the types of `src/HostTypes.luau`) is for the modules of this repository, not for game code, and it is **outside the 1.0 promise**: it may change in any 1.x version, and the modules of the same release follow. A game reacts to changes with the [signals and hooks](guides/reacting-to-changes.md) and keeps its data in slices.
+
+[Receipts](modules/receipts.md) shows why it exists. Roblox asks the game to grant a purchase, and asks again until it is answered `PurchaseGranted`. The purchase id must therefore be saved **in the same write** as the coins it granted, and the answer given only after that write. Two writes, and a crash between them grants twice or loses the purchase.
+
+| Step | What receipts does | Through |
+|---|---|---|
+| Before any load | registers itself and the zone `receipts`, a field of `meta` | `host.register` |
+| At load | reads the ids the key holds, before the player is announced | `resolveOnLoad` |
+| A purchase | runs the grant and records the id with no save in between | `host.within`, `host.zone`, `host.setZone` |
+| Each save | answers what the zone becomes: the ids of the key and of memory together | `merge` |
+| After the save | marks the ids that landed | `afterSave` |
+| The answer | asks a save and waits; `PurchaseGranted` only when it is `Saved` and carried the id | `host.saveAsync` |
+
+=== "Answer"
+
+    ```lua
+    receipts.processAsync(receiptInfo) -- "PurchaseGranted", after the save
+    receipts.processAsync(receiptInfo) -- again: "PurchaseGranted", grants nothing
+    ```
+
+=== "Stored before"
+
+    ```json
+    { "data": { "coins": { "balance": 0 } }, "meta": {} }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 100 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+    ```
+
+The code is `modules/receipts`. The rules every module follows:
+
+- **Register before any player is loaded.** A record loaded earlier never met the module, and `register` raises.
+- **A zone is replaced as a whole** with `host.setZone`, never changed in place.
+- **`merge` is pure and never waits.** It runs inside the save, and the data store may run it again. `nil` removes the zone.
+- **A zone and a slice never share a name**, and a zone never takes a name of the core.
+- **A server that does not load the module keeps its zones as they are.**
+- **A module that moves value says so** (`movesValue = true`): a store with `mode = "unlocked"` refuses it.
+
+The other points a module can answer (before the server closes, to block moves of value or changes) are in the type `Plugin` of `src/HostTypes.luau`.
+
 ## Fields of a saved record
 
 A player's record, with one slice `coins`, after a few saves (the session ids are shortened):
@@ -69,4 +114,4 @@ Every field the library writes beside the slices of a game, who writes it, and t
 | `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
 | `meta.passes` | game passes | the passes whose good was granted | one per pass | T7 | before the first pass |
 | `meta.ground` | drops | the record's items lying on the ground | 50, one more refused with `TooMany`; each back after 300 s | T1, I1 | while nothing is on the ground |
-| `meta.shared.<kind>` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |
+| `meta["shared.<kind>"]` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |

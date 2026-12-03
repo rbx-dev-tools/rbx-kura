@@ -75,7 +75,7 @@ negative ids, accepted in the `studio` environment only
 | Switches | features turned off live; a two-step rollout keeps the last pair of versions it wrote while the switches cannot be read ([module page](docs/modules/audit-and-switches.md)) | specs; `switchOffDuringTrade` and `switchesUnreadable` on the core with its modules, ten seeds each |
 | Audit events | one event per operation applied, handed in batches to your collector or to `AnalyticsService` | specs; `conservationAudit` and `valueCreatingBug` on the core with its modules |
 | Player text | text stored raw with its author, shown only through the filter of the moment ([module page](docs/modules/player-text.md)) | specs and page fixtures on a fake filter; the real-service case `filterAbsentAuthor` is wired, its result not measured yet |
-| The `rateLimit` plug-in | a cap per player on named operations ([module page](docs/modules/rate-limit.md)) | specs; `tradeSpam` and `soup` on the core with its modules |
+| The `rateLimit` module | a cap per player on named operations ([module page](docs/modules/rate-limit.md)) | specs; `tradeSpam` and `soup` on the core with its modules |
 | The `unlocked` mode | records with no owner and no lease, for data with no value such as settings | specs, the bench sweeps (`kura-unlocked`), a case of the core suite on live servers |
 | The renewal period | the option `renewSeconds`, 10 to 30 s: fewer writes against more lost on a crash ([options](docs/reference/options.md#renewseconds)) | the lease and renewal scenarios at 20 and 30 s, and servers of both periods side by side (`renewalPeriodMixed`), ten seeds each |
 

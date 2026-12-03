@@ -38,20 +38,7 @@ Each module entry also exports the types of its module (`Receipts.Receipts`, `Re
 
 ## How a module plugs in
 
-Creating a module registers a **plug-in** with the core. The core calls it at a few fixed points and knows nothing else about it:
-
-| Point | What the module does there |
-|---|---|
-| its **zones** | the fields of `meta` it owns: the purchase ids of receipts, the outgoing gifts of the inbox |
-| each save | what its zones become in this write, so the purchase id is saved with the coins it granted, and a zone other servers also write (an inbox) is merged, not overwritten |
-| after a save | what to do once the write landed: tell Roblox a purchase went through, confirm a delivery |
-| at load | finish what a previous server left (deliver outgoing gifts, settle a trade) before the player is announced as loaded |
-| moves of value | a reason value may not move for now ([When value can move](moving-value.md)) |
-| before close | finish or hand over its work within the shutdown time |
-
-A zone the server has no module for is carried through every write unchanged: a place of your game that does not load a module never destroys that module's data.
-
-A module reaches the core only the way a third-party plug-in would: through the entry of `Kura`, the store, `store.host`, and `Kura.plugin`. A game never needs `Kura.plugin`. [Writing a plug-in](../guides/writing-a-plugin.md) shows how to write your own plug-in or module.
+The core calls a module at a few fixed points (each save, after a save, at load, before the server closes), so what the module keeps is saved in the same write as the change it belongs to. A server that does not load a module carries its fields through every write unchanged. A game never touches this interface: it belongs to the modules of the library, and [Internals](../internals.md#how-the-modules-of-this-library-plug-in) describes it. For your own rules and logs, see [Reacting to changes](../guides/reacting-to-changes.md).
 
 ## Why this shape
 
