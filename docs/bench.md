@@ -417,7 +417,10 @@ game holds a chest on this adapter, so the credit of a deposit never runs, and T
 the debit and its outbox entry are written together. A chest credited twice, and I1 for the items
 in a chest, are tested by the world scenarios of `lune run transactions` (`worldChest`,
 `worldChestSplit`, `groundDrop`, `groundDropSplit`: a server holds the world and credits it, see
-[`transactions.md`](transactions.md#players-and-worlds)), not by this sweep. What is left is T1
+[`transactions.md`](transactions.md#players-and-worlds)), not by this sweep. A shutdown with more
+records than the budget can release, and a save that fails on one side of a trade, are there too
+(`shutdownBudget<regions>x<players>`, `tradeSaveFails`, on servers that read their budget as on
+Roblox; [`transactions.md`](transactions.md#a-short-shutdown-and-a-failed-save)). What is left is T1
 and I1, in 9 scenarios that crash, freeze or cut off a server (`serverCrash`, `frozenServer`, `frozenServerBuffered`,
 `renewalFailing`, `serverLosesDataStore`, the two outages, `receiptGrantImpossible`, `soup`),
 and every case is a trade or a dropped item the test game still moves by hand on two keys, as

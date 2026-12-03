@@ -71,6 +71,14 @@ What changes for a game that uses the library. The requirements have their own c
   write window and one throttle pause, and shares the memory stores of Studio.
 - [Records that are not players](docs/guides/recipes.md#records-that-are-not-players): a world held
   by a server with no player, with the pattern for the big bytes kept outside Kura.
+- A server short of budget at shutdown released its records in the order of their names, and a
+  release that met a throttle code waited 4 then 8 s before it tried again: a record with a move
+  of value could stay locked while records with nothing to lose were released. The releases now
+  start with the records that would lose a move of value, then progress, then a lock lifted, and
+  try again within a second while the shutdown lasts. Nothing changes for a game.
+- [How many records a server can hold](docs/guides/recipes.md#how-many-records-a-server-can-hold):
+  the rule, with the numbers measured, for a game that holds a record per region; and anything of
+  value in a world lives in its record, never only in the plain region bytes.
 
 ### Added
 

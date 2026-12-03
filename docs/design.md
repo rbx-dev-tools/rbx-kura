@@ -990,6 +990,35 @@ A periodic save that was queued becomes the release; a save in flight is followe
 No path clears the closing mark or drops a queued release, so a save can never cancel a shutdown in
 progress. Both rules are the lessons of Nevermore's DataStore (Quenty).
 
+**When the budget cannot write everything** (2026-12-03). A server that holds many records with few
+players (a record per region of a world) cannot release them all in 25 s: its budget is 60 + 40 x
+players writes a minute, plus what is left of its start burst, and each release is one write. The
+records whose release does not land keep their last save and their lock; the next server waits out
+the lease. So the order matters, and two rules set it:
+
+1. `closeSessions` starts the releases ranked by what each would lose (`closeRank`): `value` when a
+   zone of a plug-in changed since the last confirmed write (a transaction resolved or asked to
+   abort, a transfer sent or credited: `session.savedZones` keeps the zones that write sent, and a
+   zone that is another table with the same JSON is the same), a slice that declares valuables
+   changed, or a save has an unknown outcome; `progress` when another slice changed or has a
+   collector; `lock` when the release only lifts the lock. By path within a rank. The first calls
+   sent are the first the platform serves from the queue it keeps for each call.
+2. During a shutdown a failed release tries again at the first step of the back-off (about a
+   second), every time: a growing back-off spent the 25 s waiting, and the budget that came back
+   meanwhile went to records that had less to lose.
+
+Losing a `value` release breaks no guarantee: its key keeps its last save whole, a transaction left
+pending is resolved at the next load from its decision key (T2), and a transfer of the inbox left
+in the sender's memory is gone with its debit (T3). It undoes a move the player saw. Measured on the
+transaction bench (10 seeds, `shutdownBudget100x10`): 1100 of 1100 records released and no move of
+value lost, against 1055 and 12 with the order of the names and the growing back-off;
+`shutdownBudget20x1`: 193 of 210 and 9, against 189 and 11. Tried and dropped: a line of turns
+that let at most ten releases write at once and held lower ranks back while a record of value
+waited its back-off (1020 of 1100, and 14 lost: the turns sat idle while the records of value
+waited for a reserved slice). A server past its budget in play (300 records, 10 players) keeps
+too few renewals for any order to help: the rule is then for the game
+([recipes](guides/recipes.md#how-many-records-a-server-can-hold)).
+
 ### 7.8 Outage (P5)
 
 When calls fail, sessions stay `Held` and value cannot move: nobody is kicked, updates continue in memory,
