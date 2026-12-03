@@ -108,17 +108,20 @@ The share of each request budget (the server's and the experience's) left to you
 
 ### `renewSeconds`
 
-The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 30**; `createStore` raises on any other value. The rest of the session follows from it: a server holds a player for three periods after its last save landed (a server whose saves fail stops letting value leave five seconds before that ends), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the hold of the server it waits for would end.
+The renewal period, in seconds: how often a session saves its records and renews its hold on them. **10 by default**, accepted **from 10 to 60**; `createStore` raises on any other value. The rest of the session follows from it: a server holds a player for three periods after its last save landed (a server whose saves fail stops letting value leave five seconds before that ends), a save waiting for the request budget waits two periods at most, the second save before an announced restart comes one period ahead, and a load gives up 60 seconds after the hold of the server it waits for would end.
 
 | Renewal every | Writes per player per minute | Share of the experience's writes on a full server | Lost at worst by a crash | A crashed server's players load again after |
 |---|---|---|---|---|
 | **10 s** (default) | 6 | 26.3 % | about 10 s | about 35 s |
 | 20 s | 3 | 12.9 % | about 20 s | about 70 s |
 | 30 s | 2 | 8.6 % | about 30 s | about 100 s |
+| 60 s | 1 | 4.4 % | about 60 s | about 190 s |
 
 A longer period writes less and leaves more of the budget to your game, and loses more on a crash and makes the players of a crashed server wait longer to load. A normal handover (a teleport, a server change, a shutdown) waits for none of this: the holder is asked for the record and gives it, in 1.2 to 1.6 seconds as measured between live servers. **Leave it** at 10 unless your game makes many data store requests of its own (then raise [`budgetReserve`](#budgetreserve) first) or a player's progress between two saves is cheap to lose.
 
-Under 10 seconds the renewals of a full server would take more than the 35 % of the writes a player brings that the library allows itself; over 30 seconds no test proves it yet. Servers of two periods may run side by side, during an update that changes it: each writes how long it holds in the record, and a server that waits for a record waits the longer of its own hold and the holder's.
+**60 seconds is for records that are cheap to lose**, in a store of their own: the regions of a world, whose value moves only through transactions, which write the records they change when they are decided, whatever the period. A store of players keeps 10. At 60 s a crash loses up to a minute of changes (two when the budget stretches the saves), and a record whose server crashed or shut down without releasing it waits about 190 seconds (its lease of 180 s and the margin of a takeover) before another server takes it. A record that is released, by a shutdown that has the budget or a handover, waits for none of this. See [how many records a server can hold](../guides/recipes.md#how-many-records-a-server-can-hold) for the rule at 60 s.
+
+Under 10 seconds the renewals of a full server would take more than the 35 % of the writes a player brings that the library allows itself; over 60 seconds a record left by a crashed server would wait more than three minutes, and no test covers it. Servers of two periods may run side by side, during an update that changes it: each writes how long it holds in the record, and a server that waits for a record waits the longer of its own hold and the holder's.
 
 ### `debug`
 

@@ -71,7 +71,7 @@ negative ids, accepted in the `studio` environment only
 | Orders, holds and refunds | an order placed from any server or over Open Cloud is applied once by the owner of the record; a hold stops value leaving; a refund is an order, refused with `NotGranted` for a purchase never granted ([module page](docs/modules/orders.md)) | specs; bench scenarios `ordersWhilePlaying` and `refund` under injected faults |
 | Support tools of requirements section 7 | restore from a past version, export and erasure on request, the repair of a corrupt record ([support tools](docs/guides/support-tools.md)) | specs; bench scenarios `restoreWhileHeld`, `erasureWhileHeld`, `repairWhileLoading`; a case for restore and erasure in the core suite on live servers, first run at the merge on main |
 | User documentation | a step-by-step tutorial, every option and reason, each module, recipes, troubleshooting | each code block is a fixture the specs run or `lune run analyze` checks ([`bench/examples/docs`](bench/examples/docs)) |
-| The renewal period | the option `renewSeconds`, 10 to 30 s: fewer writes against more lost on a crash ([options](docs/reference/options.md#renewseconds)) | the lease and renewal scenarios at 20 and 30 s, and servers of both periods side by side (`renewalPeriodMixed`), ten seeds each |
+| The renewal period | the option `renewSeconds`, 10 to 60 s: fewer writes against more lost on a crash ([options](docs/reference/options.md#renewseconds)) | the lease and renewal scenarios at 20 and 30 s, ten seeds each, every scenario at 60 s, forty seeds, and servers of two periods side by side (`renewalPeriodMixed`) |
 
 **Not done yet**
 

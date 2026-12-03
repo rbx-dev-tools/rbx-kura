@@ -609,6 +609,18 @@ Measured with `lune run transactions -- capacity` (a server holds the region rec
 
 Past the rule nothing of value is copied or lost (every run of the bench checks it): a record the shutdown did not release keeps its last save whole, a transaction it held is finished by its next load, and the next server waits out the lease, about 35 s, to take it. What is lost is the change since that save. Kura releases first the records that would lose a move of value, so a short shutdown loses progress before it loses a trade.
 
+**At a renewal period of 60 s** (a store of regions with `renewSeconds = 60`, [options](../reference/options.md#renewseconds)) the renewals cost one write a record a minute, six times less, but the shutdown still has its 25 s, and **the rule stays the same**: (60 + 40 x players) / 6 records. Past it, the cost is higher than at 10 s: a record the shutdown did not release waits out a lease of 180 s, so the next server takes it after about 190 s instead of 35 s. Measured the same way (`lune run transactions -- capacity --renew 60`, 3 seeds a pair, 2026-12-03):
+
+| Players | Every record released at shutdown up to | First pair past it |
+|---|---|---|
+| 0 | 10 regions | 20: 33 of 60 released, next wait 189 s |
+| 1 | 10 regions | 20: 61 of 63 |
+| 5 | 50 regions | 75: 227 of 240 |
+| 10 | 200 regions | 300: 645 of 930 |
+| 20 | 400 regions (the largest measured) | |
+
+With five players or more a server at 60 s released far more than the rule, because its budget is full when the shutdown begins; but how much a Roblox server's budget holds beyond its rate is not measured (the fake takes three minutes of it, a guess), so the rule does not count on it. Moves of value are refused (`NotConfirmed`) only well past it: none up to 30 regions with no player, 50 with one.
+
 Three more limits are the experience's, not the server's: every server shares 300 + 20 x players writes a minute, so the regions held by servers with no player, across the whole experience, stay under about 50 at once; a new server can load about 120 records in its first two minutes, so a world of hundreds of regions is loaded as players reach them, not at start; and the next server loads the regions of a server that shut down at its own budget, the same rule.
 
 ## Moving players
