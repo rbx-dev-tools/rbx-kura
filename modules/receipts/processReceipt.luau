@@ -21,6 +21,7 @@
 local Kura = require("./roblox_packages/Kura")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
+local warnMisrouted = require("./warnMisrouted")
 local failureVerb = Kura.internal.failureVerb
 local keepNewest = Kura.internal.keepNewest
 local readNumbers = Kura.internal.readNumbers
@@ -38,6 +39,10 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
     local state = if session ~= nil then context.states[session.sessionId] else nil
     if session == nil or state == nil or not host.canMoveValue(session) then
         report.count(ReceiptFormat.COUNT_NOT_CONFIRMED, 1)
+        if context.grants[receipt.ProductId] == nil then
+            -- A store that never holds the buyer (its worlds) may still have been handed the receipt.
+            warnMisrouted(context, receipt)
+        end
         return "NotProcessedYet"
     end
 
@@ -50,6 +55,7 @@ local function processReceipt(context: ReceiptTypes.Context, receipt: ReceiptTyp
         local grant = context.grants[receipt.ProductId]
         if grant == nil then
             report.warn(`receipts: no handler for the product {receipt.ProductId}`)
+            warnMisrouted(context, receipt)
             report.count(ReceiptFormat.COUNT_NO_HANDLER, 1)
             return "NotProcessedYet"
         end

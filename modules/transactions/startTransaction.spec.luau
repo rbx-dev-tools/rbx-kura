@@ -3,8 +3,12 @@ local SpecTypes = require("../../bench/spec/SpecTypes")
 local TradeFormat = require("../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
 local TransferFormat = require("../../bench/transfers/TransferFormat")
+local asTable = require("../../src/libraries/asTable")
 local atWrite = require("../../bench/transactions/atWrite")
 local balance = require("../../bench/transactions/heldCoins")
+local createMemoryWorld = require("../../src/testing/createMemoryWorld")
+local createStore = require("../../src/core/store/createStore")
+local createTransactions = require("./createTransactions")
 local decision = require("../../bench/transactions/storedDecision")
 local holds = require("../../bench/transactions/heldItem")
 local operationNamed = require("../../bench/libraries/operationNamed")
@@ -241,5 +245,73 @@ return function(spec: SpecTypes.Spec)
             local memory = { resolved = {}, count = 0, prepare = prepare }
             expect.equal(merge("tx", inKey, memory, save), inKey, "the prepare is refused")
         end)
+    end)
+
+    spec.test("two instances that share a decision store never give two transactions one id", function(expect)
+        -- Two stores of one server (review m145, point 2), each with the transactions module and the
+        -- same decision store name: the ids of their transactions are counted on the server.
+        local world = createMemoryWorld()
+        local services = world.server("job")
+        type Coins = { balance: number }
+        local function feature(storeName: string)
+            local store = createStore({ services = services, storeName = storeName })
+            local coins = store.slice<<Coins>>({ key = "coins", default = { balance = 20 } })
+            local earn = coins.operation({
+                name = "Coins.earn",
+                run = function(data, amount: number): (Coins?, nil)
+                    return { balance = data.balance + amount }, nil
+                end,
+            })
+            local spend = coins.operation({
+                name = "Coins.spend",
+                run = function(data, amount: number): (Coins?, nil)
+                    if data.balance < amount then
+                        return nil, nil
+                    end
+                    return { balance = data.balance - amount }, nil
+                end,
+            })
+            local transactions = createTransactions(store, { storeName = "Trades" })
+            local function balanceOf(id: number): number?
+                local held = store.read(id, coins)
+                return if held then held.balance else nil
+            end
+            local function pay(from: number, to: number, amount: number): KuraTypes.Pending<nil>
+                return transactions.transact({
+                    transactions.step(from, spend, amount),
+                    transactions.step(to, earn, amount),
+                })
+            end
+            return store, pay, balanceOf
+        end
+        local playerStore, payPlayers = feature("Players")
+        local worldStore, payWorlds, worldBalance = feature("Worlds")
+        for _, id in { 1, 2 } do
+            expect.truthy(playerStore.loadAsync(id).ok)
+        end
+        for _, id in { 3, 4 } do
+            expect.truthy(worldStore.loadAsync(id).ok)
+        end
+
+        -- The first transaction commits, and its decision stays: a participant is not acknowledged
+        -- yet (here, the removal of the key cannot reach the store).
+        for _ = 1, 50 do
+            world.failNext("RemoveAsync", "job.1", "before")
+        end
+        local first = payPlayers(1, 2, 10)
+        world.advance(10)
+        expect.equal(first.result(), { ok = true })
+        local kept = asTable(world.stored("Trades", first.id))
+        expect.equal(if kept then kept.state else nil, "committed", "the decision of the first stays")
+
+        -- The second prepares one participant and fails to prepare the other: it must abort.
+        world.failNext("UpdateAsync", "u3", "before")
+        local second = payWorlds(3, 4, 10)
+        world.advance(10)
+        expect.truthy(second.id ~= first.id, "two transactions, two ids")
+        local result = second.result()
+        expect.equal(if result then result.ok else nil, false, "a refused prepare never adopts a commit")
+        world.advance(60)
+        expect.equal({ worldBalance(3), worldBalance(4) }, { 20, 20 }, "nothing moved")
     end)
 end

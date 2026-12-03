@@ -427,6 +427,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(worlds.used(), 180, "the writes of the players' store count against the worlds' one")
         expect.truthy(worlds.waitFor("renewal") >= BudgetFormat.LEAST_WAIT_SECONDS, "over 0.85 of 200")
         expect.equal(playersServices.memoryStores, worldsServices.memoryStores, "one copy of the memory stores")
+        expect.equal(playersServices.writes, worldsServices.writes, "one window, whose loads number the sessions")
 
         local quiet = createEngine("8f14e45f-ceea-467f-a2b1-6c3d1a9e7b21", false)
         for _ = 1, 20 do

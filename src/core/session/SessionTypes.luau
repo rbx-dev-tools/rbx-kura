@@ -231,8 +231,6 @@ export type Context = {
     -- The plug-ins, in the order they registered, and who listens to the end of a session.
     plugins: { KuraTypes.Plugin },
     endListeners: { (session: KuraTypes.Session) -> () },
-    -- Counts the loads of this server, for the session ids.
-    loads: number,
     -- Set by the shutdown and never cleared: loads and moves of value are refused (E4).
     closing: boolean,
     closeStart: LibraryTypes.Stamp?,

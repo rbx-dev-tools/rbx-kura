@@ -5,9 +5,12 @@
 local SessionTypes = require("../session/SessionTypes")
 local deepFreeze = require("../../libraries/deepFreeze")
 local markMoved = require("./markMoved")
+local refuseForeignChange = require("./refuseForeignChange")
 local warnFastWrites = require("./warnFastWrites")
 
 local function keepSlice(context: SessionTypes.Context, session: SessionTypes.Session, key: string, new: unknown)
+    -- Before anything changes: a change asked from a grant of another instance is refused whole.
+    refuseForeignChange(context)
     if context.slices.slices[key].freezeValues then
         deepFreeze(new)
     end
