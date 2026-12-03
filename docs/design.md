@@ -6304,7 +6304,13 @@ mark, the release that follows it in the lane sends one more write, `dropHandoff
 mark if the key is still the record this session released, free, at the same epoch (2026-12-03,
 found by the bench, `teleportFreshOnJoin` seed 33: the player left as the teleport began, and
 their next join kept the data of the visit). A call that fails leaves the mark, counted
-(`teleport.markKept`) and warned.
+(`teleport.markKept`) and warned. The same write follows every other path that ends a teleport
+that sent nobody without loading the record again here (2026-12-03, the independent review before
+1.0 and its spec): a write of the teleport that answered Unknown but landed, found in the key by
+the release (which writes nothing) or by the save of `resolveTeleport` for a player who left, and
+a call to teleport that raised for a record that could not be loaded again. It goes out only when
+a write of the session carried the mark (`handoffSent`), once, and a release that wrote an owner
+with no mark clears that. The shutdown waits for it (E4, `context.trailing`).
 
 **Clearing.** `freshRule` decides the rule once per load, `freshStart` applies it inside write 1,
 in the branch that takes the record only (never a record another server holds, never the write of

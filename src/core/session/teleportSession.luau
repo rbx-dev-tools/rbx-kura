@@ -7,7 +7,8 @@
 --      once. A slice still reserved then cancels the teleport (`Busy`), and the session goes on.
 --   3. One write saves and releases the record.
 --   4. `Saved`: `send` is called, and only then. If it raises, the record is loaded again on this
---      server: it is free, so the load does not wait.
+--      server: it is free, so the load does not wait. When it cannot be (the player left, the
+--      server closes), the mark of the teleport is removed (`dropHandoff`, A34).
 --   5. `Failed`: the write cannot have landed. The teleport is cancelled and the session goes on,
 --      with value unable to move until its next `Saved`, as after any failed save.
 --   6. `Unknown`: the teleport is cancelled, and the next write of the session, sent at once in
@@ -26,6 +27,7 @@ local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
 local awaitCollectable = require("./awaitCollectable")
+local dropHandoff = require("./dropHandoff")
 local exhaustiveMatch = require("../../libraries/exhaustiveMatch")
 local markReload = require("./markReload")
 local reloadSession = require("./reloadSession")
@@ -129,8 +131,15 @@ local function teleportSession(
         return { ok = true, value = nil }
     end
     local problem = failure.traceback
+    -- The shutdown waits for the reload and the removal of the mark that may follow (E4).
+    context.trailing += 1
     local reloaded, reason = reloadSession(context, id, cancelled)
     markReload(context, id, -1)
+    if not reloaded then
+        -- The player was not sent and the record is not held here: the mark goes (A34).
+        dropHandoff(context, session)
+    end
+    context.trailing -= 1
     if reloaded then
         return refuse("SendFailed", problem)
     end

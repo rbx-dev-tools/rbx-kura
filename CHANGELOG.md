@@ -36,6 +36,10 @@ What changes for a game that uses the library. The requirements have their own c
   not load. With one record per player, the recipe is now one call to `eraseAsync`.
 - `BindToClose` could return while the release that follows the write of a teleport was still
   removing that teleport's mark: it now waits for the writes a session sends after it ended.
+- Under `freshOnJoin`, the mark of a teleport that sent nobody stayed in the key, so the player's
+  next join kept the data of the visit, when the write of the teleport answered Unknown but had
+  landed (then a release, or the player leaving), or when the call to teleport raised for a player
+  who had left. Every path that ends such a teleport now removes the mark.
 
 ### Added
 

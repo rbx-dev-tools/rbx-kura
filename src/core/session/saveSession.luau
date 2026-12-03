@@ -152,6 +152,10 @@ local function saveSession(
             written = stampWritten(),
             owner = session.ownerWrites,
         }, forms, seconds)
+        if release and not handoff and sent.committed then
+            -- This release wrote a released owner with no mark over whatever was there.
+            session.handoffSent = false
+        end
     else
         services.report.warn(`the save of {session.name.key} could not encode its slices: {encodeFailure.traceback}`)
     end

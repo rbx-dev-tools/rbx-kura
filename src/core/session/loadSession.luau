@@ -86,15 +86,15 @@ local function loadSession(
         -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).
         awaitWithin(context)
         if session.state == "Ended" or kind == "release" or session.state == "Releasing" then
-            local ended = session.state == "Ended"
-            local outcome: SessionTypes.SaveOutcome = if ended
+            local outcome: SessionTypes.SaveOutcome = if session.state == "Ended"
                 then session.endOutcome
                 else releaseSession(context, session)
             if kind == "release" then
-                -- A release asked for while the write of a teleport was away: that write released the
-                -- record with the mark of a teleport, and the player is not sent (A34).
-                if ended and session.handoffSent and outcome == "Saved" then
-                    session.handoffSent = false
+                -- A release asked for while the write of a teleport was away keeps the player
+                -- here (A34). That write released the record with the mark of a teleport, and
+                -- either ended the session itself or answered Unknown and was then found in the
+                -- key by this release, which wrote nothing: either way the mark is still there.
+                if outcome == "Saved" then
                     dropHandoff(context, session)
                 end
                 -- The call that serves the release (`startRelease`) is over.

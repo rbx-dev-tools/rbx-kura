@@ -166,4 +166,74 @@ return function(spec: SpecTypes.Spec)
         expect.equal(nextJoinBalance(staged), 0, "the next join starts fresh")
         expect.equal(#staged.memory.failures, 0)
     end)
+
+    spec.test("a teleport write that answers Unknown but landed, then a release: the mark goes", function(expect)
+        local staged = stage()
+        local from = createGame(staged.world, staged.memory, "job-a")
+        expect.truthy(from.store.loadAsync(USER_ID).ok)
+        from.store.apply(USER_ID, from.earn, 7)
+        local released: { outcome: KuraTypes.SaveOutcome? } = {}
+        staged.steps[1] = function()
+            from.services.tasks.spawn(function()
+                released.outcome = from.store.releaseAsync(assert(from.store.sessionOf(USER_ID)), "Left")
+            end)
+        end
+        staged.memory.failNext("UpdateAsync", KEY, "after")
+        staged.arm()
+        local sends = 0
+        local result = from.store.teleportAsync(USER_ID, function()
+            sends += 1
+        end)
+        staged.memory.advance(3)
+        expect.equal(sends, 0, "a player who is gone is not sent")
+        expect.equal(reasonOf(result), "Releasing")
+        expect.equal(released.outcome, "Saved", "the release recognised the teleport's write as its own")
+        local marked, balance = storedProfile(staged.memory)
+        expect.equal(marked, false, "the mark of a teleport that sent nobody is gone")
+        expect.equal(balance, 7)
+        expect.equal(nextJoinBalance(staged), 0, "the next join starts fresh")
+        expect.equal(#staged.memory.failures, 0)
+    end)
+
+    spec.test("an unknown teleport write that landed, for a player who left: the mark goes", function(expect)
+        local staged = stage()
+        local from = createGame(staged.world, staged.memory, "job-a")
+        expect.truthy(from.store.loadAsync(USER_ID).ok)
+        from.store.apply(USER_ID, from.earn, 7)
+        local gone = false
+        staged.memory.failNext("UpdateAsync", KEY, "after")
+        local result = from.store.teleportAsync(USER_ID, function() end, function(): boolean
+            return gone
+        end)
+        expect.equal(reasonOf(result), "SaveUnknown")
+        gone = true
+        staged.memory.advance(3)
+        expect.equal(from.store.sessionOf(USER_ID), nil, "nothing is loaded again")
+        local marked, balance = storedProfile(staged.memory)
+        expect.equal(marked, false, "the mark of a teleport that sent nobody is gone")
+        expect.equal(balance, 7)
+        expect.equal(nextJoinBalance(staged), 0, "the next join starts fresh")
+        expect.equal(#staged.memory.failures, 0)
+    end)
+
+    spec.test("a call to teleport that raises for a player who left: the mark goes", function(expect)
+        local staged = stage()
+        local from = createGame(staged.world, staged.memory, "job-a")
+        expect.truthy(from.store.loadAsync(USER_ID).ok)
+        from.store.apply(USER_ID, from.earn, 7)
+        local gone = false
+        local result = from.store.teleportAsync(USER_ID, function()
+            gone = true
+            error("the place is closed", 0)
+        end, function(): boolean
+            return gone
+        end)
+        expect.equal(reasonOf(result), "ReloadFailed")
+        expect.equal(from.store.sessionOf(USER_ID), nil, "nothing is loaded again")
+        local marked, balance = storedProfile(staged.memory)
+        expect.equal(marked, false, "the mark of a teleport that sent nobody is gone")
+        expect.equal(balance, 7)
+        expect.equal(nextJoinBalance(staged), 0, "the next join starts fresh")
+        expect.equal(#staged.memory.failures, 0)
+    end)
 end

@@ -1,8 +1,13 @@
 -- Removes the mark of a teleport that sent nobody (requirement A34, design 35.4). The write of a
 -- teleport releases the record and marks the released owner `handoff`, so that the destination
--- keeps the data. When a release is asked for while that write is away (the player left, the
--- server closes), the player is not sent: the mark would make their next join keep the data of
--- this visit. The release that follows in the lane therefore sends this write. Yields.
+-- keeps the data. When the player is not sent after all, the mark would make their next join keep
+-- the data of this visit. Every path that ends such a teleport without loading the record again
+-- here sends this write: the release asked for while that write was away (the player left, the
+-- server closes), whether that write ended the session or answered Unknown and was then found in
+-- the key; the unknown write found in the key for a player who left (`resolveTeleport`); and the
+-- call to teleport that raised for a record that could not be loaded again. Yields.
+--
+-- Nothing is sent unless a write of the session carried the mark (`handoffSent`), and then once.
 --
 -- One conditional write, which is not an owner write (A20): it cancels unless the key is still the
 -- record this session released, free, at the same epoch, its last write this session's, and
@@ -18,6 +23,11 @@ local readRecord = require("../record/readRecord")
 local writeRecord = require("../record/writeRecord")
 
 local function dropHandoff(context: SessionTypes.Context, session: SessionTypes.Session)
+    -- Only a session whose write carried the mark, once.
+    if not session.handoffSent then
+        return
+    end
+    session.handoffSent = false
     local services = context.services
     local seconds = SessionFormat.CALL_TIMEOUT_SECONDS
     local closeStart = context.closeStart
@@ -28,6 +38,8 @@ local function dropHandoff(context: SessionTypes.Context, session: SessionTypes.
         services.report.count("teleport.markKept", 1)
         return
     end
+    -- The shutdown waits for this write (E4), which may come after the session ended.
+    context.trailing += 1
     local seen = { dropped = false }
     context.budget.spend()
     local answer = callWithin(
@@ -70,16 +82,15 @@ local function dropHandoff(context: SessionTypes.Context, session: SessionTypes.
             return true
         end
     )
-    if answer.status == "returned" then
-        if seen.dropped then
-            services.report.count("teleport.markDropped", 1)
-        end
-        return
+    context.trailing -= 1
+    if answer.status ~= "returned" then
+        services.report.count("teleport.markKept", 1)
+        services.report.warn(
+            `the mark of a teleport that sent nobody stayed in {session.name.key}: the next join keeps the data once`
+        )
+    elseif seen.dropped then
+        services.report.count("teleport.markDropped", 1)
     end
-    services.report.count("teleport.markKept", 1)
-    services.report.warn(
-        `the mark of a teleport that sent nobody stayed in {session.name.key}: the next join keeps the data once`
-    )
 end
 
 return dropHandoff
