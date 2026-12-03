@@ -2,15 +2,14 @@
 -- `game` is `any` here: the standard platform the analysis runs on knows no Roblox global.
 return function(game: any)
     --- page
-    local Kura = require("../../../../src") -- shown: local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
     -- A place file opened from disk has no universe: give the session the ids of your experience.
     game:SetUniverseId(1234567890)
     game:SetPlaceId(1234567890)
 
-    local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
-    local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
+    -- Your `storeName`, and the key of the player: `u` then the user id (`store.nameOf(userId)`).
+    local storeName, key = "mygame", "u1234567890"
+    local record = game:GetService("DataStoreService"):GetDataStore(storeName):GetAsync(key)
     -- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
-    print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
+    print(storeName, key, game:GetService("HttpService"):JSONEncode(record))
     --- end
 end

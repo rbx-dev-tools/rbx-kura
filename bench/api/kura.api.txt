@@ -590,16 +590,12 @@ type transactions.SweepReport :: table
 type transactions.SweepResult :: "removed" | "left" | "absent"
 type transactions.Transactions :: table
 value Kura.bindPlayers :: bindPlayers
-value Kura.buildName :: buildName
-value Kura.callGame :: callGame
 value Kura.containsBuffer :: containsBuffer
 value Kura.createRobloxServices :: createRobloxServices
 value Kura.createStore :: createStore
 value Kura.erasurePatterns :: erasurePatterns
 value Kura.loadTesting :: loadTesting
-value Kura.parseName :: parseName
 value Kura.perItem :: perItem
-value Kura.readPagesAsync :: readPagesAsync
 value Kura.serializers :: serializers
 value Kura.serializers.array :: arraySerializer
 value Kura.serializers.bytes :: bytesSerializer
@@ -678,6 +674,8 @@ value Kura.internal :: pluginSurface
 value Kura.internal.BUDGET_FLOOR :: ViewFormat.BUDGET_FLOOR
 value Kura.internal.RECORD_FORMAT :: RecordFormat.FORMAT
 value Kura.internal.asTable :: asTable
+value Kura.internal.buildName :: buildName
+value Kura.internal.callGame :: callGame
 value Kura.internal.carryData :: carryData
 value Kura.internal.carryKeyInfo :: carryKeyInfo
 value Kura.internal.carryTypes :: carryTypes
@@ -699,7 +697,9 @@ value Kura.internal.keepNewest :: keepNewest
 value Kura.internal.measureBytes :: measureBytes
 value Kura.internal.mergeLists :: mergeLists
 value Kura.internal.nextBackoff :: nextBackoff
+value Kura.internal.parseName :: parseName
 value Kura.internal.readNumbers :: readNumbers
+value Kura.internal.readPagesAsync :: readPagesAsync
 value Kura.internal.readRecord :: readRecord
 value Kura.internal.refusedPending :: refusedPending
 value Kura.internal.safeCall :: safeCall

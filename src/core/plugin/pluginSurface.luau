@@ -5,6 +5,8 @@
 local RecordFormat = require("../record/RecordFormat")
 local ViewFormat = require("../view/ViewFormat")
 local asTable = require("../../libraries/asTable")
+local buildName = require("../naming/buildName")
+local callGame = require("../../libraries/callGame")
 local carryData = require("../../libraries/carryData")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local carryTypes = require("../../libraries/carryTypes")
@@ -26,7 +28,9 @@ local keepNewest = require("../../libraries/keepNewest")
 local measureBytes = require("../../libraries/measureBytes")
 local mergeLists = require("../../libraries/mergeLists")
 local nextBackoff = require("../../libraries/nextBackoff")
+local parseName = require("../naming/parseName")
 local readNumbers = require("../../libraries/readNumbers")
+local readPagesAsync = require("../../libraries/readPages")
 local readRecord = require("../record/readRecord")
 local refusedPending = require("../../libraries/refusedPending")
 local safeCall = require("../../libraries/safeCall")
@@ -54,6 +58,16 @@ return table.freeze({
     inferValidator = inferValidator,
     -- What the core keeps of the request budget before a background write gives way.
     BUDGET_FLOOR = ViewFormat.BUDGET_FLOOR,
+    -- The one place an id becomes a store name and a key (`buildName`), and back (`parseName`):
+    -- a game uses `store.nameOf(id)`.
+    buildName = buildName,
+    parseName = parseName,
+    -- Runs a function of the game that must not yield (A12): `callGame(true, fn, ...)` answers the
+    -- failure (a raise or a yield, with its stack) first, as the core does for every function of
+    -- the game it calls.
+    callGame = callGame,
+    -- Every page of a data store listing, with a retry per page (ListKeysAsync, ListVersionsAsync).
+    readPagesAsync = readPagesAsync,
     -- Generic helpers of the core, so a module does not carry copies of its own.
     asTable = asTable,
     carryData = carryData,

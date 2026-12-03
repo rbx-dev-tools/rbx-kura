@@ -1320,10 +1320,7 @@ local store = Kura.createStore({
 
 ### Other exports of `Kura`
 
-- `Kura.buildName(...)` and `Kura.parseName(name, context?)`: the one place an id becomes a store name and a key, and back. A game uses [`store.nameOf`](#storenameof).
-- `Kura.callGame(detect, fn, ...)`: runs a function that must not yield and answers its failure first (a raise or a yield, with its stack), as the library does for every function of the game. A game uses [`Testing.checkGameCode`](#testingcheckgamecode).
-- `Kura.readPagesAsync(...)`: every page of a data store listing, with a retry per page.
-- `Kura.internal`: the parts of the core the modules of this repository build on (the host of a store, the stored record, generic helpers). Outside the 1.0 promise: [Internals](../internals.md#how-the-modules-of-this-library-plug-in).
+- `Kura.internal`: the parts of the core the modules of this repository build on (the host of a store, the stored record, the naming of stores and keys, the yield check of game code, generic helpers). Outside the 1.0 promise. Where a game would reach for one, it has its own call: [`store.nameOf`](#storenameof) for the store and key of a record, [`Testing.checkGameCode`](#testingcheckgamecode) for game code that must not yield: [Internals](../internals.md#how-the-modules-of-this-library-plug-in).
 
 ### Exported types
 

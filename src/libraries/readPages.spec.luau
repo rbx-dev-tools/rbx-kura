@@ -32,7 +32,7 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a page that fails is asked again, and no page is read twice", function(expect)
         local waits: { number } = {}
-        local read = Kura.readPagesAsync(
+        local read = Kura.internal.readPagesAsync(
             fakePages({ { "u1", "u2" }, { "u3" }, { "u4", "u5" } }, { [2] = 2, [3] = 1 }),
             function(seconds: number): number
                 table.insert(waits, seconds)
@@ -49,7 +49,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a page that fails every try ends the reading with what was read", function(expect)
         local tries = #LibraryFormat.PAGE_RETRY_SECONDS + 1
         local waited = 0
-        local read = Kura.readPagesAsync(
+        local read = Kura.internal.readPagesAsync(
             fakePages({ { "u1" }, { "u2" } }, { [2] = tries }),
             function(seconds: number): number
                 waited += 1
@@ -67,7 +67,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a listing whose first request fails every try reads nothing", function(expect)
-        local read = Kura.readPagesAsync(function(): LibraryTypes.Pages<string>
+        local read = Kura.internal.readPagesAsync(function(): LibraryTypes.Pages<string>
             error("HTTP 500", 0)
         end, function(seconds: number): number
             return seconds

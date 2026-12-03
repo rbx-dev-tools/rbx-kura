@@ -5,7 +5,7 @@
 -- or that passes `maxBytes` (`TooLarge`). A refusal changes nothing: the copy is dropped.
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
-local callGame = Kura.callGame
+local callGame = Kura.internal.callGame
 local deepCopy = Kura.internal.deepCopy
 local isStorable = Kura.internal.isStorable
 

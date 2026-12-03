@@ -77,7 +77,7 @@ return function(spec: SpecTypes.Spec)
             perItem = Kura.perItem,
             containsBuffer = Kura.containsBuffer,
             erasurePatterns = Kura.erasurePatterns,
-            readPagesAsync = Kura.readPagesAsync,
+            readPagesAsync = Kura.internal.readPagesAsync,
             loadTesting = Kura.loadTesting,
             readRecord = Kura.internal.readRecord,
         }

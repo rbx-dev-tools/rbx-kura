@@ -79,18 +79,12 @@ Stop the playtest, then in the command bar (the session needs [a universe](#stud
 
 <!-- example: recipes/resetStudioPlayer -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
--- The same `storeName` as your `createStore` in Studio. The last argument says "this is
--- Studio", which lets the negative ids of a local playtest name a key.
-local name = Kura.buildName(
-    { storeName = "mygame-studio" },
-    "player",
-    { kind = "player", userId = 1234567890 },
-    true
-)
-game:GetService("DataStoreService"):GetDataStore(name.store):RemoveAsync(name.key)
-print("reset", name.store, name.key)
+-- The same `storeName` as your `createStore` in Studio, and the key of the player: `u` then
+-- the user id (`store.nameOf(userId)` gives both), `u-1` for the first test player of a
+-- local playtest.
+local storeName, key = "mygame-studio", "u1234567890"
+game:GetService("DataStoreService"):GetDataStore(storeName):RemoveAsync(key)
+print("reset", storeName, key)
 ```
 
 The next load finds no record and starts from the default of each slice. To reset everyone at once, change `storeName`.
@@ -125,16 +119,15 @@ Kura.bindPlayers(store, {
 
 <!-- example: recipes/readStudioRecord -->
 ```luau
-local Kura = require(game:GetService("ServerStorage").Packages.Kura)
-
 -- A place file opened from disk has no universe: give the session the ids of your experience.
 game:SetUniverseId(1234567890)
 game:SetPlaceId(1234567890)
 
-local name = Kura.buildName({ storeName = "mygame" }, "player", { kind = "player", userId = 1234567890 }, true)
-local record = game:GetService("DataStoreService"):GetDataStore(name.store):GetAsync(name.key)
+-- Your `storeName`, and the key of the player: `u` then the user id (`store.nameOf(userId)`).
+local storeName, key = "mygame", "u1234567890"
+local record = game:GetService("DataStoreService"):GetDataStore(storeName):GetAsync(key)
 -- { format = 2, data = { coins = ..., ... }, meta = { owner = ..., ... } }, or nil
-print(name.store, name.key, game:GetService("HttpService"):JSONEncode(record))
+print(storeName, key, game:GetService("HttpService"):JSONEncode(record))
 ```
 
 It reads the record as it is stored: what each serializer encodes, with the `meta` fields of the library. A read may be served from the cache for a few seconds.

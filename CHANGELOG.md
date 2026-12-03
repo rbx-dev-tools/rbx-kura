@@ -43,6 +43,9 @@ What changes for a game that uses the library. The requirements have their own c
   `Transactions.Recorded`, `Transactions.Zone`, `Transactions.Memory`, `Transactions.Phase`,
   `Transactions.Hold`, `Transactions.Run`, `Transactions.Limits`, `Transactions.State`,
   `Transactions.SweepPorts`.
+- `Kura.callGame`, `Kura.readPagesAsync`, `Kura.buildName` and `Kura.parseName` move to
+  `Kura.internal`, outside the 1.0 promise: a game names the store and key of a record with
+  `store.nameOf(id)` and checks that its code does not yield with `Testing.checkGameCode`.
 
 ### Fixed
 
