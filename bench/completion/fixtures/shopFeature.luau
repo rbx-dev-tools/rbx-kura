@@ -6,7 +6,6 @@
 -- `completionCases.luau`. Analysed, never run; stylua leaves this folder alone, since it would
 -- move the marks.
 local Kura = require("../../../src")
-local GamePasses = require("../../../modules/gamePasses")
 local Gifts = require("../../../modules/gifts")
 local Inbox = require("../../../modules/inbox")
 local Orders = require("../../../modules/orders")
@@ -257,17 +256,6 @@ return function(services: Kura.Services, userId: number)
     if not withdrawn.ok then
         local _late = withdrawn.--[[@withdraw.refused]]reason
     end
-    -- The game-pass module: the status of a pass told at once and on each change (T7, design 32.5).
-    local passes = GamePasses.create(store, {
-        passes = { vip = 1234567 },
-        check = function(_, _)
-            return { owned = false, active = false }
-        end,
-    })
-    local stopPasses = passes.--[[@passes]]observe(userId, "vip", function(status, active)
-        local _unlocked = active and status == "Owned"
-    end)
-    stopPasses()
     -- A product bought for another player, over the receipts and the inbox (A33).
     local gifts = Gifts.create(store, receipts, inbox)
     local _intended = gifts.--[[@gifts]]intended

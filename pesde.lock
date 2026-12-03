@@ -11,9 +11,6 @@ roblox = "modules/audit"
 [workspace."kura/drops"]
 roblox = "modules/drops"
 
-[workspace."kura/game_passes"]
-roblox = "modules/gamePasses"
-
 [workspace."kura/gifts"]
 roblox = "modules/gifts"
 

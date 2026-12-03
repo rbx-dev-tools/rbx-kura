@@ -131,9 +131,6 @@ export type BootOptions = {
     -- Capability `view`: how many reads the views of this instance may send in a minute, for a
     -- library that has such a setting (requirement A17). The library's default when absent.
     viewReadsPerMinute: number?,
-    -- Capability `passes`: what the platform says of the game pass of the test game for a player
-    -- (`GameFormat.PASS_ID`), as `GetPassOwnershipAsync` answers it: may raise.
-    passCheck: ((userId: number) -> GameTypes.PassOwnership)?,
 }
 
 -- Capability `view`: what a read of a record with no session gave (requirement A17). `reason` is
@@ -176,9 +173,6 @@ export type Library = {
     records: GameTypes.RecordsPort?,
     -- Capability `shared`: the shared values of the test game (P6).
     shared: SharedPort?,
-    -- Capability `passes` (T7): checks the game pass of a player held here again, as a game does
-    -- on PromptGamePassPurchaseFinished, which fires for a trial as for a purchase. Yields.
-    refreshPasses: ((userId: number) -> ())?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).

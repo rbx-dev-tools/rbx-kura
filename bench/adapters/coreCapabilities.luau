@@ -21,7 +21,6 @@ local function coreCapabilities(unlocked: boolean, modulesOn: boolean): { [strin
         orders = true,
         restore = true,
         repair = true,
-        passes = true,
         shared = true,
         freshOnJoin = true,
         switches = modulesOn,

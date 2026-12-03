@@ -4,7 +4,6 @@
 -- `testing/` stay out of it too, but for `loadTesting`, which loads them when a game's spec calls it.
 local Audit = require("../modules/audit")
 local Drops = require("../modules/drops")
-local GamePasses = require("../modules/gamePasses")
 local Gifts = require("../modules/gifts")
 local Inbox = require("../modules/inbox")
 local Kura = require("../src")
@@ -32,7 +31,6 @@ local TESTING_TYPES = "src/testing/TestingTypes.luau"
 local MODULES = {
     "audit",
     "drops",
-    "gamePasses",
     "gifts",
     "inbox",
     "orders",
@@ -103,7 +101,6 @@ return function(spec: SpecTypes.Spec)
         local creates: { [string]: unknown } = {
             audit = Audit.create,
             drops = Drops.create,
-            gamePasses = GamePasses.create,
             gifts = Gifts.create,
             inbox = Inbox.create,
             orders = Orders.create,

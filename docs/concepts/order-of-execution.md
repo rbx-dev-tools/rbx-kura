@@ -53,13 +53,13 @@ The core of the library only knows how to hold, change and save a player's data 
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 60}}}%%
 flowchart LR
     R["A rule<br/>(anti-cheat, rate limit, logs)"] --> H["The hooks:<br/>allow, before a change<br/>applied, after a change"]
-    M["A module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The module points:<br/>load, save, after a save,<br/>value moving, shutdown"]
+    M["A module<br/>(Receipts,<br/>Transfers, Trades, Audit)"] --> P["The module points:<br/>load, save, after a save,<br/>value moving, shutdown"]
     H --> C["The core:<br/>holds and saves<br/>the player's data"]
     P --> C
 ```
 
 - **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines ([Reacting to changes](../guides/reacting-to-changes.md)); the package `rateLimit` (`modules/rateLimit`) is such a rule, packaged.
-- **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, game passes, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
+- **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
 
 | | A rule | A module |
 |---|---|---|

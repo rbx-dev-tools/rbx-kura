@@ -214,14 +214,6 @@ local FIELDS: { OverheadTypes.Field } = {
         empty = "while no gift is being bought",
     },
     {
-        path = "meta.passes",
-        owner = "gamePasses",
-        holds = "the passes whose permanent good was granted",
-        bound = "one per pass the game sells, about 18 bytes",
-        requirement = "T7: the good granted once",
-        empty = "before the first pass",
-    },
-    {
         path = "meta.ground",
         owner = "drops",
         holds = "the items of the record lying on the ground",

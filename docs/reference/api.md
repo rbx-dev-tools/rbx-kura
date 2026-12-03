@@ -42,7 +42,6 @@ Each module is a package of its own ([Modules](../concepts/modules.md)), require
 | Entry | What it is |
 |---|---|
 | `Receipts.create(store, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
-| `GamePasses.create(store, config)` | [Game passes](../modules/game-passes.md): a permanent good granted once, only on a pass that was bought. |
 | `Inbox.create(store, config?)`, `Inbox.sweepOutboxAsync(...)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another; `sweepOutboxAsync` for a tool. |
 | `Gifts.create(store, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
 | `Drops.create(store, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |

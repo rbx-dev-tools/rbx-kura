@@ -5,6 +5,10 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 0.1.x (unreleased)
 
+### Removed
+
+- The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
+
 ### Added
 
 - `host.checkTarget(id)`, for modules: why an id cannot name the record a call writes into.

@@ -96,7 +96,7 @@ export type FailOp =
 
 -- The official modules that own zones of a record (`TestingFormat.MODULE_ZONES`, and
 -- `MODULE_ZONE_PREFIXES` for a zone per kind).
-export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "gamePasses" | "shared"
+export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "shared"
 
 -- One simulated experience: data stores every server shares, and one clock.
 export type MemoryWorld = {

@@ -158,7 +158,6 @@ nav:
   - Modules:
       - Receipts: modules/receipts.md
       - Gifts and dropped items: modules/transfers.md
-      - Game passes: modules/game-passes.md
   - Reference:
       - API: reference/api.md
       - Reasons: reference/reasons.md

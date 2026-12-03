@@ -258,7 +258,7 @@ the protocol as a whole is proved by the bench, not by specs.
 ## 3. Injected services
 
 The core receives every service as a port, the option `services` of `createStore(options)`,
-so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game passes
+so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game hands over
 none, and the ports are built over the engine one file finds (3.1). The data store
 port is exactly `DataStore` of [`bench/fakes/DataStoreTypes.luau`](../bench/fakes/DataStoreTypes.luau),
 which mirrors `GlobalDataStore`.
@@ -1192,7 +1192,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 | Reviewer's shape | Here | Why |
 |---|---|---|
 | free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
-| first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game passes a player id; only the naming function turns it into a key (N1). |
+| first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game gives a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
 | `operation { flow? }` | no `flow`; `category` only | Source, destination and amounts are measured from `totals`, not declared. A declared flow can lie; a measured one cannot. |
@@ -2913,7 +2913,7 @@ What a slice is between `JSONDecode` and its serializer, and between its seriali
 ### 23.1 Teleport (E9)
 
 `teleportAsync(id, send, cancelled)` where `send` is the game's call to `TeleportService` (the
-library names no Roblox API, so the game passes the call), and `cancelled` says that the player
+library names no Roblox API, so the game hands over the call), and `cancelled` says that the player
 left this server meanwhile. It yields and returns a `Result` whose reason, a `TeleportRefusal`,
 says which step stopped:
 
@@ -5424,7 +5424,7 @@ field still names a session (a server that crashed holding it) is not erased: th
 that waits for that holder answers `Corrupt`; the admin restores it first, or removes the key by
 hand.
 
-### 32.5 Small module gaps: withdrawing a transfer (T3), watching a pass (T7)
+### 32.5 Small module gaps: withdrawing a transfer (T3)
 
 **Withdrawing a transfer (T3).** DataKeep lets a sender change or remove an update the receiver
 has not taken yet (`ChangeActiveUpdate`, `RemoveActiveUpdate`). Here `inbox.outgoing(id)` showed
@@ -5467,26 +5467,6 @@ is lost before, the record goes on from its last save, where the entry is still 
 is delivered once. Withdrawing an entry after its deposit started (DataKeep can, since its
 receiver reads a shared list) would need the receiver's owner to agree, a second protocol across
 keys: not built, and listed as left.
-
-**Watching a pass (T7).** Other libraries hand a game an event when a player's ownership of a
-pass changes during a session. `passes.observe(userId, name, listener)` calls
-`listener(status, active)` at once with what `status` and `active` answer, then each time either
-changes for that player, and returns the function that stops it, the shape of the core's
-`observe`. The module keeps, per player and pass, the pair it last told, and fires one signal of
-the module after every check (the load's and each `refreshAsync`) and at the end of the session, only
-when the pair changed; listeners filter by player and pass. The pair of a player with no session
-is `Unknown`, false, and is not kept, so what the module holds grows with the players present.
-
-**Choices.** The listener gets both answers: `status` says what the last check saw, `active`
-what the game may unlock, and they differ in the cases that matter (a failed check of a bought
-pass is `Unknown` and active). The library never polls the platform: a change is seen when the
-game asks (`PromptGamePassPurchaseFinished` calls `refreshAsync`) or at the next load, since no event
-tells a revocation or the end of a trial (section 0). A revoked pass is told by its status;
-`active` stays true while the record holds the grant of the pass, since the module never takes a
-bought good back (a refund goes through T6). The first call runs in the caller's thread, so an
-error there reaches the game; the later ones run as the core's signals do, and an error goes to
-the report port. A listener may be connected before the player arrives, and hears `Unknown`,
-false first.
 
 ### 32.6 Gifts bought for another player (A33)
 

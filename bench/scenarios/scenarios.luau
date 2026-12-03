@@ -26,7 +26,6 @@ local nameVersionChanged = require("./stories/nameVersionChanged")
 local ordersWhilePlaying = require("./stories/ordersWhilePlaying")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
 local orphanTransaction = require("./stories/orphanTransaction")
-local passTrials = require("./stories/passTrials")
 local placesPublishedApart = require("./stories/placesPublishedApart")
 local quickRejoinEveryStep = require("./stories/quickRejoinEveryStep")
 local rapidRejoinSameServer = require("./stories/rapidRejoinSameServer")
@@ -149,7 +148,6 @@ local scenarios: { ScenarioTypes.Scenario } = {
     erasureWhileConnected,
     erasureWhileHeld,
     restoreWhileHeld,
-    passTrials,
     scopedIdPlayer,
     nameVersionChanged,
     slotLifecycle,

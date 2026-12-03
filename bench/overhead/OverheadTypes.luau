@@ -8,17 +8,7 @@ local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 
 -- Who writes a field of the record: the core, or the module a game turns on.
-export type Owner =
-    "core"
-    | "records"
-    | "receipts"
-    | "inbox"
-    | "orders"
-    | "transactions"
-    | "gifts"
-    | "gamePasses"
-    | "drops"
-    | "shared"
+export type Owner = "core" | "records" | "receipts" | "inbox" | "orders" | "transactions" | "gifts" | "drops" | "shared"
 
 -- One field the library writes into a stored record, with what keeps it there. `path` is
 -- "format", "meta.<name>" or "meta.<zone>". Every field is a string for people: the table of the

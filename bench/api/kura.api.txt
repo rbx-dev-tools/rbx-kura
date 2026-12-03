@@ -430,19 +430,6 @@ member drops.Stored.drop :: string
 member drops.Stored.name :: string
 member drops.Stored.restore :: string
 member drops.Stored.transfer :: Inbox.Transfer
-member gamePasses.Config.check :: Check
-member gamePasses.Config.passes :: {[string]: number}
-member gamePasses.GamePasses.active :: (userId: number, name: string) -> boolean
-member gamePasses.GamePasses.observe :: (userId: number, name: string, listener: (status: Status, active: boolean) -> ()) -> Kura.Cleanup
-member gamePasses.GamePasses.onOwned :: <A, R>(name: string, operation: Kura.Operation<A, R>, argsOf: (passId: number) -> A) -> ()
-member gamePasses.GamePasses.owns :: (userId: number, name: string) -> boolean
-member gamePasses.GamePasses.refreshAsync :: (userId: number) -> {[string]: Status}
-member gamePasses.GamePasses.status :: (userId: number, name: string) -> Status
-member gamePasses.Ownership.active :: boolean
-member gamePasses.Ownership.owned :: boolean
-member gamePasses.SessionState.refusals :: {[string]: number}
-member gamePasses.SessionState.retries :: {[string]: () -> ()}
-member gamePasses.SessionState.statuses :: {[string]: Status}
 member gifts.Context.inbox :: Inbox.Inbox
 member gifts.Context.products :: {[number]: GiftProduct}
 member gifts.Context.store :: Kura.Store
@@ -930,13 +917,6 @@ type drops.Kind<A> :: table
 type drops.KindDefinition<A, D, R> :: table
 type drops.State :: table
 type drops.Stored :: table
-type gamePasses.Check :: (userId: number, passId: number) -> Ownership
-type gamePasses.Config :: table
-type gamePasses.GamePasses :: table
-type gamePasses.Grant :: (session: Kura.Session) -> Kura.Moved
-type gamePasses.Ownership :: table
-type gamePasses.SessionState :: table
-type gamePasses.Status :: "Owned" | "Trial" | "None" | "Unknown"
 type gifts.Context :: table
 type gifts.GiftProduct :: table
 type gifts.Gifts :: table
@@ -1061,7 +1041,6 @@ value audit.create :: createAudit
 value audit.createAnalyticsSink :: createAnalyticsSink
 value audit.mapEconomyEvents :: mapEconomyEvents
 value drops.create :: createDrops
-value gamePasses.create :: createGamePasses
 value gifts.create :: createGifts
 value inbox.create :: createInbox
 value inbox.sweepOutboxAsync :: sweepOutboxAsync

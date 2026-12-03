@@ -306,7 +306,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 
 | Member | What it is |
 |---|---|
-| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `passes` (it grants the good of a game pass on a check of ownership), and `freshOnJoin` (a build can start every player who joins from the defaults, A34) |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `freshOnJoin` (a build can start every player who joins from the defaults, A34) |
 | `boot(server, { build, audit })` | Starts the library on one simulated server, with the build of the game and the sink of its audit, and returns the functions below |
 | `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
 | `session.read()` | The data as it is in memory. The game only reads it |
@@ -374,8 +374,7 @@ Adapters today:
   (`refunds`); orders, holds and lifts placed from that instance or through the order tool over
   Open Cloud on the simulated service (`orders`, `createSimCloud`), sent again with the same id
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
-  of a corrupt record from its quarantined copy (`repair`). Its game passes (`passes`,
-  `createCorePasses`) grant the good of the pass on the check the platform answers. It has no
+  of a corrupt record from its quarantined copy (`repair`). It has no
   audit and no limit: the scenarios that need one run on `kura-modules`.
 - `--adapter kura-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
 - `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
@@ -681,7 +680,6 @@ capabilities without which it is not run.
 | `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
 | `erasureWhileHeld` | X5 | erasure, teleport | Erasures asked while the player plays here, plays on another server, moves between them or was on a server that crashed: refused while a live session holds the record, done once nobody does, and the player who comes back starts anew while the gifts of others still arrive. |
 | `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
-| `passTrials` | T7 | passes, teleport | Players try a game pass for free and the trial ends while they are away, convert a trial to a purchase then their server crashes, or buy on another server, with a quarter of the ownership checks failing. The permanent good of the pass is granted only to buyers, and to every buyer who loaded after the purchase. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
 | `slotLifecycle` | N7, N8 | records | Players create, switch, edit and delete save slots, join two worlds and leave them, hop between servers, and the server of a world crashes in the middle of a creation; another server takes the world over. At rest, index, members and keys agree. |

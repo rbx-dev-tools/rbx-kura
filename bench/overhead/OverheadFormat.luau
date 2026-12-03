@@ -23,10 +23,9 @@ return table.freeze({
     -- An hour of play, in steps of the memory world's clock.
     HOUR_SECONDS = 3600,
     STEP_SECONDS = 10,
-    -- The worst case of the zones the game's catalogue bounds (gift products, passes): assumptions,
+    -- The worst case of the zones the game's catalogue bounds (gift products): assumptions,
     -- said with the figures.
     GIFT_PRODUCTS = 10,
-    PASSES = 20,
     -- The order id of the worst case: a GUID, as a tool would mint it.
     WORST_ORDER_ID = "6f1d2c3b-4a59-4e87-9c6b-%012d",
     -- The ProfileStore guide's cache of purchase ids (https://madstudioroblox.github.io/ProfileStore/devproducts/).

@@ -10,7 +10,6 @@ local checkFreshJoins = require("./checkFreshJoins")
 local checkLossless = require("./checkLossless")
 local checkNaming = require("./checkNaming")
 local checkOwnerWrites = require("./checkOwnerWrites")
-local checkPasses = require("./checkPasses")
 local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
 local checkRecords = require("./checkRecords")
@@ -57,7 +56,6 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTools,
     checkFreshJoins,
     checkSupport,
-    checkPasses,
     checkTwoStep,
     checkAudit,
     checkNaming,

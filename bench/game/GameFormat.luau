@@ -3,10 +3,6 @@ return table.freeze({
     -- Coins one earn gives, and coins one product gives.
     EARN_COINS = 10,
     PRODUCT_COINS = 100,
-    -- The one game pass of the test game (T7): its permanent good is a grant of a product, under
-    -- the purchase id `PASS_PURCHASE`, so it is counted, and refused twice, as a receipt is.
-    PASS_ID = 7001,
-    PASS_PURCHASE = "pass/7001",
     -- The credit an order of the tools gives is kept under `ORDER_PREFIX .. <order id>` among the
     -- coins received (T3, X4): applied twice, it shows as twice the amount.
     ORDER_PREFIX = "order/",

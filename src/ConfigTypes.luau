@@ -7,7 +7,7 @@ local ServiceTypes = require("./core/services/ServiceTypes")
 
 export type Config = {
     -- The ports the instance runs on (design 3). Absent: the Roblox engine the script runs on
-    -- (`findRobloxEngine`), which is what a game passes. A spec passes a memory world's
+    -- (`findRobloxEngine`), which is what a game uses. A spec passes a memory world's
     -- (`world.server("server-a")`), a game that wants its own sinks the result of
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     services: ServiceTypes.Services?,

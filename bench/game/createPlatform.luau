@@ -185,39 +185,6 @@ local function createPlatform(world: WorldTypes.World, adapter: AdapterTypes.Ada
         answerLoss = chance
     end
 
-    -- The game pass of each player (T7), and the chance that a check of it raises.
-    local passes: { [number]: GameTypes.PassOwnership } = {}
-    local passFailures = 0
-
-    function platform.setPass(userId: number, ownership: GameTypes.PassOwnership, prompted: boolean)
-        passes[userId] = { owned = ownership.owned, active = ownership.active }
-        history.record({
-            kind = "pass",
-            user = userId,
-            result = if ownership.owned then "owned" elseif ownership.active then "trial" else "none",
-        })
-        local present = presence[userId]
-        if prompted and present ~= nil then
-            local name = present.server
-            world.scheduler.spawn(name, platform.gameOf(name).passPrompted, userId)
-        end
-    end
-
-    function platform.passOf(userId: number): GameTypes.PassOwnership
-        -- No draw while no failure is asked for: the other scenarios keep their sequences.
-        if passFailures > 0 and world.scenarioRandom.chance(passFailures) then
-            error("GetPassOwnershipAsync: HTTP 503 (Service Unavailable)", 0)
-        end
-        local ownership = passes[userId]
-        return if ownership ~= nil
-            then { owned = ownership.owned, active = ownership.active }
-            else { owned = false, active = false }
-    end
-
-    function platform.setPassFailures(chance: number)
-        passFailures = chance
-    end
-
     return platform
 end
 

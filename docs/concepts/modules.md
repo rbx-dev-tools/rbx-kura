@@ -22,7 +22,6 @@ Create each module on your store before any player is loaded. A module you never
 | Module | Package (`path`) | For which games | What it keeps |
 |---|---|---|---|
 | [Receipts](../modules/receipts.md) | `modules/receipts` | Games that sell developer products | A purchase is never lost and never granted twice |
-| [Game passes](../modules/game-passes.md) | `modules/gamePasses` | Games that sell game passes | A permanent good only for a pass really bought |
 | [Inbox, gifts and drops](../modules/transfers.md) | `modules/inbox`, `modules/gifts`, `modules/drops` | Gifts between players, items another player can pick up | Value leaves one player and reaches the other exactly once |
 | [Orders, holds and refunds](../modules/orders.md) | `modules/orders` | Support, compensations, refunds | A change asked for a player who may be anywhere is applied once |
 | [Trades](../modules/trades.md) | `modules/transactions` | Two players exchanging items | Both sides change, or neither |

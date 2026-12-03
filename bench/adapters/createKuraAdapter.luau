@@ -26,8 +26,7 @@
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
 -- adapter. Every server runs the orders module, so the owner of a record applies the orders of the
--- tools, and the game-pass module over the platform's check (`createCorePasses`, capability
--- `passes`). The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
+-- tools. The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
 -- restore, the repair of a corrupt record, the sweep of orphan transactions, and the switches of a
 -- two-step deployment (a build with `rollout = "twoStep"` runs the switches module,
 -- `createCoreSwitches`). Not mapped yet (design 12): the audit, the
@@ -46,7 +45,6 @@ local buildName = require("../../src/core/naming/buildName")
 local coreCapabilities = require("./coreCapabilities")
 local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
-local createCorePasses = require("./createCorePasses")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createCoreShared = require("./createCoreShared")
@@ -174,19 +172,15 @@ local function createKuraAdapter(
         local hooksOf: { [number]: AdapterTypes.SessionHooks } = {}
         local loading: { [number]: boolean } = {}
         -- The receipts module of the library (design 11.2). The grant of a purchase is the named
-        -- operation the game passes with the receipt being processed.
+        -- operation the game hands over with the receipt being processed.
         -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
         -- receipts and no transfers there.
         local receipts = if unlocked then nil else createReceipts(store)
-        -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record,
-        -- and the game pass (T7) when the game gives its check. Neither in the unlocked mode.
+        -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record.
+        -- Not in the unlocked mode.
         if not unlocked then
             createOrders(store)
         end
-        local passCheck = options.passCheck
-        local refreshPasses = if passCheck ~= nil and not unlocked
-            then createCorePasses(store, operations, passCheck)
-            else nil
         local grants: { [string]: () -> boolean } = {}
         if receipts ~= nil then
             receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
@@ -464,7 +458,6 @@ local function createKuraAdapter(
             drops = if modules then modules.drops else nil,
             records = records,
             shared = shared,
-            refreshPasses = refreshPasses,
         }
     end
 

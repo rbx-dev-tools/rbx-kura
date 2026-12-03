@@ -311,6 +311,6 @@ A grant is answered `PurchaseGranted` under `receipts.granted`, or `receipts.rep
 - **Check before the first change.** A grant that fails after it changed the data keeps its purchase id (above), so what came after the failure is never granted. Make the grant one call (one operation, or one `applyAll`) and check everything it can refuse before its first change.
 - **A grant that refuses for good is asked for ever.** An item already owned must still give something, or the player pays for nothing.
 - The buyer must have a session on this server.
-- Refunds go through [orders](orders.md#refunds). Game passes have [their own module](game-passes.md).
+- Refunds go through [orders](orders.md#refunds).
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.

@@ -414,11 +414,6 @@ local cases: { CompletionTypes.Fixture } = {
                 expect = { items = { "detail", "ok", "reason" }, exact = true },
             },
             {
-                marker = "passes",
-                what = "the calls of the game-pass module, `observe` among them (design 32.5)",
-                expect = { items = { "active", "observe", "onOwned", "owns", "refreshAsync", "status" }, exact = true },
-            },
-            {
                 marker = "gifts",
                 what = "the calls of the gifts module",
                 expect = { items = { "intended", "prepareAsync", "product" }, exact = true },

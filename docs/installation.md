@@ -62,7 +62,6 @@ The packages and the folder each module is in:
 |---|---|---|
 | `kura/kura`, the core | `src` | |
 | `kura/receipts` | `modules/receipts` | core |
-| `kura/game_passes` | `modules/gamePasses` | core |
 | `kura/inbox` | `modules/inbox` | core |
 | `kura/gifts` | `modules/gifts` | core, inbox, receipts |
 | `kura/drops` | `modules/drops` | core, inbox |
