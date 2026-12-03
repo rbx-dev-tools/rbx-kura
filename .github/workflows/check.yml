@@ -157,6 +157,16 @@ jobs:
           done
           exit "$failed"
 
+      # The read-back property (requirement A2) over 20000 seeds; the spec runs 300. Skipped on a
+      # branch that does not have it yet.
+      - name: Read-back sweep
+        run: |
+          if [ ! -f .lune/readback.luau ]; then
+            echo "::notice::no read-back property on this branch: skipped"
+            exit 0
+          fi
+          lune run readback -- 20000
+
       - name: Keep the reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
