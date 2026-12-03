@@ -78,7 +78,8 @@ What changes for a game that uses the library. The requirements have their own c
   try again within a second while the shutdown lasts. Nothing changes for a game.
 - [How many records a server can hold](docs/guides/recipes.md#how-many-records-a-server-can-hold):
   the rule, with the numbers measured, for a game that holds a record per region; and anything of
-  value in a world lives in its record, never only in the plain region bytes.
+  value in a world lives in its record, never only in the plain region bytes. Kura warns once per
+  server that holds more records than the rule allows for its players (`records.overCapacity`).
 
 ### Added
 

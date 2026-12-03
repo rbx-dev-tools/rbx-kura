@@ -81,12 +81,14 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         environment,
         { store = naming.storeName, key = StorageFormat.PROBE_KEY }
     )
+    -- Made before the copy, so the copy carries the write window the budget shares (`writes`).
+    local budget = createBudget(services, settings.budgetReserve)
     local stored: ServiceTypes.Services = table.clone(services)
     stored.dataStores = storage.dataStores
     local context: SessionTypes.Context = {
         noAccess = createNoAccessCheck(environment, services.report.warn),
         services = stored,
-        budget = createBudget(services, settings.budgetReserve),
+        budget = budget,
         naming = naming,
         slices = {
             slices = {},

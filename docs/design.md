@@ -1019,6 +1019,14 @@ waited for a reserved slice). A server past its budget in play (300 records, 10 
 too few renewals for any order to help: the rule is then for the game
 ([recipes](guides/recipes.md#how-many-records-a-server-can-hold)).
 
+`warnCapacity` tells the game when it is past that rule (2026-12-04): each time a load takes a
+record, it counts the records held across every instance that shares the server's write window
+(found through that window, the one table they share, in a table with weak keys) and warns once
+per server, with the count `records.overCapacity`, past (60 + 40 x players) x period / 60. The
+players are read from the budget port, so a memory world, which has none, is never warned. The
+warning is all it does: a server past the rule keeps every guarantee, and loses what the table of
+the recipe measures.
+
 ### 7.8 Outage (P5)
 
 When calls fail, sessions stay `Held` and value cannot move: nobody is kicked, updates continue in memory,
