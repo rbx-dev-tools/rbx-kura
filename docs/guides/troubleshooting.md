@@ -180,6 +180,16 @@ Nothing was written over the player's data: a failed load never creates or reset
 
 To know it while it happens, read `store.health()` or listen to `store.signals.healthChanged`: `"Degraded"` after two failed or throttled data store calls in two minutes, `"Outage"` after five that are at least half the calls. It goes back to `"Healthy"` on its own once two minutes pass with no failure. A game can show a banner, or grey out a shop, from it.
 
+## A Roblox type in a slice
+
+A slice with no serializer cannot hold a `Vector3`, a `CFrame`, a `Color3` or an Instance. The declaration of such a default raises, and a change that puts one there answers `Invalid`, with this as its `detail`:
+
+```text
+slice "spawn": a Vector3 at position cannot be stored. Keep numbers ({ x = 1, y = 2, z = 3 }), or give the slice serializer = { serialize = function(value) ... end, deserialize = function(stored) ... end }
+```
+
+Keep numbers, or give the slice a serializer: [Saving Roblox types](roblox-serializers.md).
+
 ## Other messages that raise
 
 | Message | Fix |

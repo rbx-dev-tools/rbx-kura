@@ -4,8 +4,12 @@ local Kura = require("../../../src")
 local Receipts = require("../../../modules/receipts")
 local SpecTypes = require("../../spec/SpecTypes")
 local Testing = require("../../../src/testing")
+local explainEngineValue = require("../../../src/core/slices/explainEngineValue")
 local fs = require("@lune/fs")
 local renameSlice = require("./troubleshooting/renameSlice")
+
+-- The typings Lune ships for `@lune/roblox` declare none of its datatypes.
+local roblox = require("@lune/roblox") :: any
 
 local PAGE = "docs/guides/troubleshooting.md"
 local USER = 1234567890
@@ -184,6 +188,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reason, "Timeout")
         expect.equal(world.warnings, {})
         expect.equal(world.failures, {})
+    end)
+
+    spec.test("a Roblox type in a slice is quoted as it prints", function(expect)
+        expectQuoted(expect, explainEngineValue("spawn", { position = roblox.Vector3.new(1, 2, 3) }) or "no refusal")
     end)
 
     spec.test("the other messages that raise", function(expect)

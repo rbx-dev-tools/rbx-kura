@@ -168,7 +168,8 @@ return function(spec: SpecTypes.Spec)
     spec.test("the page of the docs lists every field", function(expect)
         local page = fs.readFile("docs/internals.md")
         for _, field in RecordFieldsFormat.FIELDS do
-            local row = "| `" .. field.path .. "` |"
+            -- A zone whose name holds a dot is one key of `meta`, written as such.
+            local row = "| `" .. (string.gsub(field.path, "^meta%.(shared%..+)$", 'meta["%1"]')) .. "` |"
             expect.truthy(string.find(page, row, 1, true), `{field.path} in docs/internals.md`)
         end
     end)

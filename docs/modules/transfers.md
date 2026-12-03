@@ -41,49 +41,66 @@ A **transfer** pairs a debit operation on the sender with a credit operation on 
 
 `giveTo` answers a `Pending` at once: `status()` says where the gift is, `result()` the answer once it is settled.
 
-| You call | It answers |
-|---|---|
-| `giveTo(1234567890, 1234567891, 500)` with 100 coins | `status()` is `"failed"` at once, `result()` is `{ ok = false, reason = "Refused", detail = "NotEnough" }`: nothing changed |
-| `giveTo(1234567890, 1234567891, 40)` | `"pending"`: the 40 coins left the sender in memory; then `"done"`, `{ ok = true }`, once the gift is in the receiver's record |
+=== "Answer"
+
+    ```lua
+    -- With 100 coins:
+    local refused = giveTo(1234567890, 1234567891, 500)
+    refused.status() --> "failed", at once: nothing changed
+    refused.result() --> { ok = false, reason = "Refused", detail = "NotEnough" }
+
+    local pending = giveTo(1234567890, 1234567891, 40)
+    pending.status() --> "pending": the 40 coins left the sender in memory, then "done",
+    -- once the gift is in the receiver's record
+    pending.result() --> { ok = true }
+    ```
 
 The sender's record once the debit is saved and while the gift is on its way (`meta.outbox`), then once it was delivered:
 
-```json
-{
-  "data": { "coins": { "balance": 60 } },
-  "meta": {
-    "outbox": {
-      "player/u1234567891#1800000000001": {
-        "operation": "Coins.receive", "args": 40, "after": 0
-      }
-    },
-    "sent": { "player/u1234567891": 1800000000001 }
-  }
-}
-```
+=== "Stored before"
 
-```json
-{ "data": { "coins": { "balance": 60 } }, "meta": { "sent": { "player/u1234567891": 1800000000001 } } }
-```
+    ```json
+    {
+      "data": { "coins": { "balance": 60 } },
+      "meta": {
+        "outbox": {
+          "player/u1234567891#1800000000001": {
+            "operation": "Coins.receive", "args": 40, "after": 0
+          }
+        },
+        "sent": { "player/u1234567891": 1800000000001 }
+      }
+    }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 60 } }, "meta": { "sent": { "player/u1234567891": 1800000000001 } } }
+    ```
 
 The receiver is offline: the gift waits in their record (`meta.inbox`), and their next load applies it:
 
-```json
-{
-  "data": {},
-  "meta": {
-    "inbox": {
-      "player/u1234567890#1800000000001": {
-        "operation": "Coins.receive", "args": 40, "after": 0
+=== "Stored before"
+
+    ```json
+    {
+      "data": {},
+      "meta": {
+        "inbox": {
+          "player/u1234567890#1800000000001": {
+            "operation": "Coins.receive", "args": 40, "after": 0
+          }
+        }
       }
     }
-  }
-}
-```
+    ```
 
-```json
-{ "data": { "coins": { "balance": 40 } }, "meta": { "applied": { "player/u1234567890": 1800000000001 } } }
-```
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 40 } }, "meta": { "applied": { "player/u1234567890": 1800000000001 } } }
+    ```
 
 Each gift has a sequence number from its sender. `meta.sent` and `meta.applied` keep, per other record, the last number sent and the last applied, so a gift deposited twice is applied once; `after` is the number of the gift before it from the same sender (0 for the first), so gifts land in the order sent. When the slice names [valuables](../concepts/moving-value.md), as in the fuller example below, an entry also holds `amounts` (`{ "coins": 40 }`) and `uniques` (the ids of unique items): what the debit took, measured by the library, never declared by the caller.
 
@@ -228,7 +245,7 @@ A deposit into a world record is a transfer to a string id. Give it the channel 
 | `"done"` | The entry is durably in the receiver's record. A receiver on another server sees it within one renewal period; an offline one at the next load. | Tell the player. |
 | `"unresolved"` | The sender's session ended first (`SessionEnded`), or the receiver's record was erased (`Erased`). | **Never give the value back**: it left with the debit. |
 
-`send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a plug-in, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
+`send` is refused with `SameRecord`, `NotLoaded` (the sender is not held here), `NoTarget`, `NotConfirmed`, `Closed` or `Limited` (a switch, a module, an `allow` hook), `OutboxFull`, `Invalid` (arguments a data store would refuse, or that hold a buffer), or what the debit answered.
 
 `withdraw` gives the debit back through the transfer's credit, applied to the sender, in the same change that removes the entry; the send's `Pending` then settles as `"failed"` with `Withdrawn`. It works only while no deposit of the entry was ever tried: an entry this session sent, still waiting for its first save or its turn. Once its delivery started, the answer is `TooLate` and the entry arrives once. It also answers `NotLoaded`, `NotConfirmed`, or what the credit answered on the sender. To change a gift, withdraw it and send a new one.
 

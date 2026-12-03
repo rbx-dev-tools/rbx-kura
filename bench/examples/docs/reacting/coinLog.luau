@@ -1,9 +1,9 @@
--- Writing a plug-in page: the smallest plug-in, a log line for every coin that moves.
+-- Reacting to changes page: a log line for every coin that moves.
 local Kura = require("../../../../src")
 
 return function(gameStore: Kura.Store, print: (line: string) -> ())
     --- page
-    -- A plug-in is a function that takes the store, adds hooks, and returns how to remove them.
+    -- Takes the store, listens, and returns how to stop listening.
     local function createCoinLog(store: Kura.Store, log: (line: string) -> ()): () -> ()
         -- After every operation that changed something.
         return store.signals.applied.connect(function(event)

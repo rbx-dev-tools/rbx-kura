@@ -159,12 +159,11 @@ not:
 
 The library ships the mechanism of serializers and no format of a Roblox datatype (S4). Until version 9
 of the requirements `src/serializers/` built a serializer for ten datatypes (`vector2`, `vector3`,
-`cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`); they are now
-the page [Serializers for Roblox types](guides/roblox-serializers.md), code a game copies, with an adapter for
-an outside serializer. A stored format the library shipped would bind every game that used it for
-the lifetime of its records, and those were chosen for readability, never measured. Copied, the
-format is the game's: it changes only when the game appends a serializer entry, and the snapshot test of
-the testing entry keeps it fixed (S8).
+`cframe`, `color3`, `udim`, `udim2`, `enum`, `dateTime`, `numberRange`, `brickColor`); they are gone.
+A stored format the library shipped would bind every game that used it for the lifetime of its
+records, and those were chosen for readability, never measured. A game writes the serializer of its
+own types ([Saving Roblox types](guides/roblox-serializers.md)); it changes only when the game appends
+a serializer entry, and the snapshot test of the testing entry keeps it fixed (S8).
 
 | What | Serializer | Stored as |
 |---|---|---|
@@ -192,9 +191,6 @@ The typing, from Luau without type functions:
 - That each field's serializer matches the field's type is not computed (it would take type functions):
   `any` is left only in `AnySerializer`, the element type of the fields, and the game's round-trip spec
   checks the fields.
-- The serializers of the recipe page take the constructor of their datatype (`Vector3.new`), so the copied
-  module names no Roblox type and runs in the game's Lune specs; reading a property of a datatype is
-  one explained cast in it, and every value read is checked before use.
 
 ## 3. The compact form
 

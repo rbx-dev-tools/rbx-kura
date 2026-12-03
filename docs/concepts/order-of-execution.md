@@ -47,18 +47,18 @@ A save writes your slices as JSON: numbers, strings, booleans and tables of them
 
 ## Rules and modules
 
-The core of the library only knows how to hold, change and save a player's data safely. You add to it in two ways, and the question that picks one is: **must something be saved together with the change?**
+The core of the library only knows how to hold, change and save a player's data safely. Things are added to it in two ways, and the question that picks one is: **must something be saved together with the change?**
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 60}}}%%
 flowchart LR
     R["A rule<br/>(anti-cheat, rate limit, logs)"] --> H["The hooks:<br/>allow, before a change<br/>applied, after a change"]
-    M["A module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The plug-in points:<br/>load, save, after a save,<br/>value moving, shutdown"]
+    M["A module<br/>(Receipts, Game passes,<br/>Transfers, Trades, Audit)"] --> P["The module points:<br/>load, save, after a save,<br/>value moving, shutdown"]
     H --> C["The core:<br/>holds and saves<br/>the player's data"]
     P --> C
 ```
 
-- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines. A rule you want in several games can be put in a folder of its own with its tests, a **plug-in**, like the package `rateLimit` (`modules/rateLimit`): that is only where the code lives, it works the same way.
+- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines ([Reacting to changes](../guides/reacting-to-changes.md)); the package `rateLimit` (`modules/rateLimit`) is such a rule, packaged.
 - **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, game passes, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
 
 | | A rule | A module |
@@ -66,7 +66,7 @@ flowchart LR
 | **Example** | a frozen account cannot offer a trade; at most 6 trades a minute | a purchase with Robux is never granted twice |
 | **Can refuse a change** | yes | yes |
 | **Saves data of its own** | no | yes, in the same write as the change |
-| **Where the code lives** | in your game, or shared as a plug-in | beside the core, tested with it |
+| **Where the code lives** | in your game, or a folder you share | beside the core, tested with it |
 | **Effort** | a few lines | a component of its own |
 
 ### For the whole game, or for one slice
@@ -92,7 +92,7 @@ flowchart TB
     E --> F["The server shuts down: the module finishes<br/>or hands over its work"]
 ```
 
-For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules](modules.md) lists every point, and [Writing a plug-in](../guides/writing-a-plugin.md) shows both in code.
+For example, a purchase: Roblox asks the receipts module to grant a product, the module changes the player's data, and the purchase id is saved in the same write as the item. Only after that save succeeds does the module tell Roblox the purchase is done, so a purchase is never granted twice and never lost. [Modules](modules.md) says which module does what.
 
 ## In detail
 
@@ -396,7 +396,7 @@ Every function of yours the library calls runs to its end in one go. Each runs i
 | `run`, edit, validator, serializer, total, unique list | the operation or the update is refused with `Yielded`, and nothing changes |
 | serializer, migration or validator at a load | the load is refused with `Yielded` |
 | `beforeSave` collector | its slice keeps its value, the save goes on, and it is reported |
-| listener, binder, plug-in hook | the change already happened: it is reported, and the other listeners run |
+| listener, binder, hook | the change already happened: it is reported, and the other listeners run |
 | grant of a receipt | the purchase is not acknowledged; if the grant changed the data before it yielded, its purchase id is kept with what it changed, so it is never granted twice |
 
 Your own handlers that must not yield can use the same check: `Kura.callGame(true, fn, ...)` answers the failure first (a raise or a yield, with its stack), then what `fn` returned. In a Lune spec of the game, `Testing.checkGameCode(declare)` calls each of these functions once, on the defaults or on samples you give, and fails on a yield or an error ([API](../reference/api.md)).

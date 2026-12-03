@@ -25,30 +25,37 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `compensate(1234567890, "ticket-4521")` | `{ ok = true }`: the order is in the player's record |
-| the same again (a retry after a timeout) | `{ ok = false, reason = "Duplicate", detail = "AlreadyThere" }`: already placed, which counts as done |
+=== "Answer"
+
+    ```lua
+    compensate(1234567890, "ticket-4521") --> { ok = true }: the order is in the player's record
+    -- The same again (a retry after a timeout): already placed, which counts as done.
+    compensate(1234567890, "ticket-4521") --> { ok = false, reason = "Duplicate", detail = "AlreadyThere" }
+    ```
 
 The player is offline. Their record right after the call, then after their next load:
 
-```json
-{
-  "data": {},
-  "meta": {
-    "orders": {
-      "ticket-4521": {
-        "kind": "apply", "operation": "Coins.give", "args": 100,
-        "by": "support", "note": "lost coins", "seq": 1
+=== "Stored before"
+
+    ```json
+    {
+      "data": {},
+      "meta": {
+        "orders": {
+          "ticket-4521": {
+            "kind": "apply", "operation": "Coins.give", "args": 100,
+            "by": "support", "note": "lost coins", "seq": 1
+          }
+        }
       }
     }
-  }
-}
-```
+    ```
 
-```json
-{ "data": { "coins": { "balance": 100 } }, "meta": { "ordersDone": { "ticket-4521": 1 } } }
-```
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 100 } }, "meta": { "ordersDone": { "ticket-4521": 1 } } }
+    ```
 
 An **order** is a request left in the player's record (`meta.orders`). Whoever holds the record applies it, once, by the operation it names, and keeps its id in `meta.ordersDone` (the last 500), so the same id is never applied twice. The caller needs no session and no lock: it never waits for the player, and never takes the record from the server they play on.
 

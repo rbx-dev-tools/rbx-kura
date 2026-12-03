@@ -42,17 +42,23 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `write(1234567890, "hello")` | `nil`: kept. `playerText.entry` answered `{ ok = true, value = { text = "hello", author = 1234567890 } }` |
-| `write(1234567890, string.rep("a", 81))` | `"TooLarge"`: over `maxLength` (80 here), nothing kept |
-| `showTo(1234567890, 1234567891)` | the text as Roblox's filter shows it to that viewer now, for example `"hello"` or `"#####"`; `""` while the filter fails, never the raw text |
+=== "Answer"
+
+    ```lua
+    write(1234567890, "hello") --> nil: kept
+    -- playerText.entry answered { ok = true, value = { text = "hello", author = 1234567890 } }
+    write(1234567890, string.rep("a", 81)) --> "TooLarge": over maxLength (80 here), nothing kept
+    showTo(1234567890, 1234567891) --> the text as Roblox's filter shows it to that viewer now,
+    -- for example "hello" or "#####"; "" while the filter fails, never the raw text
+    ```
 
 The writer's record after `write`: the raw text and its author, never the filtered text:
 
-```json
-{ "data": { "sign": { "text": "hello", "author": 1234567890 } }, "meta": {} }
-```
+=== "Stored after"
+
+    ```json
+    { "data": { "sign": { "text": "hello", "author": 1234567890 } }, "meta": {} }
+    ```
 
 The filter changes over time, so a filtered result saved today would be wrong tomorrow: the module filters each time the text is shown, with a cache of 5 minutes.
 

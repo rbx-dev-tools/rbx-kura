@@ -5,12 +5,14 @@ local SpecTypes = require("../spec/SpecTypes")
 local buildApi = require("./buildApi")
 local findRemoved = require("./findRemoved")
 local fs = require("@lune/fs")
+local isInternal = require("./isInternal")
 local parseTypes = require("./parseTypes")
+local renderApi = require("./renderApi")
 local splitFields = require("./splitFields")
 
 return function(spec: SpecTypes.Spec)
     spec.test("the public API is the snapshot: run lune run api -- --write after a change", function(expect)
-        local built = table.concat(buildApi(), "\n") .. "\n"
+        local built = renderApi(buildApi())
         local written = if fs.isFile(ApiFormat.SNAPSHOT) then fs.readFile(ApiFormat.SNAPSHOT) else ""
         expect.equal(#findRemoved(written, built), 0, "nothing of the snapshot is gone")
         expect.equal(#findRemoved(built, written), 0, "nothing new is missing from the snapshot")
@@ -47,6 +49,42 @@ return function(spec: SpecTypes.Spec)
         expect.equal(findRemoved(old, "member A.f :: () -> ()\nmember A.gg :: number\ntype A.T :: string\n"), {
             "member A.g",
         })
+    end)
+
+    spec.test("an internal removal passes, a stable one or a move to internal does not", function(expect)
+        local stable = "member Kura.Store.loadAsync :: () -> ()"
+        local host = "member Kura.Store.host :: Host"
+        local zone = "member Kura.Host.zone :: () -> ()"
+        local old = renderApi({ stable, host, zone })
+        expect.equal(findRemoved(old, renderApi({ stable })), {}, "internal names may go")
+        expect.equal(findRemoved(old, renderApi({ host, zone })), { "member Kura.Store.loadAsync" })
+        local moved = `{ApiFormat.STABLE_HEADER}\n{ApiFormat.INTERNAL_HEADER}\n{stable}\n`
+        expect.equal(findRemoved(old, moved), { "member Kura.Store.loadAsync" }, "moved to internal")
+    end)
+
+    spec.test("the host, the plugin surface and the types of a module only are internal", function(expect)
+        for _, line in
+            {
+                "member Kura.Store.host :: Host",
+                "value Kura.plugin :: pluginSurface",
+                "value Kura.plugin.asTable :: asTable",
+                "type Kura.Host :: table",
+                "member Kura.Plugin.zones :: {string}",
+                "member drops.State.host :: Kura.Host",
+            }
+        do
+            expect.truthy(isInternal(line), line)
+        end
+        for _, line in
+            {
+                "type Kura.LoadMode :: x",
+                "type Kura.Origin :: x",
+                "member Kura.Store.loadAsync :: () -> ()",
+                "member Kura.HostName.x :: string",
+            }
+        do
+            expect.equal(isInternal(line), false, line)
+        end
     end)
 
     spec.test("a table type splits into its members; an arrow closes no bracket", function(expect)

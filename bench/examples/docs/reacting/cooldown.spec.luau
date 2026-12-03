@@ -16,7 +16,11 @@ return function(spec: SpecTypes.Spec)
                 return { count = data.count + 1 }, nil
             end,
         })
-        local cooldown = createCooldown(store, { operations = { "Emotes.wave" }, seconds = 5 })
+        local stop = createCooldown(store, {
+            operations = { "Emotes.wave" },
+            seconds = 5,
+            clock = world.server("a").clocks.clock,
+        })
         local loaded = store.loadAsync(USER)
         expect.truthy(loaded.ok)
         expect.truthy(store.apply(USER, hello, nil).ok)
@@ -25,7 +29,7 @@ return function(spec: SpecTypes.Spec)
         world.advance(6)
         expect.truthy(store.apply(USER, hello, nil).ok)
         expect.equal(store.read(USER, wave), { count = 2 })
-        cooldown.stop()
+        stop()
         expect.truthy(store.apply(USER, hello, nil).ok)
         if loaded.ok then
             store.releaseAsync(loaded.value)

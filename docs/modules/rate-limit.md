@@ -1,6 +1,6 @@
 # Rate limit
 
-A plug-in for any game whose players can repeat a gesture that writes or moves value: a gift, a trade offer, a sign, a chest deposit. Its promise: **a player cannot flood the data stores or another player with requests.**
+A module for any game whose players can repeat a gesture that writes or moves value: a gift, a trade offer, a sign, a chest deposit. Its promise: **a player cannot flood the data stores or another player with requests.**
 
 ## The smallest use
 
@@ -37,20 +37,22 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `writeSign(1234567890, "hi")`, three times in a row | `nil` each time: written |
-| `writeSign(1234567890, "hi")` a fourth time, at once | `"Limited"`: refused before the operation runs, nothing changed |
-| the same ten seconds later | `nil`: one token came back |
-| `limit.remaining(1234567890)` | the tokens the player has now, `0` after the burst |
+=== "Answer"
 
-Nothing is stored: the plug-in keeps its counts in the memory of the server, and the record only ever holds what the operations that went through wrote.
+    ```lua
+    writeSign(1234567890, "hi") --> nil: written, three times in a row
+    writeSign(1234567890, "hi") --> a fourth time, at once: "Limited", refused before the operation runs
+    writeSign(1234567890, "hi") --> ten seconds later: nil, one token came back
+    limit.remaining(1234567890) --> the tokens the player has now, 0 after the burst
+    ```
+
+Nothing is stored: the module keeps its counts in the memory of the server, and the record only ever holds what the operations that went through wrote.
 
 Each player has a bucket of tokens, `burst` deep and refilled at `perMinute`. An operation the game names spends one token; when the bucket is empty it is refused with `Limited` before it runs.
 
 ## Installing it
 
-The plug-in is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
+The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
 RateLimit = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/rateLimit" }
@@ -70,7 +72,7 @@ and require it beside the core: `local RateLimit = require(ServerStorage.Package
 ## What is guaranteed, and the limits
 
 - It counts the game's own calls and the debits a player sends (a gift, a deposit, a drop): a gift whose debit operation is listed is limited like any gesture. An item given back to its owner spends no token, and a gift arriving spends none, since it completes a move that already happened.
-- It is built on the public `allow` hook alone ([Writing a plug-in](../guides/writing-a-plugin.md) shows how): it keeps nothing in the record and takes no part in the save.
+- It is built on the public `allow` hook alone ([Reacting to changes](../guides/reacting-to-changes.md) shows the same idea in a few lines): it keeps nothing in the record and takes no part in the save.
 - The bucket lives in the memory of the server and is forgotten when the player's session ends: a player who changes server starts with a full bucket. It limits the pace of one session, not of an account.
 - The time is the server's own clock, which only measures durations: that is all a bucket needs.
 - On the bench, with the operations `giftDebit`, `depositDebit` and `takeItem` listed, seed 1 of `tradeSpam` lets 10 deposits through instead of 100, and 260 commits instead of 429.

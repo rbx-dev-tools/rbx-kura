@@ -26,14 +26,14 @@ local PAGES: { string } = {
     "docs/modules/player-text.md",
     "docs/modules/rate-limit.md",
     "docs/guides/recipes.md",
+    "docs/guides/support-tools.md",
     "docs/guides/roblox-serializers.md",
     "docs/guides/deploying-a-format-change.md",
     "docs/guides/studio-and-testing.md",
     "docs/guides/troubleshooting.md",
     "docs/guides/migrations.md",
     "docs/guides/reading-data.md",
-    "docs/guides/writing-a-plugin.md",
-    -- Handed over by the plug-in guide, until it is placed in docs/concepts/operations.md.
+    "docs/guides/reacting-to-changes.md",
 }
 table.freeze(PAGES)
 
