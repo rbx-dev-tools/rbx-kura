@@ -20,6 +20,7 @@ local listManifests = require("../bench/release/listManifests")
 local process = require("@lune/process")
 local readVersion = require("../bench/release/readVersion")
 local releaseChangelog = require("../bench/release/releaseChangelog")
+local renderApi = require("../bench/api/renderApi")
 local setVersion = require("../bench/release/setVersion")
 
 local function fail(message: string): never
@@ -59,7 +60,7 @@ local function release(version: string?)
     local apiProblem = checkApiChange(
         if shown.ok then shown.stdout else nil,
         if fs.isFile(ApiFormat.SNAPSHOT) then fs.readFile(ApiFormat.SNAPSHOT) else "",
-        table.concat(buildApi(), "\n") .. "\n",
+        renderApi(buildApi()),
         current,
         version
     )

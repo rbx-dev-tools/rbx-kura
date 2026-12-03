@@ -6,8 +6,9 @@ local ApiFormat = require("../bench/api/ApiFormat")
 local buildApi = require("../bench/api/buildApi")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local renderApi = require("../bench/api/renderApi")
 
-local text = table.concat(buildApi(), "\n") .. "\n"
+local text = renderApi(buildApi())
 if table.find(process.args, "--write") ~= nil then
     fs.writeFile(ApiFormat.SNAPSHOT, text)
     print(`{ApiFormat.SNAPSHOT} written`)

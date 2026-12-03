@@ -1,3 +1,4 @@
+# stable
 member Kura.Applied.args :: unknown
 member Kura.Applied.balances :: {[string]: number}
 member Kura.Applied.counterpart :: string?
@@ -62,29 +63,6 @@ member Kura.Gate.awaitForAsync :: (delay: Delay, seconds: number) -> T?
 member Kura.Gate.isOpen :: () -> boolean
 member Kura.Gate.open :: (value: T) -> ()
 member Kura.Gate.peek :: () -> T?
-member Kura.Host.allow :: (session: Session, channel: string) -> BlockReason?
-member Kura.Host.apply :: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved
-member Kura.Host.canMoveValue :: (session: Session) -> boolean
-member Kura.Host.closing :: () -> boolean
-member Kura.Host.ended :: (listener: (session: Session) -> ()) -> Cleanup
-member Kura.Host.isHeld :: (session: Session) -> boolean
-member Kura.Host.locate :: (record: string) -> NamingTypes.Name?
-member Kura.Host.log :: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> ()
-member Kura.Host.nameStore :: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name
-member Kura.Host.recordOf :: (id: Id) -> string
-member Kura.Host.register :: (plugin: Plugin) -> ()
-member Kura.Host.reloading :: (id: Id) -> boolean
-member Kura.Host.saveAsync :: (session: Session) -> SaveOutcome
-member Kura.Host.sealDeclarations :: (what: string) -> ()
-member Kura.Host.services :: ServiceTypes.Services
-member Kura.Host.sessionOf :: (record: string) -> Session?
-member Kura.Host.setZone :: (session: Session, name: string, value: unknown) -> ()
-member Kura.Host.steps :: (session: Session, steps: {NamedStep}, mode: StepsMode, counterpart: string?, by: Plugin?) -> Tried
-member Kura.Host.storeName :: (kind: string, chosen: string?) -> string
-member Kura.Host.strict :: boolean
-member Kura.Host.supports :: (hook: string) -> boolean
-member Kura.Host.within :: (origin: Origin, run: () -> (), settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?) -> (LibraryTypes.Failure?, boolean)
-member Kura.Host.zone :: (session: Session, name: string) -> unknown
 member Kura.Json.encode :: (value: unknown) -> string
 member Kura.KeyInfo.CreatedTime :: number
 member Kura.KeyInfo.GetMetadata :: (self: KeyInfo) -> {[string]: unknown}
@@ -132,18 +110,8 @@ member Kura.Migration.reads :: {[string]: string}?
 member Kura.Migration.totals :: {[string]: (slices: {[string]: any}) -> number}?
 member Kura.Migration.up :: ((old: any) -> unknown)?
 member Kura.Migration.validate :: ((value: unknown) -> boolean)?
-member Kura.Moved.balances :: {[string]: number}
-member Kura.Moved.deltas :: {[string]: number}
-member Kura.Moved.detail :: unknown?
-member Kura.Moved.ok :: boolean
-member Kura.Moved.reason :: Reason?
-member Kura.Moved.uniquesIn :: {[string]: {string}}
-member Kura.Moved.uniquesOut :: {[string]: {string}}
-member Kura.Moved.value :: unknown
 member Kura.Name.key :: string
 member Kura.Name.store :: string
-member Kura.NamedStep.args :: unknown
-member Kura.NamedStep.operation :: string
 member Kura.OperationDefinition.name :: string
 member Kura.OperationDefinition.run :: (data: T, args: A) -> (T?, R)
 member Kura.OperationDefinition.writes :: ControlTypes.Writes?
@@ -176,17 +144,6 @@ member Kura.PlayersStage.kicks :: {string}
 member Kura.PlayersStage.leave :: (userId: number) -> ()
 member Kura.PlayersStage.port :: ServiceTypes.PlayersPort
 member Kura.PlayersStage.present :: (userId: number) -> boolean
-member Kura.Plugin.afterSave :: ((session: Session, outcome: SaveOutcome, seen: {[string]: unknown}, save: SaveContext) -> ())?
-member Kura.Plugin.allow :: ((session: Session, channel: string) -> BlockReason?)?
-member Kura.Plugin.beforeClose :: (() -> ())?
-member Kura.Plugin.changeBlocked :: ((session: Session, slice: string) -> BlockReason?)?
-member Kura.Plugin.merge :: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?
-member Kura.Plugin.moveBlocked :: ((session: Session, slice: string?) -> BlockReason?)?
-member Kura.Plugin.movesValue :: boolean?
-member Kura.Plugin.name :: string
-member Kura.Plugin.resolveOnLoad :: ((session: Session, seen: {[string]: unknown}) -> boolean)?
-member Kura.Plugin.switchOn :: ((name: string) -> boolean?)?
-member Kura.Plugin.zones :: {string}
 member Kura.QuarantineCopy.at :: number
 member Kura.QuarantineCopy.detail :: string
 member Kura.QuarantineCopy.key :: string
@@ -235,11 +192,6 @@ member Kura.RobloxOptions.count :: ((name: string, amount: number) -> ())?
 member Kura.RobloxOptions.engine :: RobloxEngine?
 member Kura.RobloxOptions.fail :: ((message: string) -> ())?
 member Kura.RobloxOptions.log :: ((event: LogEvent) -> ())?
-member Kura.SaveContext.memory :: {[string]: unknown}
-member Kura.SaveContext.releases :: boolean
-member Kura.SaveContext.revision :: number
-member Kura.SaveContext.session :: Session
-member Kura.SaveContext.written :: boolean
 member Kura.SaveInfo.bytes :: number?
 member Kura.SaveInfo.dirty :: boolean
 member Kura.SaveInfo.outcome :: SaveOutcome?
@@ -324,7 +276,6 @@ member Kura.Store.eraseAsync :: (id: Id) -> ResultOf<nil, EraseReason>
 member Kura.Store.exportAsync :: (userId: number) -> ResultOf<PlayerExport, ExportReason>
 member Kura.Store.forPlayer :: (player: unknown) -> PlayerHandle
 member Kura.Store.health :: () -> Health
-member Kura.Store.host :: Host
 member Kura.Store.idOf :: (subject: Subject) -> Id
 member Kura.Store.info :: (id: Id) -> RecordInfo?
 member Kura.Store.listMembers :: (worldId: string) -> {Member}
@@ -365,10 +316,6 @@ member Kura.Tasks.delay :: (seconds: number, fn: () -> ()) -> () -> ()
 member Kura.Tasks.resume :: (waiter: thread, arrived: boolean) -> ()
 member Kura.Tasks.spawn :: (fn: () -> ()) -> ()
 member Kura.Tasks.wait :: (seconds: number) -> number
-member Kura.Tried.detail :: unknown?
-member Kura.Tried.ok :: boolean
-member Kura.Tried.reason :: Reason?
-member Kura.Tried.slices :: {string}
 member Kura.UpdateStep.edit :: (data: unknown) -> unknown
 member Kura.UpdateStep.id :: Id
 member Kura.UpdateStep.kind :: "update"
@@ -475,7 +422,6 @@ member drops.KindDefinition.name :: string
 member drops.KindDefinition.restore :: Kura.Operation<A, R>
 member drops.KindDefinition.transfer :: Inbox.Transfer
 member drops.State.ground :: {[string]: Dropped}
-member drops.State.host :: Kura.Host
 member drops.State.inbox :: Inbox.Inbox
 member drops.State.kinds :: {[string]: Stored}
 member drops.State.maxItems :: number
@@ -497,7 +443,6 @@ member gamePasses.Ownership.owned :: boolean
 member gamePasses.SessionState.refusals :: {[string]: number}
 member gamePasses.SessionState.retries :: {[string]: () -> ()}
 member gamePasses.SessionState.statuses :: {[string]: Status}
-member gifts.Context.host :: Kura.Host
 member gifts.Context.inbox :: Inbox.Inbox
 member gifts.Context.products :: {[number]: GiftProduct}
 member gifts.Context.store :: Kura.Store
@@ -550,7 +495,6 @@ member inbox.Source.unsent :: {[string]: boolean}
 member inbox.Source.wake :: Kura.Gate<boolean>?
 member inbox.State.creditedAt :: {[string]: {[string]: number}}
 member inbox.State.firstSeq :: (id: Kura.Id) -> number
-member inbox.State.host :: Kura.Host
 member inbox.State.limits :: Limits
 member inbox.State.raise :: (message: string) -> ()
 member inbox.State.savedApplied :: {[string]: {[string]: number}}
@@ -605,7 +549,6 @@ member orders.RefusedOrder.reason :: Kura.Reason
 member orders.Sender.by :: string
 member orders.Sender.note :: string?
 member orders.State.applying :: {[Kura.Session]: boolean}
-member orders.State.host :: Kura.Host
 member orders.State.limits :: Limits
 member orders.SupportOrder.args :: unknown?
 member orders.SupportOrder.by :: string
@@ -656,7 +599,6 @@ member rateLimit.RateLimit.stop :: () -> ()
 member receipts.Config.kept :: number?
 member receipts.Config.retrySaves :: number?
 member receipts.Context.grants :: {[number]: Grant}
-member receipts.Context.host :: Kura.Host
 member receipts.Context.kept :: number
 member receipts.Context.retrySaves :: number
 member receipts.Context.states :: {[string]: SessionState}
@@ -741,7 +683,6 @@ member shared.State.controls :: {[string]: PendingControl<nil>}
 member shared.State.declared :: {[string]: Declared}
 member shared.State.forget :: ((data: unknown, userId: number) -> unknown)?
 member shared.State.handles :: {[string]: unknown}
-member shared.State.host :: Kura.Host
 member shared.State.keyOf :: (sharedId: string) -> string
 member shared.State.kind :: string
 member shared.State.limits :: {flushSeconds: number, readSeconds: number, maxPending: number, maxIntents: number}
@@ -841,9 +782,7 @@ member transactions.State.active :: number
 member transactions.State.decisionStore :: string?
 member transactions.State.decisions :: DecisionStore
 member transactions.State.holds :: {[string]: Hold}
-member transactions.State.host :: Kura.Host
 member transactions.State.limits :: Limits
-member transactions.State.plugin :: Kura.Plugin
 member transactions.State.raise :: (message: string) -> ()
 member transactions.State.started :: number
 member transactions.SweepPorts.close :: (session: Kura.Session) -> ()
@@ -889,7 +828,6 @@ type Kura.Failure :: table
 type Kura.GameReleaseReason :: "Left" | "Released"
 type Kura.Gate<T> :: table
 type Kura.Health :: "Healthy" | "Degraded" | "Outage"
-type Kura.Host :: table
 type Kura.Id :: number | string
 type Kura.Json :: table
 type Kura.KeyInfo :: table
@@ -903,9 +841,7 @@ type Kura.LogStep :: "acquire" | "takeover" | "releaseRequest" | "renew" | "save
 type Kura.Member :: table
 type Kura.MemoryWorld :: table
 type Kura.Migration :: table
-type Kura.Moved :: table
 type Kura.Name :: table
-type Kura.NamedStep :: table
 type Kura.Operation<A, R, T :: any> = KuraTypes.Operation<A, R, T>
 type Kura.OperationDefinition<T, A, R> :: table
 type Kura.OperationStep :: table
@@ -916,7 +852,6 @@ type Kura.PlayerExport :: table
 type Kura.PlayerHandle :: table
 type Kura.PlayersPort :: table
 type Kura.PlayersStage :: table
-type Kura.Plugin :: table
 type Kura.QuarantineCopy :: table
 type Kura.QuarantineReason :: "Closing" | "ReadFailed"
 type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "WrongKind" | "NotListed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
@@ -938,7 +873,6 @@ type Kura.ResultOf<R, E> :: {ok: true, value: R} | {ok: false, reason: E, detail
 type Kura.Resume :: (waiter: thread, arrived: boolean) -> ()
 type Kura.RobloxEngine :: table
 type Kura.RobloxOptions :: table
-type Kura.SaveContext :: table
 type Kura.SaveInfo :: table
 type Kura.SaveOutcome :: "Saved" | "NotOwned" | "Failed" | "Unknown"
 type Kura.Serializer<T> :: table
@@ -955,7 +889,6 @@ type Kura.Stamp :: table
 type Kura.Step :: OperationStep | UpdateStep
 type Kura.StepCause :: {kind: "refused", result: unknown} | {kind: "failed", failure: Failure} | {kind: "invalid", message: string} | {kind: "rule"}
 type Kura.StepRefusal :: table
-type Kura.StepsMode :: "trial" | "decided"
 type Kura.StepsReason :: ApplyReason | "SeveralRecords"
 type Kura.StepsResult :: {ok: true, value: {unknown}, data: {unknown}} | {ok: false, reason: StepsReason, detail: unknown?, step: StepRefusal?}
 type Kura.StorageOption :: "auto" | "roblox" | "memory" | "readOnly"
@@ -968,7 +901,6 @@ type Kura.Tasks :: table
 type Kura.TeleportRefusal :: "NotLoaded" | "Closing" | "Releasing" | "Busy" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed"
 type Kura.TeleportResult :: "Success" | "Failure" | "GameNotFound" | "GameEnded" | "GameFull" | "Unauthorized" | "Flooded" | "IsTeleporting"
 type Kura.Transform :: (value: unknown, info: KeyInfo?) -> (unknown, {number}?, {[string]: unknown}?)
-type Kura.Tried :: table
 type Kura.UpdateReason :: "NotLoaded" | "Releasing" | "WrongKind" | "Busy" | "Closed" | "OnHold" | "PluginFailed" | "Limited" | "Refused" | "Raised" | "Yielded" | "Invalid" | "TooLarge"
 type Kura.UpdateStep :: table
 type Kura.VersionInfo :: table
@@ -1116,6 +1048,101 @@ value Kura.idOf :: idOf
 value Kura.loadTesting :: loadTesting
 value Kura.parseName :: parseName
 value Kura.perItem :: perItem
+value Kura.readPagesAsync :: readPagesAsync
+value Kura.serializers :: serializers
+value Kura.serializers.array :: arraySerializer
+value Kura.serializers.bytes :: bytesSerializer
+value Kura.serializers.compact :: compactSerializer
+value Kura.serializers.map :: mapSerializer
+value Kura.serializers.plain :: plainSerializer
+value Kura.serializers.record :: recordSerializer
+value Kura.subjectOf :: subjectOf
+value audit.create :: createAudit
+value audit.createAnalyticsSink :: createAnalyticsSink
+value audit.mapEconomyEvents :: mapEconomyEvents
+value drops.create :: createDrops
+value gamePasses.create :: createGamePasses
+value gifts.create :: createGifts
+value inbox.create :: createInbox
+value inbox.sweepOutboxAsync :: sweepOutboxAsync
+value orders.create :: createOrders
+value playerText.create :: createPlayerText
+value rateLimit.create :: createRateLimit
+value receipts.create :: createReceipts
+value shared.create :: createShared
+value switches.create :: createSwitches
+value transactions.create :: createTransactions
+value transactions.sweepTransactionsAsync :: sweepTransactionsAsync
+# internal: not covered by the 1.0 promise: may change in any 1.x, the modules of the same release follow
+member Kura.Host.allow :: (session: Session, channel: string) -> BlockReason?
+member Kura.Host.apply :: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved
+member Kura.Host.canMoveValue :: (session: Session) -> boolean
+member Kura.Host.closing :: () -> boolean
+member Kura.Host.ended :: (listener: (session: Session) -> ()) -> Cleanup
+member Kura.Host.isHeld :: (session: Session) -> boolean
+member Kura.Host.locate :: (record: string) -> NamingTypes.Name?
+member Kura.Host.log :: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> ()
+member Kura.Host.nameStore :: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name
+member Kura.Host.recordOf :: (id: Id) -> string
+member Kura.Host.register :: (plugin: Plugin) -> ()
+member Kura.Host.reloading :: (id: Id) -> boolean
+member Kura.Host.saveAsync :: (session: Session) -> SaveOutcome
+member Kura.Host.sealDeclarations :: (what: string) -> ()
+member Kura.Host.services :: ServiceTypes.Services
+member Kura.Host.sessionOf :: (record: string) -> Session?
+member Kura.Host.setZone :: (session: Session, name: string, value: unknown) -> ()
+member Kura.Host.steps :: (session: Session, steps: {NamedStep}, mode: StepsMode, counterpart: string?, by: Plugin?) -> Tried
+member Kura.Host.storeName :: (kind: string, chosen: string?) -> string
+member Kura.Host.strict :: boolean
+member Kura.Host.supports :: (hook: string) -> boolean
+member Kura.Host.within :: (origin: Origin, run: () -> (), settle: ((failure: LibraryTypes.Failure?, moved: boolean) -> ())?) -> (LibraryTypes.Failure?, boolean)
+member Kura.Host.zone :: (session: Session, name: string) -> unknown
+member Kura.Moved.balances :: {[string]: number}
+member Kura.Moved.deltas :: {[string]: number}
+member Kura.Moved.detail :: unknown?
+member Kura.Moved.ok :: boolean
+member Kura.Moved.reason :: Reason?
+member Kura.Moved.uniquesIn :: {[string]: {string}}
+member Kura.Moved.uniquesOut :: {[string]: {string}}
+member Kura.Moved.value :: unknown
+member Kura.NamedStep.args :: unknown
+member Kura.NamedStep.operation :: string
+member Kura.Plugin.afterSave :: ((session: Session, outcome: SaveOutcome, seen: {[string]: unknown}, save: SaveContext) -> ())?
+member Kura.Plugin.allow :: ((session: Session, channel: string) -> BlockReason?)?
+member Kura.Plugin.beforeClose :: (() -> ())?
+member Kura.Plugin.changeBlocked :: ((session: Session, slice: string) -> BlockReason?)?
+member Kura.Plugin.merge :: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?
+member Kura.Plugin.moveBlocked :: ((session: Session, slice: string?) -> BlockReason?)?
+member Kura.Plugin.movesValue :: boolean?
+member Kura.Plugin.name :: string
+member Kura.Plugin.resolveOnLoad :: ((session: Session, seen: {[string]: unknown}) -> boolean)?
+member Kura.Plugin.switchOn :: ((name: string) -> boolean?)?
+member Kura.Plugin.zones :: {string}
+member Kura.SaveContext.memory :: {[string]: unknown}
+member Kura.SaveContext.releases :: boolean
+member Kura.SaveContext.revision :: number
+member Kura.SaveContext.session :: Session
+member Kura.SaveContext.written :: boolean
+member Kura.Store.host :: Host
+member Kura.Tried.detail :: unknown?
+member Kura.Tried.ok :: boolean
+member Kura.Tried.reason :: Reason?
+member Kura.Tried.slices :: {string}
+member drops.State.host :: Kura.Host
+member gifts.Context.host :: Kura.Host
+member inbox.State.host :: Kura.Host
+member orders.State.host :: Kura.Host
+member receipts.Context.host :: Kura.Host
+member shared.State.host :: Kura.Host
+member transactions.State.host :: Kura.Host
+member transactions.State.plugin :: Kura.Plugin
+type Kura.Host :: table
+type Kura.Moved :: table
+type Kura.NamedStep :: table
+type Kura.Plugin :: table
+type Kura.SaveContext :: table
+type Kura.StepsMode :: "trial" | "decided"
+type Kura.Tried :: table
 value Kura.plugin :: pluginSurface
 value Kura.plugin.BUDGET_FLOOR :: ViewFormat.BUDGET_FLOOR
 value Kura.plugin.RECORD_FORMAT :: RecordFormat.FORMAT
@@ -1149,28 +1176,3 @@ value Kura.plugin.safeRun :: safeRun
 value Kura.plugin.sortedKeys :: sortedKeys
 value Kura.plugin.stampWritten :: stampWritten
 value Kura.plugin.writeRecord :: writeRecord
-value Kura.readPagesAsync :: readPagesAsync
-value Kura.serializers :: serializers
-value Kura.serializers.array :: arraySerializer
-value Kura.serializers.bytes :: bytesSerializer
-value Kura.serializers.compact :: compactSerializer
-value Kura.serializers.map :: mapSerializer
-value Kura.serializers.plain :: plainSerializer
-value Kura.serializers.record :: recordSerializer
-value Kura.subjectOf :: subjectOf
-value audit.create :: createAudit
-value audit.createAnalyticsSink :: createAnalyticsSink
-value audit.mapEconomyEvents :: mapEconomyEvents
-value drops.create :: createDrops
-value gamePasses.create :: createGamePasses
-value gifts.create :: createGifts
-value inbox.create :: createInbox
-value inbox.sweepOutboxAsync :: sweepOutboxAsync
-value orders.create :: createOrders
-value playerText.create :: createPlayerText
-value rateLimit.create :: createRateLimit
-value receipts.create :: createReceipts
-value shared.create :: createShared
-value switches.create :: createSwitches
-value transactions.create :: createTransactions
-value transactions.sweepTransactionsAsync :: sweepTransactionsAsync
