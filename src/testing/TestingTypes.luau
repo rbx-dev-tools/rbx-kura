@@ -100,7 +100,8 @@ export type ModuleName = "receipts" | "inbox" | "orders" | "transactions" | "gif
 
 -- One simulated experience: data stores every server shares, and one clock.
 export type MemoryWorld = {
-    -- The services of one more server, with its own job id.
+    -- The services of one more server, with its own job id. Called again with the same id: one
+    -- more instance on that server, sharing its BindToClose and its write window (`serverShareOf`).
     server: (jobId: string) -> ServiceTypes.Services,
     -- The players of a server, which its services carry as their players port: `join` and `leave`
     -- stand for PlayerAdded and PlayerRemoving, so `bindPlayers` runs as in a live server. One
