@@ -4,7 +4,8 @@
 -- Every check comes before the change, so a refusal changes nothing: "Invalid" (a receiver id
 -- that cannot name a record, `host.checkTarget`), "NotLoaded" (the giver has no
 -- session here), "SameRecord", "NoTarget", "NotConfirmed" (value may not leave the record now),
--- what `allow` answers for the transfer's channel (a closed switch). The intent is then one change
+-- what the game's `allow` hooks answer, asked
+-- about the debit of the product's transfer with no arguments and the receiver as counterpart. The intent is then one change
 -- of a zone, and the save is the game's forced save (`saveAsync`), with its limit per record (E6):
 -- "SaveFailed" when it did not land or was refused by that limit, "SaveUnknown", "NotOwned". The
 -- intent stays in memory whatever the save answered, and the next save carries it.
@@ -41,7 +42,7 @@ local function prepareGift(
     elseif not host.canMoveValue(session) then
         return { ok = false, reason = "NotConfirmed" }
     end
-    local closed: Kura.Reason? = host.allow(session, product.transfer.channel)
+    local closed: Kura.Reason? = host.allow(session, product.transfer.debit, to)
     if closed ~= nil then
         return { ok = false, reason = closed }
     end

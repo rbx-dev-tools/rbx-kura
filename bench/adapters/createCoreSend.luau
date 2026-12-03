@@ -8,7 +8,6 @@
 -- A send is accepted when its `Pending` is past the refusals, which settle it at once as failed
 -- with nothing changed: the debit is then in the source, and the delivery is the module's.
 local AdapterTypes = require("./AdapterTypes")
-local CoreAdapterFormat = require("./CoreAdapterFormat")
 local CoreAdapterTypes = require("./CoreAdapterTypes")
 local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
@@ -31,7 +30,6 @@ local function createCoreSend(
             name = name,
             debit = debit,
             credit = credit,
-            channel = CoreAdapterFormat.CHANNELS[name],
         })
     end
 

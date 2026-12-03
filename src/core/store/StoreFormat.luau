@@ -8,9 +8,7 @@ local PLUGIN_HOOKS: { [string]: boolean } = {
     resolveOnLoad = true,
     moveBlocked = true,
     changeBlocked = true,
-    allow = true,
     beforeClose = true,
-    switchOn = true,
 }
 table.freeze(PLUGIN_HOOKS)
 

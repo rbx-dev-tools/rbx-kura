@@ -7,7 +7,7 @@
 -- are. Yields. True once the key is written.
 local KuraTypes = require("../../src/KuraTypes")
 local NamingTypes = require("../../src/core/naming/NamingTypes")
-local SwitchFormat = require("../../modules/switches/SwitchFormat")
+local RolloutFormat = require("./RolloutFormat")
 local WorldTypes = require("../sim/WorldTypes")
 local asTable = require("../../src/libraries/asTable")
 local buildName = require("../../src/core/naming/buildName")
@@ -18,7 +18,7 @@ local function rollOutCore(
     build: KuraTypes.Store,
     back: KuraTypes.Store?
 ): boolean
-    local switchStore = buildName(naming, SwitchFormat.STORE_KIND, nil, false).store
+    local switchStore = buildName(naming, RolloutFormat.STORE_KIND, nil, false).store
     local changes: { [string]: boolean } = {}
     for _, pair in build.schema() do
         changes[pair.switch] = back == nil
@@ -28,7 +28,7 @@ local function rollOutCore(
             changes[pair.switch] = true
         end
     end
-    server.getDataStore(switchStore):UpdateAsync(SwitchFormat.KEY, function(old: unknown): unknown
+    server.getDataStore(switchStore):UpdateAsync(RolloutFormat.KEY, function(old: unknown): unknown
         local switches: { [unknown]: unknown } = table.clone(asTable(old) or {})
         for name, on in changes do
             switches[name] = on

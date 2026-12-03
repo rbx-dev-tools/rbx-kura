@@ -63,7 +63,5 @@ return table.freeze({
     -- How many times a deposit that cancelled on a cached value is sent again at once, after the
     -- fresh read that contradicted the cancel (design 6.5).
     DEPOSIT_CONFIRM_TRIES = 3,
-    -- The switch a transfer belongs to when its declaration names none (design 11.6).
-    DEFAULT_CHANNEL = "gifts",
     TRANSIENT_REASONS = TRANSIENT_REASONS,
 })

@@ -94,7 +94,6 @@ local function registerTransactions(
         decisionStore = decisionStore,
         raise = host.services.report.fail,
         limits = {
-            channel = given.channel or TransactionFormat.CHANNEL,
             abortSeconds = given.abortSeconds or TransactionFormat.ABORT_SECONDS,
             outcomesKept = given.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
             maxParticipants = given.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,

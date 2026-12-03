@@ -1982,6 +1982,9 @@ game's own (`DecisionStore`: `update`, `remove`, `read`).
 
 ### 11.5 Audit events (A4, I2, I5)
 
+**Removed 04/12**, outside the library's job: this section is history. A game closes a feature
+with an `allow` hook, and a two-step rollout takes the option `rolloutSwitch`.
+
 Every operation applied produces one event, in memory, with no request:
 
 ```luau
@@ -2020,6 +2023,9 @@ It now keeps them, and from the shutdown on sends what waits each time a session
 (`host.ended`), before that session's player is gone and before `BindToClose` returns.
 
 ### 11.6 Switches (X1)
+
+**Removed 04/12**, outside the library's job: this section is history. A game closes a feature
+with an `allow` hook, and a two-step rollout takes the option `rolloutSwitch`.
 
 **Store.** One key, `switches`, in a global store named by the naming function for the
 environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
@@ -3265,6 +3271,7 @@ and must be a key of `writes`.
   both keys counts as corrupt.
 
 ## 25. Player text (E11)
+n**Removed 04/12**, outside the library's job: this section is history (text filtering is `TextService`).
 
 A module, `playerText` (`modules/playerText`), since filtering yields. It registers no
 plug-in: it reads no zone and moves no value.

@@ -50,8 +50,12 @@ export type Config = {
     -- the default, writes every slice with its last serializer entry and at its last migration version,
     -- and an older server refuses those records before the lock. "twoStep" writes each slice in the
     -- newest pair of versions whose switch is on, so the previous build reads every record until
-    -- a tool switches the new pairs on; it needs the switches module.
+    -- a tool switches the new pairs on; it needs `rolloutSwitch`.
     rollout: ControlTypes.Rollout?,
+    -- With `rollout = "twoStep"`, whether the pair of versions named `name` (the field `switch` of
+    -- `store.schema()`) is switched on, from wherever the game keeps it (ConfigService). Nil while
+    -- the game cannot tell: a save then keeps the pair it would have written. Never yields.
+    rolloutSwitch: ((name: string) -> boolean?)?,
     -- The share of the request budgets left to the game's own requests, from 0 to under 1 (E3).
     -- 0.5 by default. The library keeps its writes within the rest: when that is short, the
     -- periodic saves wait, up to twice their period, and `saveAsync` answers `Failed`.

@@ -119,7 +119,6 @@ return function(spec: SpecTypes.Spec)
             {
                 "src/core/session/moveRefusal.luau",
                 "src/core/session/reservationOf.luau",
-                "src/core/store/createHost.luau",
             }
         do
             expect.truthy(string.find(read(path), "ReasonFormat.BLOCK") ~= nil, path)

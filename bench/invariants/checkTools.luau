@@ -1,19 +1,15 @@
--- X5, T6 and X1: what the tools of a library promise, judged on what the game servers did
+-- X5 and T6: what the tools of a library promise, judged on what the game servers did
 -- after a tool reported that it was done.
 --
 -- X5, erasure: a session that was open before the erasure never writes the player's data again.
 -- T6, refund: at rest, the refund is in the profile exactly once when the purchase was granted
 -- before it, never when the purchase is not there, or still waits in the record.
--- X1, switch: once a channel has been off for the bound, no value moves through it. Only moves
--- the library itself carried are judged, since a move the game does by hand knows no switch.
-local InvariantFormat = require("./InvariantFormat")
 local InvariantTypes = require("./InvariantTypes")
 local SimFormat = require("../sim/SimFormat")
 
 local checkTools: InvariantTypes.Check = function(facts, report)
     local erasedAt: { [number]: number } = {}
     local sessionSince: { [string]: number } = {}
-    local offSince: { [string]: number } = {}
 
     local function violate(
         id: string,
@@ -34,10 +30,6 @@ local checkTools: InvariantTypes.Check = function(facts, report)
         local done = event.kind == "tool" and event.result == "done"
         if done and user and event.id == "erase" then
             erasedAt[user] = event.seq
-        elseif done and event.id == "switchOff" and event.detail then
-            offSince[event.detail] = event.t
-        elseif done and event.id == "switchOn" and event.detail then
-            offSince[event.detail] = nil
         elseif done and user and event.id == "refund" and event.detail then
             -- Judged at rest, below.
             continue
@@ -45,25 +37,6 @@ local checkTools: InvariantTypes.Check = function(facts, report)
             sessionSince[`{server}/{user}`] = event.seq
         elseif user and server and event.kind == "sessionEnd" then
             sessionSince[`{server}/{user}`] = nil
-        end
-
-        local moved = (event.kind == "giftEnd" or event.kind == "tradeEnd") and event.result == "done"
-        moved = moved or (InvariantFormat.OUTFLOWS[event.kind] == true and event.result == "sent")
-        local channel = event.detail
-        if
-            moved
-            and channel
-            and offSince[channel]
-            and event.t > offSince[channel] + InvariantFormat.SWITCH_BOUND_SECONDS
-        then
-            violate(
-                "X1",
-                "value moved through a channel that had been switched off",
-                event,
-                server,
-                user,
-                `{event.kind} {event.id or ""}, {string.format("%.1f", event.t - offSince[channel])} s after {channel} was turned off`
-            )
         end
 
         local commit = facts.commitAt[event.seq]

@@ -20,7 +20,6 @@ export type StageTools = {
     restore: (userId: number) -> boolean,
     -- Capability `repair`: puts a fixed record in place of a corrupt one (I4).
     repair: (userId: number) -> boolean,
-    setSwitch: (channel: string, on: boolean) -> boolean,
     -- Turns on the switches of the newest pair of versions of `build` (capability `twoStep`), or,
     -- with `back`, rolls `build` back to that build. Recorded as the tool `rollOut` or `rollBack`,
     -- with the pair `serializer<c>.v<m>` that `build` writes newest.

@@ -31,6 +31,7 @@ local function createNode(
         name = name,
         server = server,
         core = core,
+        store = store,
         signals = store.signals,
         inbox = inbox,
         drops = drops,

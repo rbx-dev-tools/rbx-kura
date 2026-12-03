@@ -52,7 +52,7 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(measure.status ~= "failed", `{measure.name}: {measure.reading}`)
             expect.truthy(#measure.reading > 0 and #measure.fake > 0, "a reading and what the fake does")
         end
-        expect.equal(#output.measures, 14)
+        expect.equal(#output.measures, 13)
         expect.equal(byName.experienceBudget.status, "skipped")
         expect.equal(byName.messagingAfterFreeze.status, "skipped")
         expect.equal(byName.updateReadsCache.status, "measured", "the outside writer was seen")
@@ -62,7 +62,6 @@ return function(spec: SpecTypes.Spec)
                 and string.find(byName.keyInfoInTransform.reading, "CreatedTime kept", 1, true) ~= nil,
             byName.keyInfoInTransform.reading
         )
-        expect.equal(byName.filterAbsentAuthor.status, "measured", "the fake filter answers")
         expect.equal(byName.closedThreadResumed.status, "measured")
         expect.equal(byName.savePathLargeRecord.status, "measured")
         expect.truthy(

@@ -5,9 +5,6 @@ name = "kura/workspace"
 version = "0.1.0"
 target = "roblox"
 
-[workspace."kura/audit"]
-roblox = "modules/audit"
-
 [workspace."kura/drops"]
 roblox = "modules/drops"
 
@@ -23,20 +20,11 @@ roblox = "src"
 [workspace."kura/orders"]
 roblox = "modules/orders"
 
-[workspace."kura/player_text"]
-roblox = "modules/playerText"
-
-[workspace."kura/rate_limit"]
-roblox = "modules/rateLimit"
-
 [workspace."kura/receipts"]
 roblox = "modules/receipts"
 
 [workspace."kura/shared"]
 roblox = "modules/shared"
-
-[workspace."kura/switches"]
-roblox = "modules/switches"
 
 [workspace."kura/transactions"]
 roblox = "modules/transactions"

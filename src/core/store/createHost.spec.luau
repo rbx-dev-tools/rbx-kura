@@ -55,20 +55,20 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#events, 2, "a refused operation tells nobody")
     end)
 
-    spec.test("a plug-in blocks moves of value and the channels with its own reason", function(expect)
+    spec.test("a plug-in blocks moves of value, and the host asks the hooks of the game", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        local readOnly, gifts = false, true
+        local readOnly, open = false, true
         hostOf(game.store).register({
-            name = "spec-switches",
+            name = "spec-block",
             zones = {},
             moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
                 return if readOnly then "Closed" else nil
             end,
-            allow = function(_: Session, channel: string): KuraTypes.BlockReason?
-                return if channel == "gifts" and not gifts then "Closed" else nil
-            end,
         })
+        game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
+            return if request.args == nil and not open then "Closed" else nil
+        end)
         game.store.loadAsync(USER)
         local host = hostOf(game.store)
         local session = sessionOf(game.store)
@@ -81,10 +81,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(game.store.saveAsync(USER), "Saved", "saves continue")
         readOnly = false
         expect.truthy(game.store.apply(USER, game.spend, 5).ok)
-        expect.equal(host.allow(session, "gifts"), nil)
-        gifts = false
-        expect.equal(host.allow(session, "gifts"), "Closed")
-        expect.equal(host.allow(session, "shop"), nil)
+        expect.equal(host.allow(session, "Coins.spend", "player/u2345678901"), nil)
+        open = false
+        expect.equal(host.allow(session, "Coins.spend", "player/u2345678901"), "Closed")
+        expect.equal(host.allow(session, "Coins.unknown", "player/u2345678901"), nil)
     end)
 
     spec.test(

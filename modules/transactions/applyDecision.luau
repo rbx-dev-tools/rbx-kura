@@ -10,7 +10,7 @@
 -- keeps every slice before it tells anyone, so that snapshot holds all the steps, and the ask.
 --
 -- The steps of a committed transaction are applied as decided (`host.steps`, "decided"): no
--- plug-in is asked whether value may leave, a read-only switch included, because that move was
+-- plug-in is asked whether value may leave, a block of moves included, because that move was
 -- decided at the prepare. The reservation kept every other change away from their slices since,
 -- and still does while they run: the core lets the steps of this plug-in through its own
 -- reservation, and nothing else, so a listener told of a step cannot change a reserved slice.

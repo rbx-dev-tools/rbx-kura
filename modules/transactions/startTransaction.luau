@@ -45,11 +45,8 @@ local function startTransaction(state: TransactionTypes.State, steps: { Kura.Ope
         if session == nil then
             return refuse("NotLoaded", record)
         end
-        local closed: Kura.Reason? = host.allow(session, state.limits.channel)
         local stored = readZone(host.zone(session, TransactionFormat.ZONE))
-        if closed ~= nil then
-            return refuse(closed, record)
-        elseif not host.canMoveValue(session) then
+        if not host.canMoveValue(session) then
             return refuse("NotConfirmed", record)
         elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then
             -- One transaction at a time per record.

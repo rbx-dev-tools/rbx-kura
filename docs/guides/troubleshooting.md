@@ -73,7 +73,7 @@ settings step 1 reads "settng", which is not a declared slice
 ## 4. An unknown option or field
 
 ```text
-createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, kinds, maxBytes, mode, renewSeconds, replayCheck, rollout, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
+createStore: "freezeValue" is not an option; known here: budgetReserve, debug, detectYields, doubleRun, freezeValues, freshOnJoin, kinds, maxBytes, mode, renewSeconds, replayCheck, rollout, rolloutSwitch, services, storage, storeName, storeNames, strictUpdates, unknownSlices, validateEveryWrite, viewReadsPerMinute, writes
 ```
 
 A typo never keeps a default silently: the declaration raises and lists the names it knows. The same check covers slices and operations. A misspelt `key` reads like this, since the slice then has no key:
@@ -133,7 +133,7 @@ The same answers for one player only, for a moment, are normal: the load is unde
 an update of slice "coins" lowers the valuable "coins": value leaves through an operation
 ```
 
-In Studio and in tests this raises. In production the update is applied and counted, so test it. Spending is a [named operation](../concepts/operations.md), like `spend` in [the recipes](recipes.md#the-setup), which the library can guard, count and audit.
+In Studio and in tests this raises. In production the update is applied and counted, so test it. Spending is a [named operation](../concepts/operations.md), like `spend` in [the recipes](recipes.md#the-setup), which the library can guard and count.
 
 ## 8. An operation that is not pure
 
@@ -166,7 +166,7 @@ end
 the plug-in "receipts" must register before any record is loaded
 ```
 
-Receipts, transfers, drops, trades, audit and switches take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayersAsync`, as in [the start order above](#6-nobody-loads-the-players).
+Receipts, transfers, drops and trades take part in every load and save, so each is created before the first player is loaded: create the modules right after the instance, with no wait before `bindPlayersAsync`, as in [the start order above](#6-nobody-loads-the-players).
 
 ## 10. The data stores cannot be reached
 

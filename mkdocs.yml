@@ -169,9 +169,6 @@ nav:
       - Orders, holds and refunds: modules/orders.md
       - Shared data (guilds, counters): modules/shared.md
       - Trades: modules/trades.md
-      - Audit and switches: modules/audit-and-switches.md
-      - Player text: modules/player-text.md
-      - Rate limit: modules/rate-limit.md
       - What is guaranteed: guarantees.md
       - Compared with ProfileStore: comparison.md
       - Internals: internals.md

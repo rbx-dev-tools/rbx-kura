@@ -1,6 +1,6 @@
 -- The capabilities of the adapter of the core (docs/bench.md, "The adapter interface"): the
--- `unlocked` mode moves no value, and the switches and the audit run with the modules only.
-local function coreCapabilities(unlocked: boolean, modulesOn: boolean): { [string]: boolean }
+-- `unlocked` mode moves no value.
+local function coreCapabilities(unlocked: boolean): { [string]: boolean }
     if unlocked then
         return { schema = true, view = true }
     end
@@ -23,8 +23,6 @@ local function coreCapabilities(unlocked: boolean, modulesOn: boolean): { [strin
         repair = true,
         shared = true,
         freshOnJoin = true,
-        switches = modulesOn,
-        audit = modulesOn,
     }
 end
 

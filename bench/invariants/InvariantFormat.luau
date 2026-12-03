@@ -50,27 +50,17 @@ local METRICS: { InvariantTypes.MetricFold } = {
     { name = "serverWriteShare", fold = "max", into = "maxServerWriteShare" },
     { name = "throttled", fold = "sum", into = "throttled" },
 }
--- The operations of the test game that bring coins into a record, for the audit.
-local SOURCES: { [string]: boolean } = {
-    earn = true,
-    grantPurchase = true,
-    giftCredit = true,
-}
-
 return table.freeze({
     OUTFLOWS = OUTFLOWS,
     REFUSALS = REFUSALS,
-    SOURCES = SOURCES,
     METRICS = table.freeze(METRICS),
     -- The span the library's writes are counted over against its allowance (E3), and what a
     -- minute of commits may hold more than a minute of sends: the writes of two more seconds.
     RESERVE_WINDOW_SECONDS = 60,
     RESERVE_WINDOW_SLACK = 2 / 60,
-    -- How long after a switch was turned off its channel may still let value through (X1). The
-    -- design polls the switches every 30 seconds; the bench allows twice that.
-    SWITCH_BOUND_SECONDS = 60,
-    -- How long a bug that creates value may go unseen by the audit (I3): a day.
-    AUDIT_DELAY_SECONDS = 86400,
+    -- How long after the newest pair was switched off a server may still write it (S3): the
+    -- rollout key is polled every 30 seconds, and the bench allows twice that.
+    ROLLOUT_BOUND_SECONDS = 60,
     -- How long the server a player was teleported to may take to load their record (E9): the
     -- source released it before it sent the player, so the load finds it free. A load that waits
     -- for a release or a takeover takes longer than this.

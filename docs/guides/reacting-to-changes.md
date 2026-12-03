@@ -99,8 +99,6 @@ A game turns it on with one call, before any player is loaded: `createCooldown(s
     store.apply(1234567890, wave, nil) -- 6 seconds after the first: { ok = true, ... }
     ```
 
-The [Rate limit](../modules/rate-limit.md) module is the same idea packaged, with a bucket of tokens instead of a delay.
-
 ## Cleaning up
 
 What you keep per player must go when their session ends. `store.observe` calls your function for every player held, now and later, and calls what it returns when that session ends. In the cooldown above:

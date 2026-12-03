@@ -1,6 +1,6 @@
 -- Why value may not move out of a record now, or nil when it may (requirements P2, A9): the server
 -- is closing or the local lease is not confirmed (`leaseRefusal`), or a plug-in blocks moves for
--- its own reason (`moveBlocked`): a switch, a pending transaction, a support hold (design 7.3).
+-- its own reason (`moveBlocked`): a pending transaction, a support hold (design 7.3).
 -- `slice` asks for one slice; nil asks for the record as a whole.
 --
 -- Computed at the call, like the lease. A plug-in that throws or yields here blocks the move: the

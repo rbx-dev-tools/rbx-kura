@@ -243,7 +243,7 @@ local coins = store.slice<<Coins>>({
 
 - **Spending is refused while the server is unsure it still holds the player**, for example for a moment while a save has not landed or the player is changing server. The call answers `NotConfirmed` and nothing changes. This is what stops a gift from copying coins when two servers disagree for a moment. Earning is never refused.
 - **A plain `update` that lowers the coins is an error** in Studio and in tests (in a live game it is applied and reported). Coins leave through an operation, which has a name the logs can show.
-- **The audit module counts them**: every operation reports how many coins it moved and the balance after, under the name `coins`.
+- **`signals.applied` reports them**: every operation tells how many coins it moved and the balance after, under the name `coins`.
 
 The one rule: put in `valuables` what a player can spend, trade or lose, and nothing else. A setting or a quest flag stays out. The sword stays out too: this game never takes it from a player. Once your game lets players sell, trade or lose items, give the inventory its own valuable. A valuable gives a number (an amount, like coins) or a set of ids (unique items, such as numbered pets). `<<Coins>>` names the type of the slice, so `data` is typed in those functions. `valuables` adds nothing to the key: the stored coins stay `{ "balance": 20 }`. It only changes what the library checks.
 

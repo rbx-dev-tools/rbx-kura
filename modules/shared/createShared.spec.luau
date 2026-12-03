@@ -126,6 +126,21 @@ return function(spec: SpecTypes.Spec)
         expect.truthy(guild ~= nil and table.isfrozen(guild), "frozen")
     end)
 
+    spec.test("a game's allow hook refuses a deposit and a withdrawal before they leave", function(expect)
+        local world = createMemoryWorld()
+        local a = start(world, "a")
+        expect.truthy(a.game.store.loadAsync(ALICE).ok)
+        expect.truthy(a.game.store.apply(ALICE, a.game.earn, 10).ok)
+        a.game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
+            return if request.origin == "debit" then "Closed" else nil
+        end)
+        local deposit = a.guilds.applyFor(ALICE, "g1", a.deposit, 5).result()
+        local withdraw = a.guilds.applyFor(ALICE, "g1", a.withdraw, 5).result()
+        expect.equal(deposit and not deposit.ok and deposit.reason, "Closed")
+        expect.equal(withdraw and not withdraw.ok and withdraw.reason, "Closed")
+        expect.equal(a.game.balance(ALICE), 10)
+    end)
+
     spec.test("a deposit the shared value refuses gives the coins back", function(expect)
         local world = createMemoryWorld()
         local a = start(world, "job-a")

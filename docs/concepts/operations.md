@@ -213,21 +213,21 @@ A plain `update` is enough for most changes: `settings.update(player.UserId, fun
 |---|---|---|
 | Written | at the call, any function | declared once, with a name |
 | May lower coins or drop an item (a [valuable](../getting-started.md#declare-what-has-value)) | no: an error in Studio and tests; in a live game applied and reported | yes, while [value can move](moving-value.md) |
-| Seen by the audit and analytics | no | yes, with its name and what moved |
+| Seen by `signals.applied` | no | yes, with its name and what moved |
 | Waits | never | never |
 
-The name is what lets the library measure what moved (coins, items) before and after, refuse a move of value while the server is unsure it still holds the player, and report each change with its name to the [audit module](../modules/audit-and-switches.md). Gifts and trades are pairs or lists of operations, carried by the modules.
+The name is what lets the library measure what moved (coins, items) before and after, refuse a move of value while the server is unsure it still holds the player, and report each change with its name to the `applied` signal. Gifts and trades are pairs or lists of operations, carried by the modules.
 
 ## A rule in your game
 
-A rule that applies to many operations (a shop closed by a switch, an anti-cheat check, a log line) is a hook on the store, not a change to each operation:
+A rule that applies to many operations (a closed shop, an anti-cheat check, a log line) is a hook on the store, not a change to each operation:
 
 - **`store.allow(hook)`** is asked before every operation and every plain update. It returns `nil` to let the change through, or a [reason](../reference/reasons.md) to refuse it: nothing changes, and the caller gets `{ ok = false, reason = ... }`. `coins.allow(hook)` is asked only about the coins.
 - **`store.signals.applied`** fires after every operation that changed something, with its name, the player, and what moved under each valuable name.
 
 <!-- example: reacting/shopRules.rules -->
 ```luau
--- A switch of your game: while it is false, the shop sells nothing.
+-- A flag of your game: while it is false, the shop sells nothing.
 local shop = { open = true }
 
 -- Asked before every operation and every plain update of the store.
@@ -265,6 +265,25 @@ What to know about hooks:
 - **A gift arriving, the grant of a purchase and a support order cannot be refused**: the hooks see them with `request.mandatory = true`, and the answer is ignored, since refusing them could only lose what was already paid or sent. Stop value where it leaves instead: at the sender, or at the shop.
 
 The request a hook sees: `id` (the player), `slice` (its key), `operation` (the name, `nil` for a plain update), `args`, `counterpart` (the other player of a gift), and `origin` (`"game"` for your own calls, `"debit"` when a module sends value away, `"restore"` when an item goes back to its owner). More examples are in [Reacting to changes](../guides/reacting-to-changes.md).
+
+## Turning a feature off
+
+An `allow` hook that answers `"Closed"` turns a feature off while the game runs. Read your own live setting inside it:
+
+<!-- example: reacting/turnOffTrades -->
+```luau
+-- The operations your trades are made of.
+local tradeOperations = { ["Bag.take"] = true, ["Bag.receive"] = true }
+
+store.allow(function(request)
+    if request.operation ~= nil and tradeOperations[request.operation] and not isOpen() then
+        return "Closed"
+    end
+    return nil
+end)
+```
+
+The hook is asked about every debit a module makes (a gift sent, a deposit, a drop, a pick-up, each step of a trade, a shared operation), with `origin = "debit"` and the operation name, so name a feature's operations apart to close it alone. A purchase is never refused: stop prompting it instead.
 
 ## Saving Roblox types (Vector3, CFrame, Color3...)
 

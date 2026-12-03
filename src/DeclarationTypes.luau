@@ -66,8 +66,8 @@ export type RetiredSliceDefinition = {
 }
 
 -- The newest pair of versions of each slice of a build, by key (design 30.5): the length of its
--- serializer list and of its migration list, and the switch the tool that rolls the build out turns on
--- once every server runs it, `schema.<slice>.serializer<c>.v<m>`. A retired slice has none: it is never
+-- serializer list and of its migration list, and the name `rolloutSwitch` is asked about, which a game
+-- turns on once every server runs it, `schema.<slice>.serializer<c>.v<m>`. A retired slice has none: it is never
 -- written.
 export type Schema = { [string]: { serializer: number, version: number, switch: string } }
 
@@ -82,7 +82,7 @@ export type SliceDefinition<T> = {
     default: T,
     -- What a player can buy, trade or lose, by name; everything else stays out (A3, I1, design
     -- 35.7). An amount is lowered only through an operation, and a set of ids loses no item but
-    -- through one; each is counted by audit and `applied` under its name, which adds up across
+    -- through one; each is counted by `applied` under its name, which adds up across
     -- slices. Pure, never yields. `data` is typed when the call names the slice's type,
     -- `slice<<T>>(...)`: with no type named, LuauSolverV2 cannot solve the call.
     valuables: { [string]: Valuable<T> }?,

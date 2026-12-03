@@ -79,6 +79,23 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
+    spec.test("a game's allow hook turns drops and pick-ups off", function(expect)
+        runOnStage(1, function(stage)
+            local a = stage.node("A")
+            local sword = start(stage, a)
+            local closed = true
+            a.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
+                return if closed and request.origin == "debit" then "Closed" else nil
+            end)
+            expect.equal(reason(a.drops.drop(1001, a.items, sword, { id = sword })), "Closed")
+            closed = false
+            expect.truthy(stage.drop(a, 1001, sword), "dropped")
+            closed = true
+            expect.equal(reason(a.drops.pickUp(1002, sword).result()), "Closed")
+            expect.equal(a.drops.onGround(), { [sword] = 1001 }, "still on the ground")
+        end)
+    end)
+
     spec.test("a pick-up is a transfer from the dropper to the picker", function(expect)
         local sword = ""
         local seq = 0

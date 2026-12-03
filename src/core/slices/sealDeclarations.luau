@@ -15,7 +15,7 @@
 --   `wallet step 1 moves into a slice that declares amounts, and declares no totals`
 --
 -- then the cycle of the graph of every step (`orderSteps`), and last `rollout = "twoStep"` with no
--- switches module registered: `rollout "twoStep" needs the switches module, which turns on the
+-- `rolloutSwitch`: `rollout "twoStep" needs the option rolloutSwitch, which turns on the
 -- pairs a build writes` (design 30.5). A retired source is read after its last step with the
 -- label "retired" (or after one of its own labels); the removal of its data plays the part of the
 -- step that drops what moved. What the caller does with a failure is its own: a raise in Studio
@@ -134,7 +134,7 @@ local function sealDeclarations(registry: SliceTypes.Registry, by: string): stri
         problem = cycle
     end
     if problem == nil and registry.rollout == "twoStep" and registry.switchOn == nil then
-        problem = `rollout "twoStep" needs the switches module, which turns on the pairs a build writes`
+        problem = `rollout "twoStep" needs the option rolloutSwitch, which turns on the pairs a build writes`
     end
     registry.seal = { problem = problem, reported = false, order = order, reads = reads, renamedFrom = renamedFrom }
     return problem

@@ -2,7 +2,7 @@
 -- whole profile with SetAsync every 30 seconds and on leave, keeps no lock, and starts from the
 -- template when the read fails. It exists to prove that the invariant checker bites: it must
 -- violate P1, T1 and E5. Its "transaction" is two writes one after the other, and the variant
--- `modules` adds transfers, an audit and tools of the same making (see `NaiveTypes`).
+-- `modules` adds transfers and tools of the same making (see `NaiveTypes`).
 local AdapterTypes = require("./AdapterTypes")
 local DataStoreTypes = require("../fakes/DataStoreTypes")
 local GameTypes = require("../game/GameTypes")
@@ -28,11 +28,10 @@ local NAMES: { [NaiveTypes.Variant]: string } = {
 local function createNaiveAdapter(variant: NaiveTypes.Variant): AdapterTypes.Adapter
     local modules = variant == "modules"
 
-    local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
+    local function boot(server: WorldTypes.Server, _: AdapterTypes.BootOptions): AdapterTypes.Library
         local store: DataStoreTypes.DataStore = server.getDataStore(STORE)
         local held: { [AdapterTypes.Session]: NaiveTypes.Held } = {}
         local byUser: { [number]: NaiveTypes.Held } = {}
-        local audit = options.audit
 
         local function load(userId: number, hooks: AdapterTypes.SessionHooks): (AdapterTypes.Session?, string?)
             local key = tostring(userId)
@@ -71,12 +70,8 @@ local function createNaiveAdapter(variant: NaiveTypes.Variant): AdapterTypes.Ada
                 end,
                 apply = function(name: string, args: GameTypes.OperationArgs): boolean
                     local operation = gameOperations[name]
-                    local before = data.coins
                     if operation == nil or not operation(data, args) then
                         return false
-                    end
-                    if audit ~= nil then
-                        audit({ userId = userId, operation = name, coins = data.coins - before })
                     end
                     return true
                 end,
@@ -158,10 +153,8 @@ local function createNaiveAdapter(variant: NaiveTypes.Variant): AdapterTypes.Ada
         capabilities = {
             transactions = variant ~= "plain",
             transfers = modules,
-            audit = modules,
             erasure = modules,
             refunds = modules,
-            switches = modules,
             naming = modules,
             sweep = modules,
         },

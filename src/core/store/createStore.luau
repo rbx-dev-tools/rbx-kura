@@ -41,6 +41,7 @@ local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
 local findReconcileTrap = require("../slices/findReconcileTrap")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
+local guardSwitch = require("../slices/guardSwitch")
 local modeTransforms = require("../session/modeTransforms")
 local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
@@ -102,6 +103,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             encodeJson = if services.json then services.json.encode else nil,
             detectYields = settings.detectYields,
             rollout = settings.rollout,
+            switchOn = guardSwitch(config.rolloutSwitch, settings.detectYields, services.report.warn),
             unknownSlices = settings.unknownSlices,
         },
         operations = {},

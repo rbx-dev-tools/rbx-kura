@@ -63,17 +63,6 @@ local function createGame(
     server.spawn(function()
         context.library = adapter.boot(server, {
             build = build,
-            audit = if adapter.capabilities.audit
-                then function(event: AdapterTypes.AuditEvent)
-                    history.record({
-                        kind = "audit",
-                        server = server.name,
-                        user = event.userId,
-                        id = event.operation,
-                        amount = event.coins,
-                    })
-                end
-                else nil,
         })
     end)
 

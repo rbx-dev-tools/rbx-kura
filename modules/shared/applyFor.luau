@@ -6,7 +6,8 @@
 --
 -- Refused at once, nothing changed: "NotLoaded", "NotConfirmed" (an operation with `take` while
 -- value may not leave), "Closing", "Limited" (`maxIntents` waiting), "Invalid" (arguments a data
--- store refuses), or what `take` answered.
+-- store refuses), what `take` answered, or, for an operation that only gives, what the
+-- game's `allow` hooks answer about `give`.
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
 local askSave = require("./askSave")
@@ -55,6 +56,14 @@ local function applyFor(
             return refused("Invalid", problem)
         end
         carried = deepCopy(args)
+    end
+    local give = declared.give
+    if declared.take == nil and give ~= nil then
+        -- What only gives to the player applies nothing now, and the give cannot be refused later.
+        local closed: Kura.Reason? = host.allow(session, give, `{state.zone}/{sharedId}`)
+        if closed ~= nil then
+            return refused(closed)
+        end
     end
     if declared.take ~= nil then
         local moved = host.apply(session, declared.take, carried, `{state.zone}/{sharedId}`, "debit")

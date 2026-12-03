@@ -1,5 +1,5 @@
 -- The name a record goes by between records, "<kind>/<key>": what a transfer writes as its source
--- and its target, and what an audit event names (design 4.1). It holds no store name, so it reads
+-- and its target, and what an `applied` event names (design 4.1). It holds no store name, so it reads
 -- the same in every environment; `locateRecord` is its inverse. A slot or a member record goes by
 -- its id (`idOf`), which already has that shape and names its player (N7).
 local NamingFormat = require("./NamingFormat")

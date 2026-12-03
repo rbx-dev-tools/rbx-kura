@@ -1,9 +1,9 @@
--- The switches of a two-step rollout cannot be read on one server (requirements S3, X1, design
--- 30.5): its reads of the switch key fail for two to five minutes, longer than the two minutes
--- after which every switch is closed, and the pair of the new build is switched on meanwhile. That
--- server keeps the pair it last wrote and refuses every move of value until a read succeeds; the
--- others write the new pair once they see it. No write may go out in a pair above the newest one
--- switched on, and the old build never meets a record it cannot read before that pair is on.
+-- The rollout key of a two-step deployment cannot be read on one server (requirement S3, design
+-- 30.5): its reads fail for two to five minutes, longer than the two minutes after which its
+-- `rolloutSwitch` answers nil, and the pair of the new build is switched on meanwhile. That server
+-- keeps the pair it last wrote until a read succeeds; the others write the new pair once they see
+-- it. No write may go out in a pair above the newest one switched on, and the old build never meets
+-- a record it cannot read before that pair is on.
 local GameTypes = require("../../game/GameTypes")
 local ScenarioTypes = require("../ScenarioTypes")
 local createBuild = require("../../game/createBuild")
@@ -38,11 +38,11 @@ local function play(stage: ScenarioTypes.Stage, names: { string }, count: number
 end
 
 local scenario: ScenarioTypes.Scenario = {
-    name = "switchesUnreadable",
-    summary = "During a two-step rollout one server of the new build cannot read the switches for two to "
-        .. "five minutes, while the pair of the new build is switched on: it keeps the pair it wrote and "
-        .. "lets no value move until it reads them again.",
-    proves = { "S3", "X1" },
+    name = "rolloutUnreadable",
+    summary = "During a two-step rollout one server of the new build cannot read the rollout key for two to "
+        .. "five minutes, while the pair of the new build is switched on: it keeps the pair it wrote until it "
+        .. "reads the key again.",
+    proves = { "S3" },
     needs = { "twoStep" },
     lossless = false,
     run = function(stage)
@@ -58,8 +58,8 @@ local scenario: ScenarioTypes.Scenario = {
         stage.sleep(stage.random.range(30, 90))
         play(stage, { "A", "B1", "B2" }, 6)
 
-        -- B1 can no longer read the switch key; the others still can.
-        local restore = stage.world.faults.add({ kind = "error", server = "B1", key = "switches" })
+        -- B1 can no longer read the rollout key; the others still can.
+        local restore = stage.world.faults.add({ kind = "error", server = "B1", key = "rollout" })
         local outage = stage.random.range(130, 300)
         local before = stage.random.range(10, outage - 10)
         stage.sleep(before)

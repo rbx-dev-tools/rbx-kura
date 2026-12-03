@@ -27,7 +27,7 @@ return function(store: Kura.Store, log: (line: string) -> ())
     })
 
     --- piece rules
-    -- A switch of your game: while it is false, the shop sells nothing.
+    -- A flag of your game: while it is false, the shop sells nothing.
     local shop = { open = true }
 
     -- Asked before every operation and every plain update of the store.

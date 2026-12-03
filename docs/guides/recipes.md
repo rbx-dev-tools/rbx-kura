@@ -161,7 +161,7 @@ end
 
 ### Perks granted and taken back
 
-A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
+A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so `signals.applied` and `changed` see each one:
 
 <!-- example: recipes/perks -->
 ```luau
@@ -181,7 +181,7 @@ return function(store: Kura.Store)
             return data, nil
         end,
     })
-    -- Taken back by an admin, a refund or the end of an event: an operation too, so the audit
+    -- Taken back by an admin, a refund or the end of an event: an operation too, so `applied`
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",
@@ -313,7 +313,7 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 ```luau
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
-        name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
+        name = "Admin.giveCoins", -- named, so the order names it and `applied` shows it
         run = function(data, amount: number)
             data.balance += amount
             return data, data.balance

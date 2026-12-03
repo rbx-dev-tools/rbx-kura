@@ -52,13 +52,13 @@ The core of the library only knows how to hold, change and save a player's data 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 400, "nodeSpacing": 30, "rankSpacing": 60}}}%%
 flowchart LR
-    R["A rule<br/>(anti-cheat, rate limit, logs)"] --> H["The hooks:<br/>allow, before a change<br/>applied, after a change"]
-    M["A module<br/>(Receipts,<br/>Transfers, Trades, Audit)"] --> P["The module points:<br/>load, save, after a save,<br/>value moving, shutdown"]
+    R["A rule<br/>(anti-cheat, cooldown, logs)"] --> H["The hooks:<br/>allow, before a change<br/>applied, after a change"]
+    M["A module<br/>(Receipts,<br/>Transfers, Trades)"] --> P["The module points:<br/>load, save, after a save,<br/>value moving, shutdown"]
     H --> C["The core:<br/>holds and saves<br/>the player's data"]
     P --> C
 ```
 
-- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines ([Reacting to changes](../guides/reacting-to-changes.md)); the package `rateLimit` (`modules/rateLimit`) is such a rule, packaged.
+- **A rule** refuses or watches a change, and saves nothing. `allow` is asked before a change and may refuse it; `applied` hears every change after it happened. You write a rule in your game in a few lines ([Reacting to changes](../guides/reacting-to-changes.md)).
 - **A module** is needed when something must be saved **in the same write** as the change: the purchase id beside the coins it granted, so a crash between two writes can never grant a purchase twice. The module owns a zone of the record and the core calls it at fixed points. The official modules cover purchases, gifts and trades; a module your game never turns on costs nothing and leaves no field in the record.
 
 | | A rule | A module |
@@ -292,7 +292,7 @@ sequenceDiagram
     L-->>R: returns when all ended (25 s max)
 ```
 
-**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The game is told at once, by `signals.closing` (and `store.closing()` answers true), so it stops opening a shop or a trade; its `beforeSave` hooks get the reason `"Shutdown"` with the last save. The modules are told next (an audit flushes its last batch). Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
+**What happens.** The closing mark is final: from here every load answers `Closing`, and every move of value is refused with `Closing`. The game is told at once, by `signals.closing` (and `store.closing()` answers true), so it stops opening a shop or a trade; its `beforeSave` hooks get the reason `"Shutdown"` with the last save. The modules are told next. Then every session is released as in section 4, all at once, including loads still running and releases already on their way. Every call and every wait is cut to what is left of 25 seconds, so the callback returns before Roblox stops waiting.
 
 #### An announced restart (`ServerRestartScheduled`)
 

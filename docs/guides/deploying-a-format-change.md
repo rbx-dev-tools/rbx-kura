@@ -6,7 +6,7 @@ There are two ways, and the first needs nothing from you.
 
 | | The default (`atOnce`) | Two steps (`twoStep`) |
 |---|---|---|
-| You write | the migration step | the step, its way back (`down`), the switches module, and one admin command |
+| You write | the migration step | the step, its way back (`down`), and a `rolloutSwitch` over your live settings |
 | An old server meets newer data | turns the player away: they rejoin | loads it normally |
 | Use it | before release, and for most updates | a released game where a player must never be turned away |
 
@@ -76,13 +76,18 @@ Nothing is lost at any moment: a server never writes over data it does not under
 
 ## Two steps: old servers keep reading
 
-With `rollout = "twoStep"`, build 2 **reads** the new format at once but keeps **writing** the old one, until you say every server runs build 2. An old server then never sees data it does not understand, and a rollback loses nothing. Each step gives the way back, `down`, and the instance needs the [switches module](../modules/audit-and-switches.md#switches):
+With `rollout = "twoStep"`, build 2 **reads** the new format at once but keeps **writing** the old one, until you say every server runs build 2. An old server then never sees data it does not understand, and a rollback loses nothing. Each step gives the way back, `down`, and the instance needs [`rolloutSwitch`](../reference/options.md#rollout), a function that says which formats are switched on:
 
 <!-- example: rollout/twoStepGame -->
 ```luau
-local store = Kura.createStore({ storeName = "mygame", rollout = "twoStep" })
--- Before any player is loaded: the switches say which pair of versions each slice is saved in.
-Switches.create(store)
+local store = Kura.createStore({
+        storeName = "mygame",
+        rollout = "twoStep",
+        -- Whether a pair of versions is on, from your live settings. Never yields.
+        rolloutSwitch = function(name: string): boolean?
+                return pairsOn[name] == true
+        end,
+})
 
 -- The format of version 0, as the build before this one saved it.
 type InventoryV0 = { gold: number? }
@@ -112,7 +117,7 @@ local inventory = store.slice<<Inventory>>({
     { "data": { "inventory": { "gold": 6 } }, "meta": {} }
     ```
 
-=== "Stored once you ran the admin command"
+=== "Stored once you switched the new format on"
 
     ```json
     { "data": { "inventory": { "coins": 6 } }, "meta": { "versions": { "inventory": 1 } } }
@@ -122,41 +127,23 @@ local inventory = store.slice<<Inventory>>({
 
 | When | What happens | What the player sees |
 |---|---|---|
-| Once, beforehand | `twoStep` and the switches are in the live build, and you ran the admin command below on it. | Nothing. |
+| Once, beforehand | `twoStep` is in the live build, and its pairs are switched on. | Nothing. |
 | You publish build 2 | Build 2 loads either format, and saves the old one through `down`. | Nothing, on any server. |
 | They move to a build 1 server | It reads what build 2 saved, as its own. | Nothing. |
-| Every server runs build 2: you run the admin command | Within 30 seconds every server saves the new format. | Nothing. |
+| Every server runs build 2: you switch its pairs on | Every server saves the new format once its `rolloutSwitch` says so. | Nothing. |
 | You publish build 3 | It starts again at "You publish". | Nothing. |
 
-After the command, a rollback to build 1 turns away the players saved since, as the default does: run it only once you will not roll back.
+After that, a rollback to build 1 turns away the players saved since, as the default does: run it only once you will not roll back.
 
-### The admin command
+### Switching a format on
 
-`store.schema()` gives the newest format of every slice of the build it runs in, with the name of its switch, so the command needs no list of its own. Run it from an admin command on a server of the new build:
-
-<!-- example: rollout/switchOnBuild -->
-```luau
--- Run once every server of the universe runs this build, from an admin command on one of them.
-local isStudio = game:GetService("RunService"):IsStudio()
--- The same `storeName` as your `createStore`.
-local name = Kura.buildName({ storeName = "mygame" }, "switches", nil, isStudio)
-game:GetService("DataStoreService"):GetDataStore(name.store):UpdateAsync("switches", function(old)
-    -- The other switches stay as they are: this adds the pairs of this build.
-    local switches: { [string]: boolean } = if type(old) == "table" then table.clone(old) else {}
-    for _, pair in store.schema() do
-        switches[pair.switch] = true -- "schema.inventory.serializer0.v1"
-    end
-    return switches
-end)
-```
-
-The switches are read every 30 seconds. A server that cannot read them keeps writing what it wrote last, so a stale read never moves a slice to a newer format.
+`store.schema()` gives the newest format of every slice of the build it runs in, with the name of its pair in the field `switch`: those are the names your `rolloutSwitch` must answer `true` for. While it answers `nil` (your settings are not loaded yet), a server keeps writing what it wrote last, so a missing answer never moves a slice to a newer format.
 
 ### How it works
 
-Each slice is stored in a **pair of versions**: the entry of its serializer list that encoded it, and the number of migration steps its value went through. A build's newest pair is the length of both lists. Each pair has a switch, `schema.<slice>.serializer<c>.v<m>`. With `twoStep`, a save writes each slice in the newest pair whose switch is on: it runs the `down` of each step from the newest version back to that pair, on a copy, then that pair's serializer entry. When no switch of the slice is on, or the newest pair's is, it writes the newest pair.
+Each slice is stored in a **pair of versions**: the entry of its serializer list that encoded it, and the number of migration steps its value went through. A build's newest pair is the length of both lists. Each pair has a name, `schema.<slice>.serializer<c>.v<m>`. With `twoStep`, a save writes each slice in the newest pair whose switch is on: it runs the `down` of each step from the newest version back to that pair, on a copy, then that pair's serializer entry. When no switch of the slice is on, or the newest pair's is, it writes the newest pair.
 
-Without the switches module, `twoStep` raises at the first load in Studio, and every load is refused on a live server. A `down` that raises makes that save write the newest pair instead: it warns and counts `slices.down.failed`, and the save is never lost.
+Without `rolloutSwitch`, `twoStep` raises at the first load in Studio, and every load is refused on a live server. A `down` that raises makes that save write the newest pair instead: it warns and counts `slices.down.failed`, and the save is never lost.
 
 ### What cannot go in two steps
 

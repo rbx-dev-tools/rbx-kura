@@ -68,10 +68,6 @@ The packages and the folder each module is in:
 | `kura/orders` | `modules/orders` | core |
 | `kura/transactions` | `modules/transactions` | core |
 | `kura/shared` | `modules/shared` | core |
-| `kura/audit` | `modules/audit` | core |
-| `kura/switches` | `modules/switches` | core |
-| `kura/player_text` | `modules/playerText` | core |
-| `kura/rate_limit` | `modules/rateLimit` | core |
 
 What pesde does here, measured on pesde 0.7.6:
 

@@ -9,6 +9,6 @@ return table.freeze({
     COUNT_SENT = "gifts.sent",
     -- A receipt of a gift product with no receiver chosen: not granted, the platform asks again.
     COUNT_NO_INTENT = "gifts.refused.noIntent",
-    -- A receipt whose send the inbox refused (a closed switch, a full outbox...).
+    -- A receipt whose send the inbox refused (a closed feature, a full outbox...).
     COUNT_SEND_REFUSED = "gifts.refused.send",
 })

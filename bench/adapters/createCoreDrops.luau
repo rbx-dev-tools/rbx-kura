@@ -37,7 +37,6 @@ local function createCoreDrops(
             name = CoreAdapterFormat.PICK_UP_TRANSFER,
             debit = named(operations, "takeDropped"),
             credit = named(operations, "addItem"),
-            channel = CoreAdapterFormat.CHANNELS.pickUp,
         }),
     })
 

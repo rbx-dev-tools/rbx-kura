@@ -97,6 +97,7 @@ local FIELDS: { [ControlTypes.Scope]: { [string]: boolean } } = {
         storeNames = true,
         kinds = true,
         services = true,
+        rolloutSwitch = true,
     },
     slice = {
         key = true,
@@ -154,7 +155,7 @@ local ROWS: { ControlTypes.Row } = {
     },
     { row = "Size limit, `maxBytes` (E7)", kind = "options", options = { "maxBytes" } },
     {
-        row = "Modules (receipts, inbox, orders, transactions, audit, switches)",
+        row = "Modules (receipts, inbox, orders, transactions)",
         kind = "elsewhere",
         where = "a `create<Module>(store)` call per module",
     },

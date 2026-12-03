@@ -8,6 +8,9 @@ What changes for a game that uses the library. The requirements have their own c
 ### Removed
 
 - The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
+- The modules `kura/rate_limit`, `kura/player_text`, `kura/audit` and `kura/switches`, the
+  `channel` of transfers and transactions, and `Kura.internal.findRobloxEngine`: close a feature
+  with `store.allow`; `rollout = "twoStep"` now takes the option `rolloutSwitch`.
 - `store.host` leaves `Store`, and `Kura.plugin` is renamed `Kura.internal`, whose `hostOf(store)`
   gives the modules of this repository the host. Both stay outside the 1.0 promise.
 

@@ -9,6 +9,8 @@
 -- every history digest stayed but those of `naive-modules`, the one adapter here with a sweep,
 -- whose runs now go on past `rest`; its verdicts changed only by what the pass and the T1 of a
 -- vanished item add (a debit its reload drops from the outbox, T3; items, T1).
+-- The history digests of `naive-modules` were taken again when the audit left the bench: its
+-- events are no longer recorded; every verdict digest stayed.
 --
 -- `lune run bench -- fingerprint --seeds 40 --adapter <name>` gives the same digests for every
 -- seed, to compare a whole sweep before and after.
@@ -31,11 +33,10 @@ local CASES: { string } = {
     "profilestore unboundedList 1 cache 7f7189990f73d090 2b4e8c28516163ab",
     "profilestore refusedString 2 cache 1e95914691f8a7a1 bc98cc1bd64a345c",
     "profilestore changeOfServer 1 nocache 4c0e267d18a1c610 ef0a5fce2d4c9e0f",
-    "naive-modules transactionInterleaved 1 cache 485f77e4cbbd0cb8 720d234984eb4b85",
-    "naive-modules floodedInbox 2 cache 5b985a0624503ae4 14e1094073526ac8",
-    "naive-modules refusedString 1 cache 4e4289c32a3e3957 2f1380dcdda65ad3",
-    "naive-modules conservationAudit 1 cache c153c15095a2c400 5d95070b2d34e162",
-    "naive-modules erasureWhileConnected 2 cache add36bf74e284620 e4a53c4dd9f90205",
+    "naive-modules transactionInterleaved 1 cache ae02706a6895a10b 720d234984eb4b85",
+    "naive-modules floodedInbox 2 cache 8ca972beb0a6fa29 14e1094073526ac8",
+    "naive-modules refusedString 1 cache b31400b6e7875437 2f1380dcdda65ad3",
+    "naive-modules erasureWhileConnected 2 cache bdbea328fcc92f80 e4a53c4dd9f90205",
     "naive frozenServer 4 cache a1325a04f3c92369 2386e99fd92d2da2",
     "naive giftThenCrash 1 cache d5ab23e4dcce1844 99cabe65913d417c",
     "naive-transact sameItemTwoTrades 5 cache d0dff4edab91c7e5 8778691186d3dead",

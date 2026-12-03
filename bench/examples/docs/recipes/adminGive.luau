@@ -5,7 +5,7 @@ local Orders = require("../../../../modules/orders")
 --- page
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
-        name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
+        name = "Admin.giveCoins", -- named, so the order names it and `applied` shows it
         run = function(data, amount: number)
             data.balance += amount
             return data, data.balance

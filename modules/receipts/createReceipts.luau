@@ -21,8 +21,8 @@
 --
 -- The purchase id and the grant go in the same write, and the answer is PurchaseGranted only
 -- after that write is `Saved`: the pattern is ProfileStore's (MadStudio), made safe by an awaited
--- save as in Scribe (ericplane). The shop closes with the channel `shop` of the core's `allow`,
--- which the switches module answers (X1).
+-- save as in Scribe (ericplane).
+-- A grant is never refused by an `allow` hook: a purchase is mandatory.
 local Kura = require("./roblox_packages/Kura")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")

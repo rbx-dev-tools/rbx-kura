@@ -32,7 +32,7 @@ end)
   data store of the instance named by the naming function, `<storeName>.decisions`.
   `config.decisions` takes a store of the game's own instead.
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
-  reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, the reason of a closed switch,
+  reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, what an `allow` hook of the game answers,
   the refusal of an operation (`Refused` with its detail), `Invalid`.
 - In version 1 **every record of a transaction is held by the server that runs it** (requirement
   T2). Value that must cross servers goes through the inbox.
@@ -54,7 +54,7 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 |---|---|---|
 | 0. Local | Every participant is held, its value free to move, with no transaction, and its steps are accepted on its memory in a **trial** that changes nothing (`host.steps`, `"trial"`). The slices the steps touch are reserved: from here until the steps are in memory, or the abort is known, nothing else changes them. | `startTransaction`, `reserves` |
 | 1. Prepare | For each participant in turn: the next write of its session is asked to store the future state beside the data, and that write is sent. Prepared means: a saved write, after which the key holds the pending state. | `prepareParticipant`, `mergeTransaction` |
-| 2. Decide | Commit only when every prepare was saved and every participant is still held with its value free to move, the switch on, no shutdown, and the abort timeout not passed; abort otherwise. One compare and set on the decision key; a key that holds a decision keeps it. | `commitRefusal`, `awaitDecision`, `decide`, `decideTransform` |
+| 2. Decide | Commit only when every prepare was saved and every participant is still held with its value free to move, no shutdown, and the abort timeout not passed; abort otherwise. One compare and set on the decision key; a key that holds a decision keeps it. | `commitRefusal`, `awaitDecision`, `decide`, `decideTransform` |
 | 3. Resolve | The decision read is the argument of the resolve of each participant. In memory, for every participant in one step: committed asks the next write to record `applied`, then applies the steps as decided (`host.steps`, `"decided"`, for the module's own plug-in), all or nothing, and takes the ask back if they are refused; aborted asks the next write to record `aborted`. The reservation ends there. Then one write per participant, which removes the pending state and records the outcome. A participant whose release began before the decision is asked nothing: the decision is noted, an abort frees its slices, and its next owner resolves it. | `resolveInMemory`, `applyDecision`, `resolveParticipant`, `mergeTransaction` |
 | 4. Report | From what the resolve writes found or recorded in the participants: `done` when every one was saved with `applied`, `failed` when every one was saved with `aborted`, `unresolved` otherwise. | `settleSave`, `runTransaction` |
 | 5. Finish | The decision key is removed when the coordinator saw every participant resolved; a participant resolved by anyone else is acknowledged in the key, and whoever completes the set removes it. | `finishDecision`, `acknowledgeTransform` |
@@ -73,9 +73,9 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 | A retry, or a late copy, applies at most once (E2) | `mergeTransaction` refuses a prepare for a transaction the key holds an outcome of; `resolveInMemory` applies the steps once per hold; a resolve asked again finds the outcome recorded and changes nothing. The revision check of write 2 refuses late copies before any of this. |
 | The result is what the keys hold (T2, A6) | `settleSave` reads the outcome from what a saved write of the participant left in its key: the zone its transform saw merged with its snapshot when the call wrote, the zone it saw and nothing else when the core answered `Saved` without writing (`SaveContext.written`). The decision the coordinator read is never reported. |
 | One transaction at a time per record (T2) | `startTransaction` refuses `Busy` while a hold or a stored pending state exists; `mergeTransaction` refuses a prepare while another is pending. |
-| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a read-only switch) stops them. The other slices keep working. |
+| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a support hold) stops them. The other slices keep working. |
 | The steps and their resolution are one write (E2) | `applyDecision` asks for the resolution before it runs the steps, and the core keeps every slice before it tells a listener: a snapshot taken while the steps run, by a listener that starts a save, holds all the steps and the ask. A key never holds the steps in its data with the transaction still pending, which its next owner would apply a second time. |
-| Only the module runs decided steps (X1) | The core accepts `"decided"` for one registered plug-in and only on slices that plug-in reserves at that instant (`NotReserved` otherwise). `host` is public: without this, any game code moved value past a read-only switch by asking. |
+| Only the module runs decided steps (X1) | The core accepts `"decided"` for one registered plug-in and only on slices that plug-in reserves at that instant (`NotReserved` otherwise). `host` is public: without this, any game code moved value past a block of moves by asking. |
 | What a collector holds is not lost to a trade (A5) | The reservation ends when the steps are in memory, not when a saved write resolved them, so the save that releases a player who leaves right after a trade collects the traded slices. Before the decision, the release waits for the reserved slice up to one renewal period, while it keeps 10 s for its write; an abort frees it at once. |
 | A pending state is never dropped unresolved (T2) | `mergeTransaction` puts back a stored pending state exactly as the key held it, also one this build cannot read; `resolveLoad` then fails the load, so a record is never served, or written over, with the lock of a transaction lifted and no abort in its decision key. |
 | A credit made meanwhile is kept (T1, T3) | A credit to a reserved slice is refused with `Busy` until the resolution: an operation of the game tries again, a transfer waits in the inbox, which counts `Busy` among the refusals that pass. And the future state is the list of steps, applied by name to the slices as they are at the resolve, not a value that would replace them. |
@@ -92,7 +92,7 @@ it, and are in the core with their specs:
 
 | In the core | Why the module needs it |
 |---|---|
-| `host.steps(session, steps, mode, counterpart, by)`: named operations on the memory of one session, all or nothing, with the slices touched. `"trial"` keeps nothing; `"decided"` keeps the steps without asking the plug-ins whether value may leave, for the plug-in `by` and on slices it reserves only. Every slice is kept before a listener is told. | Step 0 must know that the steps are accepted without changing memory, and a participant with several steps must not be resolved in part. At the resolve of a committed transaction the move was decided at the prepare: a switch closed since must not leave one side applied alone. The core lets the module's steps through the module's own reservation, so the module never lifts it while they run. |
+| `host.steps(session, steps, mode, counterpart, by)`: named operations on the memory of one session, all or nothing, with the slices touched. `"trial"` keeps nothing; `"decided"` keeps the steps without asking the plug-ins whether value may leave, for the plug-in `by` and on slices it reserves only. Every slice is kept before a listener is told. | Step 0 must know that the steps are accepted without changing memory, and a participant with several steps must not be resolved in part. At the resolve of a committed transaction the move was decided at the prepare: a block set since must not leave one side applied alone. The core lets the module's steps through the module's own reservation, so the module never lifts it while they run. |
 | `Plugin.changeBlocked(session, slice)`, asked by every update, every operation and every `beforeSave` collector; `host.supports(hook)`. One that throws answers `PluginFailed`. | A reservation that only stopped moves of value let ordinary game code make a committed step refuse (an item marked as dropped): one side of the trade applied alone, and every later load of the other record failing. **The module refuses a core that does not ask the hook** (`createTransactions` raises). |
 | A release that waits for a reserved slice its collectors feed, and collects in a later try what the first had to skip (design 7.2). | The save that releases is the last call of the collectors. |
 | `loadAsync(id, cancelled, "quiet")` (design 7.5). | The `open` of the sweep must never ask a holder for its record. |
@@ -164,7 +164,7 @@ requirements.
     steps. All or nothing is kept; what those collectors held for that one slice is lost, and
     counted (`collect.reserved`). The window is the one call that writes the commit.
 
-Not built: the per-player rate limit of E6 (it will answer through `allow`), and a two-server
+Not built: a two-server
 transaction (out of version 1).
 
 ## Proof
@@ -178,8 +178,8 @@ untouched and the slices reserved until the decision, for a credit and for a cha
 value as for a debit; every refusal of step 0; a prepare that fails, and one that lands and
 raises; a coordinator that dies after its prepares, and one that dies at its commit; a resolve
 that is not saved; a decision store that cannot be reached, for a while and past the abort
-timeout; a load that cannot decide; an acquisition with no lease yet; the switch and the
-shutdown; a read-only switch turned on after the commit, on the coordinator and on the server
+timeout; a load that cannot decide; an acquisition with no lease yet; a closed feature and the
+shutdown; a block of moves turned on after the commit, on the coordinator and on the server
 that loads the record next; the sweep, with dead and with live holders.
 
 On one server of a memory world (`createTransactionBench`), where a spec calls one function with
@@ -373,7 +373,7 @@ fails without it:
 | What it found | What changed | Spec |
 |---|---|---|
 | A slice stayed reserved until a saved write resolved the trade, and the save that releases skipped its collectors for good: lost for a player who leaves right after a trade | The reservation ends when the steps are in memory or the abort is known (`reserves`); a release waits for a reserved slice its collectors feed, up to one renewal period and while it keeps 10 s for its write, and a later try collects what the first skipped (`awaitCollectable`, `saveSession`) | `reserves.spec`, `releaseSession.spec` |
-| `"decided"` was open to any caller of the public host: value moved past a read-only switch | Accepted only for the registered plug-in passed as `by`, on slices it reserves; only its own `changeBlocked` is skipped | `trySteps.spec` |
+| `"decided"` was open to any caller of the public host: value moved past a block of moves | Accepted only for the registered plug-in passed as `by`, on slices it reserves; only its own `changeBlocked` is skipped | `trySteps.spec` |
 | The reservation was lifted while the listeners of the steps ran, and a second step on a slice wrote over a listener's change | The reservation stands during the steps; every slice is kept before a listener is told | `applySteps.spec`, `applyDecision.spec` |
 | The sweep read the owner, then called the plain load: a holder that renewed in between was asked for its record | The quiet load of the core: no request, and the takeover decided inside write 1 | `acquireTransform.spec`, `loadSession.spec` |
 | The report of a transaction that cannot be applied lost the stack `trySteps` kept | The detail of the refusal is in the warning | `applyDecision.spec` |

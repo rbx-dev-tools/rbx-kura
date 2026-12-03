@@ -20,23 +20,13 @@ local FRIEND = 1234567891
 local GIFT = 601
 
 return function(spec: SpecTypes.Spec)
-    spec.test("the channel `shop` closes the shop", function(expect)
+    spec.test("an allow hook never refuses the grant of a purchase", function(expect)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
-        local open = false
-        Kura.internal.hostOf(a.store).register({
-            name = "spec-switches",
-            zones = {},
-            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
-                return if channel == "shop" and not open then "Closed" else nil
-            end,
-        })
+        a.store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
+            return "Closed"
+        end)
         a.load(USER)
-        expect.equal(a.receipts.processAsync(bench.receipt("r1")), "NotProcessedYet")
-        expect.equal(a.saves(), 0)
-        local held = a.wallet(USER)
-        expect.equal(held and held.coins, 0, "nothing was granted")
-        open = true
         expect.equal(a.receipts.processAsync(bench.receipt("r1")), "PurchaseGranted")
     end)
 

@@ -1,6 +1,4 @@
--- Types of the bench of the modules: the manual ports their specs run on, and the benches of the
--- audit, the receipts and the transactions over the memory world of the core's `testing/`.
-local AuditTypes = require("../../modules/audit/AuditTypes")
+-- Types of the bench of the modules: the benches of the receipts and the transactions over the memory world of the core's `testing/`.
 local KuraTypes = require("../../src/KuraTypes")
 local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
@@ -11,50 +9,6 @@ type MemoryWorld = TestingTypes.MemoryWorld
 
 -- What a seeded story does to the next write of a key: nothing special, or one of the faults above.
 export type StoryFault = FailWhen | "none"
-
--- Clocks, tasks and a report with a manual time, for the specs of the modules (`createManualPorts`).
-export type ManualPorts = {
-    clocks: {
-        clock: () -> number,
-        time: () -> number,
-    },
-    tasks: {
-        spawn: (fn: () -> ()) -> (),
-        delay: (seconds: number, fn: () -> ()) -> () -> (),
-        wait: (seconds: number) -> number,
-        resume: (waiter: thread, arrived: boolean) -> (),
-    },
-    report: {
-        warn: (message: string) -> (),
-        count: (name: string, amount: number) -> (),
-    },
-    -- Lets `seconds` pass and runs what was waiting, in the order of the times it waited for.
-    advance: (seconds: number) -> (),
-    -- Moves one clock alone, as a freeze or a correction of the wall clock does.
-    jump: (which: "clock" | "time", seconds: number) -> (),
-    now: () -> number,
-    warnings: { string },
-    counts: { [string]: number },
-    errors: { string },
-}
-
--- How the sink answers: at once, after `seconds`, by raising, or never.
-export type AuditBenchMode = "ok" | "slow" | "raise" | "hang"
-
-export type AuditBench = {
-    ports: ManualPorts,
-    audit: AuditTypes.Audit,
-    plugin: KuraTypes.Plugin,
-    -- The batches the sink received, landed or not, and those it answered for.
-    received: { AuditTypes.Batch },
-    landed: { AuditTypes.Batch },
-    sink: (mode: AuditBenchMode, seconds: number?) -> (),
-    -- Applies an operation, as the core's `applied` signal tells it.
-    apply: (id: number, coins: number) -> (),
-    listening: () -> boolean,
-    -- Tells the audit that a session ended, as the core does after its release.
-    endSession: () -> (),
-}
 
 -- The data of the test record: coins, and how many times each purchase was granted.
 export type ReceiptWallet = { coins: number, grants: { [string]: number } }

@@ -129,7 +129,6 @@ export type Run = {
 }
 
 export type Limits = {
-    channel: string,
     abortSeconds: number,
     outcomesKept: number,
     maxParticipants: number,
@@ -159,8 +158,6 @@ export type Config = {
     -- The name of the built-in decision store, chosen by the game and used as is (N3), with the
     -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`.
     storeName: string?,
-    -- The switch that closes transactions (X1). "trades" when absent.
-    channel: string?,
     abortSeconds: number?,
     outcomesKept: number?,
     maxParticipants: number?,
