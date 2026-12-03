@@ -48,7 +48,10 @@ local function formatTradeSweep(summaries: { TradeTypes.Summary }, host: string)
         end
     end
     table.insert(lines, "")
-    table.insert(lines, "Counters of the modules, worlds created and purchases, over all seeds of the runs with `ours`:")
+    table.insert(
+        lines,
+        "Counters of the modules, worlds created and purchases, over all seeds of the runs with `ours`:"
+    )
     table.insert(lines, "")
     local counters: { [string]: number } = {}
     local refused: { [string]: number } = {}
