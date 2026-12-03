@@ -60,11 +60,9 @@ local function sweepOutboxAsync(
         local target = locate(entry.to)
         if stopped[entry.to] or target == nil then
             waiting += 1
-        elseif budgetIsLow(services) then
-            -- A write that can wait (E3): left for the next sweep while the budget is low.
-            stopped[entry.to] = true
-            waiting += 1
-        elseif deposit(services, target, entry, limits) == "Delivered" then
+        elseif not budgetIsLow(services) and deposit(services, target, entry, limits) == "Delivered" then
+            -- A write that can wait (E3): while the budget is low it is left for the next sweep,
+            -- like an entry whose deposit did not land.
             delivered += 1
         else
             stopped[entry.to] = true
