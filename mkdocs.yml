@@ -153,6 +153,7 @@ nav:
       - Testing and resetting: guides/studio-and-testing.md
       - Deploying a format change: guides/deploying-a-format-change.md
       - Recipes: guides/recipes.md
+      - Support tools: guides/support-tools.md
       - Reacting to changes: guides/reacting-to-changes.md
       - The example game: guides/example-game.md
       - Troubleshooting: guides/troubleshooting.md

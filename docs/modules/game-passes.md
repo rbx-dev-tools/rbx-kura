@@ -33,21 +33,28 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `passes.active(userId, "vip")` | `true` while the player bought the pass or is trying it for free; never yields |
-| `passes.status(userId, "vip")` | `"Trial"` during a free trial, `"Owned"` once bought, `"None"`, or `"Unknown"` while the check has not answered |
-| `passes.refreshAsync(userId)`, after a purchase | the statuses of every pass, checked again |
+=== "Answer"
+
+    ```lua
+    passes.active(userId, "vip")  --> true while the player bought the pass or is trying it for free; never yields
+    passes.status(userId, "vip")  --> "Trial" during a free trial, "Owned" once bought, "None",
+    --                                or "Unknown" while the check has not answered
+    passes.refreshAsync(userId)   -- after a purchase: the statuses of every pass, checked again
+    ```
 
 The player's record during a trial, then after they bought the pass:
 
-```json
-{ "data": {}, "meta": {} }
-```
+=== "Stored before"
 
-```json
-{ "data": {}, "meta": { "passes": { "1234567": true } } }
-```
+    ```json
+    { "data": {}, "meta": {} }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": {}, "meta": { "passes": { "1234567": true } } }
+    ```
 
 A trial writes nothing: what it unlocks is computed again at each load, so a trial that ends while the player is away leaves nothing behind. `meta.passes` holds, by pass id, the passes the record knows were **bought**: the good of such a pass (below) is granted once, in the same write.
 

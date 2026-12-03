@@ -2,6 +2,43 @@
 
 The calls a game uses most, each with a line that says what it does. Every block runs as one server script in the tests of the library. `player` is a Player, `userId` its `UserId`, and `friend` another player. The [getting started](getting-started.md) page builds a game with them step by step.
 
+## The smallest complete game
+
+A whole server Script: load each player, show their coins, earn and spend them.
+
+<!-- example: home/smallestGame -->
+```luau
+local Players = game:GetService("Players")
+local Kura = require(game.ServerStorage.Packages.Kura)
+
+local store = Kura.createStore({ storeName = "mygame" })
+local coins = store.slice({ key = "coins", default = 0 })
+local add = coins.operation({
+    name = "Coins.add",
+    run = function(balance, amount: number) -- nil refuses: nothing changes
+        return if balance + amount >= 0 then balance + amount else nil, nil
+    end,
+})
+
+Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+coins.observe(function(userId, balance) -- each loaded player, then each change
+    local player = Players:GetPlayerByUserId(userId)
+    local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+    stats.Name, stats.Parent = "leaderstats", player
+    local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+    shown.Name, shown.Value, shown.Parent = "Coins", balance, stats
+end)
+
+workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
+    store.apply(player.UserId, add, -50) -- refused while the player has less than 50
+end)
+while task.wait(60) do
+    for _, player in Players:GetPlayers() do
+        store.apply(player.UserId, add, 10)
+    end
+end
+```
+
 ## Declare your data
 
 <!-- example: cheatsheet/calls.setup -->

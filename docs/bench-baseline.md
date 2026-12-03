@@ -107,7 +107,6 @@ limits; none has been checked on real servers yet.
 | placesPublishedApart | none | none | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
 | erasureWhileConnected | P2 x600 (40 seeds) | P2 x219 (36 seeds) | 178.7 / 78.1 | 58.8 / 24.4 | 0.0 / 0.0 | 0.0 / 0.0 |
 | scopedIdPlayer | none | none | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
-| isolatedTester | not applicable: the library has no naming | | | | | |
 | nameVersionChanged | not applicable: the library has no naming | | | | | |
 | soup | I1 x262 (36 seeds), P2 x2265 (35 seeds), T1 x443 (34 seeds), T4 x597 (39 seeds) | I1 x98 (28 seeds), P2 x4034 (39 seeds), T1 x186 (35 seeds), T4 x264 (36 seeds) | 0.0 / 0.0 | 0.0 / 0.0 | 292.1 / 136.8 | 136.6 / 44.7 |
 
@@ -428,7 +427,7 @@ With its modules (`--adapter naive-modules`), every scenario of a module runs an
 breached where the module is naive, in forty seeds of forty unless said: T3 in `replayedDelivery`
 (168 gifts credited twice or lost) and in `lateRedelivery`, T6 in `refund`, X1 in
 `switchOffDuringTrade` (1585 trades through a switch that was off), X5 in
-`erasureWhileConnected`, N4 in `isolatedTester`, N5 in `nameVersionChanged`, I2 in
+`erasureWhileConnected`, N5 in `nameVersionChanged`, I2 in
 `conservationAudit`, T3 in 17 seeds of `floodedInbox`. Three rules are not breached by any
 adapter of the bench and are proved by a spec on a hand-made history instead: A1, I3 and a record
 left prepared for a transaction (T6). The checks bite.

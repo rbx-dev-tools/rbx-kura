@@ -31,17 +31,22 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `switches.get("doubleCoins")` | `false`: the key does not name it, so it takes its default. Never yields |
-| `switches.get("shop")` once the tool below wrote `shop = false`, within 30 seconds | `false`, and `onChanged` was called with `"shop", false` |
-| `switches.get("unknown")`, a name neither the key nor `defaults` sets | `false`: a switch nobody set is off |
+=== "Answer"
+
+    ```lua
+    switches.get("doubleCoins") --> false: the key does not name it, so it takes its default. Never yields
+    -- Once the tool below wrote shop = false, within 30 seconds:
+    switches.get("shop")        --> false, and onChanged was called with "shop", false
+    switches.get("unknown")     --> false: a switch nobody set, neither in the key nor in defaults, is off
+    ```
 
 The switches live in one key, `switches` of the store `mygame.switches`, written by a tool and never by a game server. Each server reads it every 30 seconds. After the tool below, it holds:
 
-```json
-{ "shop": false, "gifts": true, "trades": true }
-```
+=== "Stored after"
+
+    ```json
+    { "shop": false, "gifts": true, "trades": true }
+    ```
 
 To turn a feature off, a tool writes the whole value. In Studio, the command bar will do:
 

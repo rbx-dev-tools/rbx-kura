@@ -54,24 +54,37 @@ A trade is a list of steps, each a [named operation](../concepts/operations.md) 
 
 `trade` answers a `Pending` at once, and never yields:
 
-| You call | It answers |
-|---|---|
-| `trade(1234567890, 1234567891, "sword-9", 30)`, a sword the seller does not have | `status()` is `"failed"` at once, `result()` is `{ ok = false, reason = "Refused", detail = "NotOwned" }`: nothing written anywhere |
-| `trade(1234567890, 1234567891, "sword-1", 30)` | `"pending"`, then `"done"` and `{ ok = true }` once both records are written, usually within a second |
-| a trade whose server lost a session or a write midway | `"unresolved"`: ask `transactions.outcomeAsync(trade.id, { sellerId, buyerId })` later, never undo it yourself |
+=== "Answer"
+
+    ```lua
+    -- A sword the seller does not have: nothing is written anywhere.
+    local refused = trade(1234567890, 1234567891, "sword-9", 30)
+    refused.status() --> "failed", at once
+    refused.result() --> { ok = false, reason = "Refused", detail = "NotOwned" }
+
+    local pending = trade(1234567890, 1234567891, "sword-1", 30)
+    pending.status() --> "pending", then "done" once both records are written, usually within a second
+    pending.result() --> { ok = true }
+    -- A server that lost a session or a write midway: status() is "unresolved". Ask
+    -- transactions.outcomeAsync(trade.id, { sellerId, buyerId }) later, never undo it yourself.
+    ```
 
 The seller's record before and after (the buyer's changes the same way: 100 coins become 70, and `sword-1` arrives):
 
-```json
-{ "data": { "bag": { "coins": 0, "swords": { "sword-1": true } } }, "meta": {} }
-```
+=== "Stored before"
 
-```json
-{
-  "data": { "bag": { "coins": 30, "swords": {} } },
-  "meta": { "tx": { "count": 1, "resolved": { "a.1": { "n": 1, "outcome": "applied" } } } }
-}
-```
+    ```json
+    { "data": { "bag": { "coins": 0, "swords": { "sword-1": true } } }, "meta": {} }
+    ```
+
+=== "Stored after"
+
+    ```json
+    {
+      "data": { "bag": { "coins": 30, "swords": {} } },
+      "meta": { "tx": { "count": 1, "resolved": { "a.1": { "n": 1, "outcome": "applied" } } } }
+    }
+    ```
 
 `meta.tx` remembers the last 20 trades of the record and how each ended, by trade id (`trade.id`, here `a.1`), so a late copy of a step can never apply twice. While a trade runs, it also holds the steps waiting for the decision.
 

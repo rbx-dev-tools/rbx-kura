@@ -17,6 +17,12 @@ requirements or adds to them, the change is listed in
 `requirements.md`, which stays the source of truth. What the implementation changed or left out
 is at the end of that list.
 
+> **Historical.** On 2026-12-03 the markers of the core, the naming manifest and its
+> `acknowledgedReset`, the `testers` override and `createBreaker` were removed or never built
+> ([requirements changelog](requirements.md#changelog)). Where this design still describes them
+> (sections 2, 10, 11.7, 14, 15, 31.7, 32 and 35.2), it records what was decided then, not what the
+> library does.
+
 ## Contents
 
 1. [Principles](#1-principles)
@@ -1373,6 +1379,8 @@ fails the check.
 
 ## 10. Loading a record: schema, migrations, corruption
 
+> **Historical.** `createBreaker`, mentioned here, was never built and is no longer promised.
+
 Version 9 of the requirements changes the serializers and migrations of this section: a serializer list and
 a migration list per slice, one version number of each per slice in the record, and moves between
 slices in the receiving slice ([section 30](#30-serializer-and-migration-lists)). The lists, the numbers and
@@ -2033,6 +2041,8 @@ of its name for the modules, through `allow` (11.1): receipts ask for `shop`, a 
 `gifts` or the channel it declares, and a switch that is off, absent or unreadable refuses it.
 
 ### 11.7 Naming (N1 to N5)
+
+> **Historical.** The manifest, `acknowledgedReset` and the `testers` override described here are removed.
 
 One function builds the store name and the key, and one function reads them back. No other code
 concatenates a name or reads a user id out of a key. Since 2026-12-02 (section 35) the game gives
@@ -4940,6 +4950,8 @@ of a plot on the options page) use it now.
 
 ### 31.7 Once per record (A26)
 
+> **Historical.** The markers of the core are removed: once per player is a field of the game's slice.
+
 `once` names an application for `applied` and the audit, and the core remembers nothing of it.
 The games wanted the other thing: a starter pack, a code, the gains of the first visit, granted
 once in the life of a record, and each kept a slice of hand-made markers for it.
@@ -6219,6 +6231,8 @@ site and the README are titled KuraStore. The repository name and its URLs are l
 coordinator, who renames the repository later.
 
 ### 35.2 One store name, used as is
+
+> **Historical.** The `testers` override and the manifest are removed since.
 
 `storeName` is required and replaces `game`, `dataVersion`, `environment`, `place` and
 `testRun` (11.7). The main store has that name, every other store of the instance derives from it

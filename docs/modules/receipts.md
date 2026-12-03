@@ -45,21 +45,30 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `receipts.processAsync(receiptInfo)`, for the purchase `"a1b2c3"` of `COINS_100` | `"PurchaseGranted"`, once the save that holds the coins and the purchase id is done |
-| the same receipt again (Roblox asks again after a crash or a timeout) | `"PurchaseGranted"`, and grants nothing |
-| a receipt of a buyer who is not on this server, or of a product with no handler | `"NotProcessedYet"`: Roblox asks again later |
+=== "Answer"
+
+    ```lua
+    -- The purchase "a1b2c3" of COINS_100:
+    receipts.processAsync(receiptInfo) --> "PurchaseGranted", once the save with the coins and the id is done
+    -- The same receipt again (Roblox asks again after a crash or a timeout):
+    receipts.processAsync(receiptInfo) --> "PurchaseGranted", and grants nothing
+    -- A buyer who is not on this server, or a product with no handler:
+    receipts.processAsync(receiptInfo) --> "NotProcessedYet": Roblox asks again later
+    ```
 
 The buyer's record before and after, as JSON (the session fields of `meta` left out):
 
-```json
-{ "data": { "coins": { "balance": 0 } }, "meta": {} }
-```
+=== "Stored before"
 
-```json
-{ "data": { "coins": { "balance": 100 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
-```
+    ```json
+    { "data": { "coins": { "balance": 0 } }, "meta": {} }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 100 } }, "meta": { "receipts": { "a1b2c3": 1 } } }
+    ```
 
 `meta.receipts` holds the purchase ids already granted, each with its order of arrival (1, 2, 3...), the last 500 of them. The coins and the id are one change, saved in one write: there is never a moment where one is saved without the other.
 
@@ -227,28 +236,37 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `gifts.prepareAsync(1234567890, 1234567891, GEMS_GIFT)`, before the prompt | `{ ok = true }` once the friend is saved in the buyer's record |
-| the same for a buyer with no session here | `{ ok = false, reason = "NotLoaded" }`, nothing saved, no prompt |
-| `receipts.processAsync(receiptInfo)` for the gift's purchase `"p1"` | `"PurchaseGranted"` once the purchase id and the gift on its way are saved |
+=== "Answer"
+
+    ```lua
+    gifts.prepareAsync(1234567890, 1234567891, GEMS_GIFT) --> { ok = true }, before the prompt,
+    -- once the friend is saved in the buyer's record
+    -- For a buyer with no session here: nothing saved, no prompt.
+    gifts.prepareAsync(1234567890, 1234567891, GEMS_GIFT) --> { ok = false, reason = "NotLoaded" }
+    -- The gift's purchase "p1":
+    receipts.processAsync(receiptInfo) --> "PurchaseGranted" once the id and the gift on its way are saved
+    ```
 
 The buyer's record after `prepareAsync`, then after the purchase (the friend, `1234567891`, gets the gems now if online, or at their next load):
 
-```json
-{ "data": { "gems": { "count": 0 } }, "meta": { "giftIntents": { "1234567890": { "to": 1234567891 } } } }
-```
+=== "Stored before"
 
-```json
-{
-  "data": { "gems": { "count": 0 } },
-  "meta": {
-    "giftIntents": {},
-    "receipts": { "p1": 1 },
-    "sent": { "player/u1234567891": 1800000000001 }
-  }
-}
-```
+    ```json
+    { "data": { "gems": { "count": 0 } }, "meta": { "giftIntents": { "1234567890": { "to": 1234567891 } } } }
+    ```
+
+=== "Stored after"
+
+    ```json
+    {
+      "data": { "gems": { "count": 0 } },
+      "meta": {
+        "giftIntents": {},
+        "receipts": { "p1": 1 },
+        "sent": { "player/u1234567891": 1800000000001 }
+      }
+    }
+    ```
 
 `meta.giftIntents` holds, per gift product, the friend chosen for the next purchase; `meta.sent` is the inbox's count of what this record sent to each other one ([Transfers](transfers.md) shows the friend's side).
 

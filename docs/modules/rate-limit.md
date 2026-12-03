@@ -37,12 +37,14 @@ end
 
 ### What it answers, what it stores
 
-| You call | It answers |
-|---|---|
-| `writeSign(1234567890, "hi")`, three times in a row | `nil` each time: written |
-| `writeSign(1234567890, "hi")` a fourth time, at once | `"Limited"`: refused before the operation runs, nothing changed |
-| the same ten seconds later | `nil`: one token came back |
-| `limit.remaining(1234567890)` | the tokens the player has now, `0` after the burst |
+=== "Answer"
+
+    ```lua
+    writeSign(1234567890, "hi") --> nil: written, three times in a row
+    writeSign(1234567890, "hi") --> a fourth time, at once: "Limited", refused before the operation runs
+    writeSign(1234567890, "hi") --> ten seconds later: nil, one token came back
+    limit.remaining(1234567890) --> the tokens the player has now, 0 after the burst
+    ```
 
 Nothing is stored: the module keeps its counts in the memory of the server, and the record only ever holds what the operations that went through wrote.
 

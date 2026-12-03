@@ -41,49 +41,66 @@ A **transfer** pairs a debit operation on the sender with a credit operation on 
 
 `giveTo` answers a `Pending` at once: `status()` says where the gift is, `result()` the answer once it is settled.
 
-| You call | It answers |
-|---|---|
-| `giveTo(1234567890, 1234567891, 500)` with 100 coins | `status()` is `"failed"` at once, `result()` is `{ ok = false, reason = "Refused", detail = "NotEnough" }`: nothing changed |
-| `giveTo(1234567890, 1234567891, 40)` | `"pending"`: the 40 coins left the sender in memory; then `"done"`, `{ ok = true }`, once the gift is in the receiver's record |
+=== "Answer"
+
+    ```lua
+    -- With 100 coins:
+    local refused = giveTo(1234567890, 1234567891, 500)
+    refused.status() --> "failed", at once: nothing changed
+    refused.result() --> { ok = false, reason = "Refused", detail = "NotEnough" }
+
+    local pending = giveTo(1234567890, 1234567891, 40)
+    pending.status() --> "pending": the 40 coins left the sender in memory, then "done",
+    -- once the gift is in the receiver's record
+    pending.result() --> { ok = true }
+    ```
 
 The sender's record once the debit is saved and while the gift is on its way (`meta.outbox`), then once it was delivered:
 
-```json
-{
-  "data": { "coins": { "balance": 60 } },
-  "meta": {
-    "outbox": {
-      "player/u1234567891#1800000000001": {
-        "operation": "Coins.receive", "args": 40, "after": 0
-      }
-    },
-    "sent": { "player/u1234567891": 1800000000001 }
-  }
-}
-```
+=== "Stored before"
 
-```json
-{ "data": { "coins": { "balance": 60 } }, "meta": { "sent": { "player/u1234567891": 1800000000001 } } }
-```
+    ```json
+    {
+      "data": { "coins": { "balance": 60 } },
+      "meta": {
+        "outbox": {
+          "player/u1234567891#1800000000001": {
+            "operation": "Coins.receive", "args": 40, "after": 0
+          }
+        },
+        "sent": { "player/u1234567891": 1800000000001 }
+      }
+    }
+    ```
+
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 60 } }, "meta": { "sent": { "player/u1234567891": 1800000000001 } } }
+    ```
 
 The receiver is offline: the gift waits in their record (`meta.inbox`), and their next load applies it:
 
-```json
-{
-  "data": {},
-  "meta": {
-    "inbox": {
-      "player/u1234567890#1800000000001": {
-        "operation": "Coins.receive", "args": 40, "after": 0
+=== "Stored before"
+
+    ```json
+    {
+      "data": {},
+      "meta": {
+        "inbox": {
+          "player/u1234567890#1800000000001": {
+            "operation": "Coins.receive", "args": 40, "after": 0
+          }
+        }
       }
     }
-  }
-}
-```
+    ```
 
-```json
-{ "data": { "coins": { "balance": 40 } }, "meta": { "applied": { "player/u1234567890": 1800000000001 } } }
-```
+=== "Stored after"
+
+    ```json
+    { "data": { "coins": { "balance": 40 } }, "meta": { "applied": { "player/u1234567890": 1800000000001 } } }
+    ```
 
 Each gift has a sequence number from its sender. `meta.sent` and `meta.applied` keep, per other record, the last number sent and the last applied, so a gift deposited twice is applied once; `after` is the number of the gift before it from the same sender (0 for the first), so gifts land in the order sent. When the slice names [valuables](../concepts/moving-value.md), as in the fuller example below, an entry also holds `amounts` (`{ "coins": 40 }`) and `uniques` (the ids of unique items): what the debit took, measured by the library, never declared by the caller.
 
