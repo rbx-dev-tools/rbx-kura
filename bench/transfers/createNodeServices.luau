@@ -126,10 +126,11 @@ local function createNodeServices(
             end,
             players = server.playerCount,
         }
-        local window = windows[server]
+        local window: ServiceTypes.WriteWindow? = windows[server]
         if window == nil then
-            window = { sent = {}, pausedUntil = 0 }
-            windows[server] = window
+            local fresh: ServiceTypes.WriteWindow = { sent = {}, pausedUntil = 0 }
+            windows[server] = fresh
+            window = fresh
         end
         services.writes = window
     end

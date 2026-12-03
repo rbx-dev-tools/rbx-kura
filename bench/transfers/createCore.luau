@@ -20,7 +20,8 @@ type Session = KuraTypes.Session
 local function createCore(
     server: WorldTypes.Server,
     world: WorldTypes.World,
-    budget: boolean?
+    budget: boolean?,
+    renewSeconds: number?
 ): (TransferTypes.Core, KuraTypes.Store)
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
@@ -30,6 +31,7 @@ local function createCore(
         storeName = TransferFormat.GAME,
         freezeValues = true,
         strictUpdates = true,
+        renewSeconds = renewSeconds,
     })
     local host = hostOf(store)
     local slices: { [string]: KuraTypes.Slice<unknown> } = {}

@@ -23,6 +23,8 @@ return table.freeze({
     -- The grid of `lune run transactions -- capacity`: players on the server, records it holds.
     CAPACITY_PLAYERS = { 0, 1, 5, 10, 20 },
     CAPACITY_RECORDS = { 5, 10, 20, 30, 50, 75, 100, 150, 200 },
+    -- The records of the grid with `--renew` over 30 s, when each record writes less often.
+    CAPACITY_RECORDS_LONG = { 10, 20, 30, 50, 75, 100, 150, 200, 300, 400 },
     -- How long a naive coordinator keeps trying a save that does not land.
     NAIVE_SAVE_TRIES = 5,
 })

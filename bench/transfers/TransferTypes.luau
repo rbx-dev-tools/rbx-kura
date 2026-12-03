@@ -87,6 +87,8 @@ export type NodeOptions = {
     -- True for a server whose instances read its request budget as on Roblox (the budget port of
     -- `createNodeServices`) and share one write window; without it nothing waits for the budget.
     budget: boolean?,
+    -- The renewal period of its instance (option `renewSeconds`), the default when nil.
+    renewSeconds: number?,
 }
 
 -- What a scenario script works with. It runs as the director thread of the world. Every action

@@ -7,6 +7,7 @@ local KuraTypes = require("../../src/KuraTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
+local TransferTypes = require("../transfers/TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createDecisionStore = require("./createDecisionStore")
 local createNode = require("../transfers/createNode")
@@ -34,7 +35,9 @@ local function createTradeNode(
     options: TradeTypes.NodeOptions?
 ): TradeTypes.Node
     local budget = options and options.budget
-    local base = createNode(world, name, if budget then { budget = true } else nil)
+    local renewSeconds: number? = if options then options.renewSeconds else nil
+    local nodeOptions: TransferTypes.NodeOptions = { budget = budget, renewSeconds = renewSeconds }
+    local base = createNode(world, name, if budget or renewSeconds ~= nil then nodeOptions else nil)
     local core = base.core
     -- What the naive transaction and its sweep use; the module makes its own.
     local decisions = createDecisionStore(base.server, world)
@@ -47,7 +50,9 @@ local function createTradeNode(
     core.collect("bag", keep)
     declareRealm(core)
     core.operation({ name = "Realm.adopt", slice = "realm", run = adopt })
-    local split = if options and options.split then createWorldInstance(base.server, world, budget) else nil
+    local split = if options and options.split
+        then createWorldInstance(base.server, world, budget, renewSeconds)
+        else nil
 
     -- What a spec puts on the server beside the module: a rule of the game, a block of moves.
     local allow, moveBlocked = options and options.allow, options and options.moveBlocked

@@ -32,6 +32,8 @@ export type NodeOptions = {
     split: boolean?,
     -- True for a server whose instances read its request budget (`TransferTypes.NodeOptions`).
     budget: boolean?,
+    -- The renewal period of its instances (option `renewSeconds`), the default when nil.
+    renewSeconds: number?,
 }
 
 -- The second instance of a server that keeps players and worlds apart: the same store name, so
