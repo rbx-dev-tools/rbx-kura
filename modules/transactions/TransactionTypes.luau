@@ -12,13 +12,6 @@ local Kura = require("./roblox_packages/Kura")
 -- Any handle that carries the name of a declared operation: the core's `Operation<A, R>` does.
 export type OperationRef = { name: string }
 
--- The steps of a transaction sorted by the record they change: the participants, in the order
--- of their names, and the steps of each, in the order given.
-export type Grouped = {
-    participants: { string },
-    steps: { [string]: { Kura.NamedStep } },
-}
-
 -- The decision key of each transaction, by transaction id: one store, written by compare and set.
 -- Every call yields and may throw, as the service does.
 export type DecisionStore = {
