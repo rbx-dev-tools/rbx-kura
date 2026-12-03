@@ -8,13 +8,12 @@
 local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
-local ReasonFormat = require("./ReasonFormat")
 local RecordFormat = require("../record/RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local StoreFormat = require("./StoreFormat")
 local applyNamed = require("./applyNamed")
-local askHook = require("../session/askHook")
+local askAllow = require("./askAllow")
 local buildName = require("../naming/buildName")
 local checkTargetId = require("../naming/checkTargetId")
 local claimStoreName = require("../naming/claimStoreName")
@@ -81,12 +80,6 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
                     0
                 )
             end
-        end
-        if plugin.switchOn ~= nil then
-            if context.slices.switchOn ~= nil then
-                error(`the plug-in "{plugin.name}" answers the switches, and another plug-in already does`, 0)
-            end
-            context.slices.switchOn = plugin.switchOn
         end
         table.insert(context.plugins, plugin)
     end
@@ -211,30 +204,22 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").awaitAsync().outcome
         end,
-        allow = function(handle: Handle, channel: string): KuraTypes.BlockReason?
-            for _, plugin in context.plugins do
-                local allow = plugin.allow
-                if allow ~= nil then
-                    -- A hook that throws or yields is reported and refuses nothing it did not decide
-                    -- (A12, A14).
-                    local given: KuraTypes.BlockReason? = nil
-                    local answer = askHook(
-                        context.detectYields,
-                        context.raise,
-                        `allow of the plug-in "{plugin.name}"`,
-                        function(): KuraTypes.Reason?
-                            given = allow(handle, channel)
-                            return given
-                        end,
-                        ReasonFormat.BLOCK
-                    )
-                    if answer.reason ~= nil then
-                        -- What the hook gave, which `askHook` found among its reasons.
-                        return given
-                    end
-                end
+        allow = function(handle: Handle, operation: string, counterpart: string): KuraTypes.Reason?
+            local session = sessionBy(handle)
+            local declared = context.operations[operation]
+            if session == nil or declared == nil or #context.allowHooks == 0 then
+                return nil
             end
-            return nil
+            return askAllow(context, {
+                id = session.id,
+                record = session.handle.record,
+                slice = declared.slice,
+                operation = operation,
+                args = nil,
+                counterpart = counterpart,
+                origin = "debit",
+                mandatory = false,
+            })
         end,
         closing = function(): boolean
             return context.closing

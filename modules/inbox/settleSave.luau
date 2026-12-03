@@ -17,7 +17,7 @@ local raiseCounters = require("./raiseCounters")
 local readCounters = require("./readCounters")
 local sourceOf = require("./sourceOf")
 local wakeSources = require("./wakeSources")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function settleSave(
     state: InboxTypes.State,

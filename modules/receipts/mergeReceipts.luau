@@ -8,8 +8,8 @@
 --
 -- Returns nil for no receipt at all, so a record that never saw a purchase has no zone.
 local Kura = require("./roblox_packages/Kura")
-local keepNewest = Kura.plugin.keepNewest
-local readNumbers = Kura.plugin.readNumbers
+local keepNewest = Kura.internal.keepNewest
+local readNumbers = Kura.internal.readNumbers
 
 local function mergeReceipts(stored: unknown, memory: unknown, kept: number): { [string]: number }?
     local merged = readNumbers(stored)

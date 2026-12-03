@@ -32,7 +32,7 @@ return function(spec: SpecTypes.Spec)
             expect.equal(unreadable, 0, `seed {seed}`)
             expect.equal(judgement.defects, {}, `seed {seed}: the library reported no defect`)
             table.sort(judgement.done)
-            expect.equal(judgement.done, { "A", "B", "C", "D", "E" }, `seed {seed}: every role reached its end`)
+            expect.equal(judgement.done, { "A", "B", "C", "D", "E", "F" }, `seed {seed}: every role reached its end`)
             expect.equal(#judgement.reports, #CoreRunFormat.SCENARIOS)
             for _, report in judgement.reports do
                 local why = table.concat(report.failures, "; ") .. table.concat(report.doubts, "; ")

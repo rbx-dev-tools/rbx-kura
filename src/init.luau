@@ -8,8 +8,8 @@
 --   local store = Kura.createStore({ storeName = "mygame" })
 --   local receipts = Receipts.create(store)
 --
--- This entry loads no module. A module reaches the core through this entry alone: the store, its
--- `host` (design 11.1) and `plugin`, the parts of the core a module builds on. On Roblox the
+-- This entry loads no module. A module reaches the core through this entry alone: the store and
+-- `internal`, the parts of the core a module builds on, its host among them (design 11.1). On Roblox the
 -- library finds the engine itself; a spec passes `services` in the options. What a game's specs
 -- use (the memory world with failure injection, the check of the declarations) is the entry
 -- `testing/`, which `loadTesting()` loads on demand and this file never does at load time.
@@ -147,7 +147,7 @@ export type Signal<T...> = LibraryTypes.Signal<T...>
 export type Gate<T> = LibraryTypes.Gate<T>
 export type Resume = LibraryTypes.Resume
 export type Stamp = LibraryTypes.Stamp
--- A record as stored (design 5), what `plugin.readRecord` answers and `plugin.writeRecord` takes.
+-- A record as stored (design 5), what `internal.readRecord` answers and `internal.writeRecord` takes.
 export type StoredRecord = RecordTypes.Record
 export type RecordProblem = RecordTypes.Problem
 export type RecordWritten = RecordTypes.Written
@@ -191,9 +191,9 @@ return {
     readPagesAsync = readPagesAsync,
     -- Whether a value holds a buffer anywhere, for a slice whose `validate` refuses buffers.
     containsBuffer = containsBuffer,
-    -- What a module builds on beyond the store and its host (design 11.1): the stored record and
-    -- the generic helpers of the core. A game never needs it.
-    plugin = pluginSurface,
+    -- For the modules of this repository, outside the 1.0 promise (design 11.1): the host of a
+    -- store, the stored record and the generic helpers of the core. A game never needs it.
+    internal = pluginSurface,
     -- The entry `testing/` for a game's Lune specs, loaded on demand (A8, A15).
     loadTesting = loadTesting,
 }

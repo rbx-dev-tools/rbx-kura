@@ -26,12 +26,11 @@
 -- and a dropped item stays in its owner's record until a pick-up, a transfer of the same inbox,
 -- moves it (`createCoreDrops`, capability `drops`): the game moves no value by hand on this
 -- adapter. Every server runs the orders module, so the owner of a record applies the orders of the
--- tools, and the game-pass module over the platform's check (`createCorePasses`, capability
--- `passes`). The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
--- restore, the repair of a corrupt record, the sweep of orphan transactions, and the switches of a
--- two-step deployment (a build with `rollout = "twoStep"` runs the switches module,
--- `createCoreSwitches`). Not mapped yet (design 12): the audit, the
--- limits, and the data version of the build in the naming context.
+-- tools. The tools (`createCoreTools`) are the erasure, the refunds and the orders, the
+-- restore, the repair of a corrupt record, the sweep of orphan transactions, and the rollout of a
+-- two-step deployment (a build with `rollout = "twoStep"` reads the pairs a tool switched on,
+-- `createRolloutSwitch`). Not mapped yet (design 12): the data version of the build in the naming
+-- context.
 local AdapterTypes = require("./AdapterTypes")
 local ControlTypes = require("../../src/core/control/ControlTypes")
 local CoreAdapterFormat = require("./CoreAdapterFormat")
@@ -46,15 +45,14 @@ local buildName = require("../../src/core/naming/buildName")
 local coreCapabilities = require("./coreCapabilities")
 local createBenchServices = require("./createBenchServices")
 local createCoreModules = require("./createCoreModules")
-local createCorePasses = require("./createCorePasses")
 local createCoreRecords = require("./createCoreRecords")
 local createCoreRecordsLayout = require("./createCoreRecordsLayout")
 local createCoreShared = require("./createCoreShared")
 local createCoreSharedLayout = require("./createCoreSharedLayout")
-local createCoreSwitches = require("./createCoreSwitches")
 local createCoreTools = require("./createCoreTools")
 local createOrders = require("../../modules/orders/createOrders")
 local createReceipts = require("../../modules/receipts/createReceipts")
+local createRolloutSwitch = require("./createRolloutSwitch")
 local createStore = require("../../src/core/store/createStore")
 local declareCoreOperations = require("./declareCoreOperations")
 local declareCoreSlice = require("./declareCoreSlice")
@@ -63,8 +61,6 @@ local parseName = require("../../src/core/naming/parseName")
 local readCoreStored = require("./readCoreStored")
 local readCoreWorld = require("./readCoreWorld")
 local readGameData = require("../game/readGameData")
-local setCoreSwitch = require("./setCoreSwitch")
-local startCoreModules = require("./startCoreModules")
 local tamperCoreRecord = require("./tamperCoreRecord")
 
 -- One loaded profile, as the adapter follows it.
@@ -96,15 +92,12 @@ type Held = {
 -- default, which freezes every value handed out; false turns it off (docs/values.md compares the
 -- two). The bench marks its servers as the test world, which forces the freeze (C4): with false,
 -- the servers are left unmarked so the option is taken as set, as on a live server.
--- `renewSeconds` is the option of the core: nil keeps its default period. `withModules` runs the
--- switches and the audit on every server of the session mode (capabilities `switches` and `audit`).
+-- `renewSeconds` is the option of the core: nil keeps its default period.
 local function createKuraAdapter(
     mode: ControlTypes.Mode,
     freezeValues: boolean?,
-    renewSeconds: number?,
-    withModules: boolean?
+    renewSeconds: number?
 ): AdapterTypes.Adapter
-    local modulesOn = withModules == true and mode ~= "unlocked"
     local unlocked = mode == "unlocked"
     local naming: NamingTypes.Context = {
         storeName = CoreAdapterFormat.GAME,
@@ -124,6 +117,8 @@ local function createKuraAdapter(
             mode = mode,
             freezeValues = freezeValues,
             rollout = options.build.rollout,
+            -- A build that writes in two steps asks which pairs a tool switched on.
+            rolloutSwitch = if options.build.rollout == "twoStep" then createRolloutSwitch(services, naming) else nil,
             budgetReserve = options.budgetReserve,
             renewSeconds = options.build.renewSeconds or renewSeconds,
             freshOnJoin = if unlocked then nil else options.build.freshOnJoin,
@@ -137,11 +132,7 @@ local function createKuraAdapter(
                     member = { maxRecords = CoreAdapterFormat.MAX_MEMBER_RECORDS },
                 },
         })
-        -- A build that writes in two steps asks the switches which pair each slice is saved in.
-        if options.build.rollout == "twoStep" or modulesOn then
-            createCoreSwitches(store)
-        end
-        local gameSlice = declareCoreSlice(store, options.build, modulesOn)
+        local gameSlice = declareCoreSlice(store, options.build)
         -- Every server of the build declares the slices of its slots and member records, the tool
         -- servers too, so that no instance holds a record whose slices it does not know.
         local records = if unlocked
@@ -164,9 +155,6 @@ local function createKuraAdapter(
 
     local function boot(server: WorldTypes.Server, options: AdapterTypes.BootOptions): AdapterTypes.Library
         local _, store, gameSlice, operations, records = start(server, options)
-        if modulesOn then
-            startCoreModules(store, options.audit)
-        end
         local current: { [number]: Held } = {}
         local bySession: { [AdapterTypes.Session]: Held } = {}
         -- The hooks of the last load of each player, and the loads the game asked for that are
@@ -174,19 +162,15 @@ local function createKuraAdapter(
         local hooksOf: { [number]: AdapterTypes.SessionHooks } = {}
         local loading: { [number]: boolean } = {}
         -- The receipts module of the library (design 11.2). The grant of a purchase is the named
-        -- operation the game passes with the receipt being processed.
+        -- operation the game hands over with the receipt being processed.
         -- An unlocked instance holds no value, and refuses the modules that move it (C3): no
         -- receipts and no transfers there.
         local receipts = if unlocked then nil else createReceipts(store)
-        -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record,
-        -- and the game pass (T7) when the game gives its check. Neither in the unlocked mode.
+        -- The orders of support and of the refunds (T3, X4, T6), applied by the owner of a record.
+        -- Not in the unlocked mode.
         if not unlocked then
             createOrders(store)
         end
-        local passCheck = options.passCheck
-        local refreshPasses = if passCheck ~= nil and not unlocked
-            then createCorePasses(store, operations, passCheck)
-            else nil
         local grants: { [string]: () -> boolean } = {}
         if receipts ~= nil then
             receipts.handleWith(CoreAdapterFormat.PRODUCT, function(receipt: ReceiptTypes.ReceiptInfo): boolean
@@ -464,20 +448,12 @@ local function createKuraAdapter(
             drops = if modules then modules.drops else nil,
             records = records,
             shared = shared,
-            refreshPasses = refreshPasses,
         }
     end
 
-    -- The tools of the session mode, and the switch tool when the modules run.
-    local function coreTools(): AdapterTypes.Tools
-        local tools = createCoreTools(naming, start)
-        tools.setSwitch = if modulesOn then setCoreSwitch(naming) else nil
-        return tools
-    end
-
     return {
-        name = if modulesOn then `Kura core ({mode} mode, modules)` else `Kura core ({mode} mode)`,
-        capabilities = coreCapabilities(unlocked, modulesOn),
+        name = `Kura core ({mode} mode)`,
+        capabilities = coreCapabilities(unlocked),
         -- What `unlocked` keeps (requirement C3); the session mode claims every requirement.
         states = if unlocked then CoreAdapterFormat.UNLOCKED_STATES else nil,
         store = playerStore,
@@ -496,7 +472,7 @@ local function createKuraAdapter(
         decisions = if unlocked then nil else CoreAdapterFormat.DECISION_STORE,
         records = if unlocked then nil else createCoreRecordsLayout(naming),
         shared = if unlocked then nil else createCoreSharedLayout(naming),
-        tools = if unlocked then {} else coreTools(),
+        tools = if unlocked then {} else createCoreTools(naming, start),
         boot = boot,
     }
 end

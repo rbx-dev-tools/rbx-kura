@@ -22,7 +22,6 @@ local MODULE_ZONES: { { module: TestingTypes.ModuleName, zone: string } } = {
     { module = "transactions", zone = "tx" },
     { module = "gifts", zone = "giftIntents" },
     { module = "drops", zone = "ground" },
-    { module = "gamePasses", zone = "passes" },
 }
 for _, entry in MODULE_ZONES do
     table.freeze(entry)

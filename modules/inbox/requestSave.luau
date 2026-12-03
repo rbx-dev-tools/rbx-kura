@@ -7,7 +7,7 @@
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function waiting(state: InboxTypes.State, source: InboxTypes.Source): boolean
     local outbox: { [unknown]: unknown } = asTable(state.host.zone(source.session, InboxFormat.ZONE_OUTBOX)) or {}

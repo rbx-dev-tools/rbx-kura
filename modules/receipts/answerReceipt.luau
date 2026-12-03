@@ -10,7 +10,7 @@ local Kura = require("./roblox_packages/Kura")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local processReceipt = require("./processReceipt")
-local readNumbers = Kura.plugin.readNumbers
+local readNumbers = Kura.internal.readNumbers
 
 local function answerReceipt(context: ReceiptTypes.Context, receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
     local answer: ReceiptTypes.Answer = processReceipt(context, receipt)

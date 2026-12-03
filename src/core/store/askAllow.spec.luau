@@ -3,6 +3,7 @@ local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("./hostOf")
 
 type Coins = { balance: number }
 
@@ -90,7 +91,7 @@ return function(spec: SpecTypes.Spec)
         if not session.ok then
             error("no session")
         end
-        game.store.host.apply(session.value, "Coins.earn", 2, "player/u2345678901", "restore")
+        hostOf(game.store).apply(session.value, "Coins.earn", 2, "player/u2345678901", "restore")
         expect.equal(counterparts, { "player/u2345678901" })
         expect.equal(#events, 2)
         local first = events[1]
@@ -129,7 +130,7 @@ return function(spec: SpecTypes.Spec)
             if not session.ok then
                 error("no session")
             end
-            local host = game.store.host
+            local host = hostOf(game.store)
             local origins: { string } = {}
             game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
                 table.insert(origins, `{request.origin}{if request.mandatory then "!" else ""}`)

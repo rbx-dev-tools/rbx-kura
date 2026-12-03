@@ -8,6 +8,7 @@ local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createRecordsGame = require("../../testing/createRecordsGame")
+local hostOf = require("../store/hostOf")
 
 local PLAYER = 1234567890
 local WORLD = "plot-17"
@@ -63,7 +64,7 @@ return function(spec: SpecTypes.Spec)
         if not created.ok then
             return
         end
-        store.host.setZone(created.value, "outbox", { gift = { to = "player/u1234567891" } })
+        hostOf(store).setZone(created.value, "outbox", { gift = { to = "player/u1234567891" } })
         expect.equal(reasonOf(store.deleteRecordAsync(slot)), "Busy", "an outbox entry in memory")
         expect.equal(stateIn(game.storedZone(PLAYER, "index"), "s1"), "creating", "nothing was marked")
 

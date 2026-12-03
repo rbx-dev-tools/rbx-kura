@@ -143,4 +143,33 @@ return function(spec: SpecTypes.Spec)
             0
         )
     end)
+
+    -- One record on A, a write of which is in flight at the announcement: called half a second
+    -- before it, held up three seconds more on its way (an UpdateAsync that met another write and
+    -- ran again takes as long), it lands 3.5 s after the announcement and is back a second later.
+    -- The save of the restart waited for it in the lane, and is called `pause` seconds after it.
+    local function queuedBehind(pause: number)
+        return checkSynthetic(naive, false, function(world)
+            world.faults.latency.min, world.faults.latency.max = 2, 2
+            world.faults.add({ kind = "delay", op = "SetAsync", seconds = 3, count = 1 })
+            local server = world.addServer("A")
+            local store = server.getDataStore(naive.store)
+            world.history.record(event("loaded", "A"))
+            world.sleep(60)
+            server.spawn(function()
+                store:SetAsync(naive.keyOf(USER), { rev = 1 })
+                world.sleep(pause)
+                store:SetAsync(naive.keyOf(USER), { rev = 2 })
+            end)
+            world.sleep(0.5)
+            world.history.record(event("restartAnnounced", "A", LEAD / 2))
+            world.sleep(LEAD + 60)
+            world.history.record(event("shutdownStart", "A"))
+        end)
+    end
+
+    spec.test("a save queued behind one in flight is judged from the landing of that one", function(expect)
+        expect.equal(countViolations(queuedBehind(0), "E8"), 0, "called as the one in flight came back, 4.5 s after")
+        expect.equal(countViolations(queuedBehind(3.5), "E8"), 1, "called 8 s after, 4.5 s after it landed")
+    end)
 end

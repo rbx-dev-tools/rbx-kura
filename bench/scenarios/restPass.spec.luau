@@ -4,11 +4,14 @@
 -- adapter with no sweep), T6 is breached on the same runs.
 local AdapterTypes = require("../adapters/AdapterTypes")
 local DataStoreTypes = require("../fakes/DataStoreTypes")
+local GameTypes = require("../game/GameTypes")
 local ScenarioTypes = require("./ScenarioTypes")
+local SimFormat = require("../sim/SimFormat")
 local SpecTypes = require("../spec/SpecTypes")
 local adapterFactories = require("../adapters/adapterFactories")
 local checkHistory = require("../invariants/checkHistory")
 local countViolations = require("../spec/countViolations")
+local createBuild = require("../game/createBuild")
 local joinMany = require("./joinMany")
 local runScenario = require("./runScenario")
 
@@ -38,6 +41,25 @@ local crashInTrade: ScenarioTypes.Scenario = {
         stage.platform.leave(1002, true)
     end,
 }
+-- A build with a migration starts on one server, which then shuts down: the deployment was rolled
+-- back, and no tool rolled the build out.
+local rolledBack: ScenarioTypes.Scenario = {
+    name = "rolledBack",
+    summary = "A build with a migration runs on one server, which shuts down: a rolled back deployment.",
+    proves = { "T6" },
+    needs = {},
+    lossless = false,
+    run = function(stage)
+        stage.server("A")
+        joinMany(stage, "A", 1001, 2)
+        stage.server("B", nil, createBuild({ name = "new", migrations = { "stamp" } }))
+        stage.platform.leave(1001)
+        stage.platform.join(1001, "B")
+        stage.sleep(20)
+        stage.platform.gameOf("B").shutdown()
+        stage.sleep(5)
+    end,
+}
 
 return function(spec: SpecTypes.Spec)
     spec.test("the rest pass resolves the records a crash left prepared, and clears the keys", function(expect)
@@ -59,4 +81,37 @@ return function(spec: SpecTypes.Spec)
         -- The story must leave something to resolve, or the test proves nothing.
         expect.truthy(prepared > 0, "no seed left a record prepared at rest")
     end)
+
+    spec.test(
+        "a key the deployed build cannot sweep after a rollback is swept in the build of the pass",
+        function(expect)
+            local adapter = adapterFactories.kura()
+            local sweep = adapter.tools.sweep
+            assert(sweep ~= nil, "the core has a sweep")
+            local seen: { booted: GameTypes.Build?, declared: { { string } } } = { declared = {} }
+            local watched: AdapterTypes.Adapter = table.clone(adapter)
+            watched.boot = function(server, options)
+                if server.name == SimFormat.REST_OWNER then
+                    seen.booted = options.build
+                end
+                return adapter.boot(server, options)
+            end
+            watched.tools = table.clone(adapter.tools)
+            watched.tools.sweep = function(server, ids, build)
+                table.insert(seen.declared, build.migrations)
+                local swept = sweep(server, ids, build)
+                -- What the core answers when the records hold a migration the declared build lacks:
+                -- refused with `NewerData`, the key left.
+                return swept and #build.migrations > 0
+            end
+            checkHistory(runScenario(rolledBack, watched, 1))
+            local booted = seen.booted
+            expect.equal(
+                if booted ~= nil then booted.migrations else nil,
+                { "stamp" },
+                "the players came back to the newest build"
+            )
+            expect.equal(seen.declared, { {}, { "stamp" } }, "the deployed build first, then the build of the pass")
+        end
+    )
 end

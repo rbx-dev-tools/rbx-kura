@@ -39,7 +39,7 @@ export type Opened = {
 export type Library = typeof(require("../../../src"))
 export type ReceiptsModule = typeof(require("../../../modules/receipts"))
 
--- A player as the examples use one: a game passes its Player.
+-- A player as the examples use one: a game hands over its Player.
 export type Player = { UserId: number }
 
 return nil

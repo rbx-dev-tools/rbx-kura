@@ -4,21 +4,6 @@ local buildName = require("../../src/core/naming/buildName")
 
 local GAME = "bench"
 
--- The channel of the core's `allow` each transfer of `gameTransfers` goes through, which the
--- switch of that name closes (X1, design 11.6). Typed as a map: it is indexed by any name.
-local CHANNELS: { [string]: string } = {
-    gift = "gifts",
-    depositCoins = "deposits",
-    depositItem = "deposits",
-    -- A pick-up hands an item from one player to another: a channel of its own.
-    pickUp = "drops",
-}
-table.freeze(CHANNELS)
--- The debits the plug-in `rateLimit` counts on the adapter with its modules (E6): a gift and a
--- chest deposit of coins or of an item, each a gesture that writes at once.
-local LIMITED_OPERATIONS: { string } = { "giftDebit", "depositDebit", "takeItem" }
-table.freeze(LIMITED_OPERATIONS)
-
 -- What the `unlocked` mode keeps, as requirement C3 states it: complete states saved (E1, E2),
 -- the schema (S1 to S6) and its views (A17). Not E5: its checker judges a load by the key at
 -- `loaded`, not at the read, which a mode with no lock does not keep; C3 claims it again once a
@@ -38,8 +23,6 @@ local CoreAdapterFormat = {
     -- The one developer product the adapter hands the receipts module: the grant is the operation
     -- the game names with each receipt, so one product stands for all.
     PRODUCT = 501,
-    CHANNELS = CHANNELS,
-    LIMITED_OPERATIONS = LIMITED_OPERATIONS,
     -- The kind of dropped item of the test game and the transfer of its pick-up (drops module),
     -- and the store of the decision keys the built-in decision store of the transactions module
     -- names for this game (design 11.4).

@@ -60,6 +60,7 @@ export type Node = {
     name: string,
     server: WorldTypes.Server,
     core: Core,
+    store: KuraTypes.Store,
     -- The signals of the instance.
     signals: KuraTypes.StoreSignals,
     inbox: InboxTypes.Inbox,

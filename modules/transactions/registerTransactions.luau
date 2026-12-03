@@ -2,7 +2,7 @@
 -- registers its plug-in and returns its API. A game calls `createTransactions`, which passes the
 -- host of its instance; specs and the bench pass a host with members replaced.
 --
---   local transactions = registerTransactions(store.host)
+--   local transactions = registerTransactions(hostOf(store))
 --   local trade = transactions.transact({
 --       transactions.step(sellerId, giveSword, { id = swordId }),
 --       transactions.step(buyerId, receiveSword, { id = swordId }),
@@ -94,7 +94,6 @@ local function registerTransactions(
         decisionStore = decisionStore,
         raise = host.services.report.fail,
         limits = {
-            channel = given.channel or TransactionFormat.CHANNEL,
             abortSeconds = given.abortSeconds or TransactionFormat.ABORT_SECONDS,
             outcomesKept = given.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
             maxParticipants = given.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,

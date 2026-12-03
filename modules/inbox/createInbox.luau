@@ -20,7 +20,7 @@ local transfer = require("./transfer")
 local withdraw = require("./withdraw")
 
 local function createInbox(store: Kura.Store, config: InboxTypes.Config?): (InboxTypes.Inbox, InboxTypes.State)
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     local state: InboxTypes.State = {
         host = host,
         raise = host.services.report.fail,

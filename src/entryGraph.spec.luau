@@ -2,19 +2,14 @@
 -- directly or not, read from the sources. No module is in it: each is a package of its own
 -- (`modules/`), which reaches the core through this entry. The memory world and the rest of
 -- `testing/` stay out of it too, but for `loadTesting`, which loads them when a game's spec calls it.
-local Audit = require("../modules/audit")
 local Drops = require("../modules/drops")
-local GamePasses = require("../modules/gamePasses")
 local Gifts = require("../modules/gifts")
 local Inbox = require("../modules/inbox")
 local Kura = require("../src")
 local Orders = require("../modules/orders")
-local PlayerText = require("../modules/playerText")
-local RateLimit = require("../modules/rateLimit")
 local Receipts = require("../modules/receipts")
 local Shared = require("../modules/shared")
 local SpecTypes = require("../bench/spec/SpecTypes")
-local Switches = require("../modules/switches")
 local Transactions = require("../modules/transactions")
 local findGlobalReads = require("../bench/libraries/findGlobalReads")
 local fs = require("@lune/fs")
@@ -30,17 +25,12 @@ local LOAD_TESTING = "src/core/store/loadTesting.luau"
 local TESTING_TYPES = "src/testing/TestingTypes.luau"
 
 local MODULES = {
-    "audit",
     "drops",
-    "gamePasses",
     "gifts",
     "inbox",
     "orders",
-    "playerText",
-    "rateLimit",
     "receipts",
     "shared",
-    "switches",
     "transactions",
 }
 
@@ -89,7 +79,7 @@ return function(spec: SpecTypes.Spec)
             erasurePatterns = Kura.erasurePatterns,
             readPagesAsync = Kura.readPagesAsync,
             loadTesting = Kura.loadTesting,
-            readRecord = Kura.plugin.readRecord,
+            readRecord = Kura.internal.readRecord,
         }
         for name, value in given do
             expect.equal(type(value), "function", name)
@@ -101,17 +91,12 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(graph["src/init.luau"], `the module {module} reaches the core through its entry`)
         end
         local creates: { [string]: unknown } = {
-            audit = Audit.create,
             drops = Drops.create,
-            gamePasses = GamePasses.create,
             gifts = Gifts.create,
             inbox = Inbox.create,
             orders = Orders.create,
-            playerText = PlayerText.create,
-            rateLimit = RateLimit.create,
             receipts = Receipts.create,
             shared = Shared.create,
-            switches = Switches.create,
             transactions = Transactions.create,
         }
         for _, module in MODULES do
@@ -119,7 +104,6 @@ return function(spec: SpecTypes.Spec)
         end
         expect.equal(type(Inbox.sweepOutboxAsync), "function", "the tool of the inbox")
         expect.equal(type(Transactions.sweepTransactionsAsync), "function", "the tool of the transactions")
-        expect.equal(type(Audit.createAnalyticsSink), "function", "the sink of the audit")
     end)
 
     spec.test("the entry testing/ gives the memory world and checkDeclarations", function(expect)

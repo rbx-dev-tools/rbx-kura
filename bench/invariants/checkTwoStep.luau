@@ -9,8 +9,8 @@
 --   "Deploying a format change"), and the new build writes it until its own is on.
 -- - No game server writes a pair above the newest one switched on: one whose serializer version or
 --   migration version is higher, which the build of that pair cannot read. A rollback that takes
---   the newest pair off leaves the servers one poll of the switches to see it: writes within
---   `SWITCH_BOUND_SECONDS` of it are not judged. After that bound, a record a server of the newer
+--   the newest pair off leaves the servers one poll of the rollout key to see it: writes within
+--   `ROLLOUT_BOUND_SECONDS` of it are not judged. After that bound, a record a server of the newer
 --   build writes again is readable by the older build.
 --
 -- That a record the older build refused stays as it was is judged for every refusal by
@@ -95,7 +95,7 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
         local limit = newest
         local stored = if commit ~= nil then commit.stored.pair else nil
         if commit ~= nil and limit ~= nil and stored ~= nil and commit.server ~= SimFormat.TOOLS_OWNER then
-            local settled = loweredAt == nil or commit.t >= loweredAt + InvariantFormat.SWITCH_BOUND_SECONDS
+            local settled = loweredAt == nil or commit.t >= loweredAt + InvariantFormat.ROLLOUT_BOUND_SECONDS
             if settled and above(stored, limit) then
                 violate(
                     "a save wrote a pair above the newest one switched on",

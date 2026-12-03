@@ -2,7 +2,7 @@
 -- of another shape is skipped. A new table, which the caller may change and set as the zone.
 local GiftTypes = require("./GiftTypes")
 local Kura = require("./roblox_packages/Kura")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readIntents(zone: unknown): { [string]: GiftTypes.Intent }
     local intents: { [string]: GiftTypes.Intent } = {}

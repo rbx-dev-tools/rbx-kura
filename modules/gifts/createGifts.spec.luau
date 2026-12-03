@@ -138,13 +138,9 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = giftServer(bench, "a")
         local open = false
-        a.server.store.host.register({
-            name = "spec-switches",
-            zones = {},
-            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
-                return if channel == "gifts" and not open then "Closed" else nil
-            end,
-        })
+        a.server.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
+            return if request.operation == "Gems.give" and not open then "Closed" else nil
+        end)
         local refused = a.gifts.prepareAsync(GIVER, FRIEND, GIFT)
         expect.equal(not refused.ok and refused.reason, "NotLoaded")
         expect.truthy(a.server.load(GIVER))

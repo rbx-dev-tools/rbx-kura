@@ -5,8 +5,25 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 0.1.x (unreleased)
 
+### Removed
+
+- The game passes module (`kura/game_passes`) and its record zone `meta.passes`.
+- The modules `kura/rate_limit`, `kura/player_text`, `kura/audit` and `kura/switches`, the
+  `channel` of transfers and transactions, and `Kura.internal.findRobloxEngine`: close a feature
+  with `store.allow`; `rollout = "twoStep"` now takes the option `rolloutSwitch`.
+- `store.host` leaves `Store`, and `Kura.plugin` is renamed `Kura.internal`, whose `hostOf(store)`
+  gives the modules of this repository the host. Both stay outside the 1.0 promise.
+
+### Fixed
+
+- The erase recipe of [Support tools](docs/guides/support-tools.md) erased the profile when it did
+  not load, which left the player's slots and member records behind for ever. A game that copied it
+  takes the new one.
+
 ### Added
 
+- [Support from an Open Cloud task](docs/guides/support-tools.md#from-an-open-cloud-task): what
+  to submit, the 5-minute limit, a write whose result is unknown, and a player who is online.
 - `host.checkTarget(id)`, for modules: why an id cannot name the record a call writes into.
 - An `Invalid` refusal of an operation or an update that returns a table without a field its
   data had now says which field and what to write

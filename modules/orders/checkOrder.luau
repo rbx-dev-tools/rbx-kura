@@ -3,8 +3,8 @@
 -- ("Invalid"), or an order over its size bound ("TooLarge"). Pure, checked before any request.
 local Kura = require("./roblox_packages/Kura")
 local OrdersTypes = require("./OrdersTypes")
-local isStorable = Kura.plugin.isStorable
-local measureBytes = Kura.plugin.measureBytes
+local isStorable = Kura.internal.isStorable
+local measureBytes = Kura.internal.measureBytes
 
 local function checkOrder(
     order: OrdersTypes.SupportOrder,

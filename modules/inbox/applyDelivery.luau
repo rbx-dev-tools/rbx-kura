@@ -17,7 +17,7 @@ local checkCredit = require("./checkCredit")
 local entryKey = require("./entryKey")
 local readCounters = require("./readCounters")
 local storedDelivery = require("./storedDelivery")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function applyDelivery(
     state: InboxTypes.State,

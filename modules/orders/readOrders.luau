@@ -3,7 +3,7 @@
 local Kura = require("./roblox_packages/Kura")
 local OrdersTypes = require("./OrdersTypes")
 local readOrder = require("./readOrder")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readOrders(zone: unknown): { [string]: OrdersTypes.SupportOrder }
     local orders: { [string]: OrdersTypes.SupportOrder } = {}

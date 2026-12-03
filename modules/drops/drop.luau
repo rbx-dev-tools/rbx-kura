@@ -15,8 +15,8 @@ local Kura = require("./roblox_packages/Kura")
 local readGround = require("./readGround")
 local setGrounded = require("./setGrounded")
 local takeBack = require("./takeBack")
-local deepCopy = Kura.plugin.deepCopy
-local isStorable = Kura.plugin.isStorable
+local deepCopy = Kura.internal.deepCopy
+local isStorable = Kura.internal.isStorable
 
 local function drop<A>(
     state: DropTypes.State,

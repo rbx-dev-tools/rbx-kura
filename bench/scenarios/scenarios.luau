@@ -3,7 +3,6 @@ local ScenarioTypes = require("./ScenarioTypes")
 local awayTimeSkewedClocks = require("./stories/awayTimeSkewedClocks")
 local changeOfServer = require("./stories/changeOfServer")
 local clockSkew = require("./stories/clockSkew")
-local conservationAudit = require("./stories/conservationAudit")
 local corruptSlice = require("./stories/corruptSlice")
 local dataStoreOutage1Hour = require("./stories/dataStoreOutage1Hour")
 local dataStoreOutage5Min = require("./stories/dataStoreOutage5Min")
@@ -26,7 +25,6 @@ local nameVersionChanged = require("./stories/nameVersionChanged")
 local ordersWhilePlaying = require("./stories/ordersWhilePlaying")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
 local orphanTransaction = require("./stories/orphanTransaction")
-local passTrials = require("./stories/passTrials")
 local placesPublishedApart = require("./stories/placesPublishedApart")
 local quickRejoinEveryStep = require("./stories/quickRejoinEveryStep")
 local rapidRejoinSameServer = require("./stories/rapidRejoinSameServer")
@@ -47,6 +45,7 @@ local restartAnnounced = require("./stories/restartAnnounced")
 local restartAnnouncedSlowStore = require("./stories/restartAnnouncedSlowStore")
 local restoreWhileHeld = require("./stories/restoreWhileHeld")
 local rollbackAfterPartialMigration = require("./stories/rollbackAfterPartialMigration")
+local rolloutUnreadable = require("./stories/rolloutUnreadable")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local scopedIdPlayer = require("./stories/scopedIdPlayer")
 local serverCrash = require("./stories/serverCrash")
@@ -60,8 +59,6 @@ local sliceRenamedDuringRollout = require("./stories/sliceRenamedDuringRollout")
 local slotLifecycle = require("./stories/slotLifecycle")
 local soup = require("./stories/soup")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
-local switchOffDuringTrade = require("./stories/switchOffDuringTrade")
-local switchesUnreadable = require("./stories/switchesUnreadable")
 local teleportFreshOnJoin = require("./stories/teleportFreshOnJoin")
 local teleportInitFailed = require("./stories/teleportInitFailed")
 local teleportSaveFailed = require("./stories/teleportSaveFailed")
@@ -74,7 +71,6 @@ local unboundedList = require("./stories/unboundedList")
 local unknownSliceKept = require("./stories/unknownSliceKept")
 local unnoticedDeparture = require("./stories/unnoticedDeparture")
 local validateBrokenForAll = require("./stories/validateBrokenForAll")
-local valueCreatingBug = require("./stories/valueCreatingBug")
 local viewWhileHeld = require("./stories/viewWhileHeld")
 
 local scenarios: { ScenarioTypes.Scenario } = {
@@ -133,10 +129,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     transactionInterleaved,
     sameItemTwoTrades,
     orphanTransaction,
-    switchOffDuringTrade,
-    switchesUnreadable,
-    conservationAudit,
-    valueCreatingBug,
+    rolloutUnreadable,
     corruptSlice,
     repairWhileLoading,
     validateBrokenForAll,
@@ -149,7 +142,6 @@ local scenarios: { ScenarioTypes.Scenario } = {
     erasureWhileConnected,
     erasureWhileHeld,
     restoreWhileHeld,
-    passTrials,
     scopedIdPlayer,
     nameVersionChanged,
     slotLifecycle,

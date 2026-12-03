@@ -9,6 +9,7 @@ local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 local stableEncode = require("../../../bench/fakes/stableEncode")
 
 local USER_ID = 1234567890
@@ -288,7 +289,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
         local told: { string } = {}
-        game.store.host.register({
+        hostOf(game.store).register({
             name = "spec-written",
             zones = {},
             afterSave = function(_, outcome: string, _, save: KuraTypes.SaveContext)

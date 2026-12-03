@@ -7,6 +7,7 @@ local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("../store/hostOf")
 local interceptCalls = require("../../testing/interceptCalls")
 
 type Coins = createCoinsGame.Coins
@@ -53,7 +54,7 @@ end
 local function withReservation(world: TestingTypes.MemoryWorld)
     local game = createCoinsGame(world, "job-a")
     local reserved = { on = false }
-    game.store.host.register({
+    hostOf(game.store).register({
         name = "spec-reservation",
         zones = {},
         changeBlocked = function(_: KuraTypes.Session, slice: string): KuraTypes.BlockReason?
@@ -84,7 +85,7 @@ return function(spec: SpecTypes.Spec)
                     -- The player leaves while the request is on its way: PlayerRemoving releases.
                     armed = false
                     local store, session = game.store, handle
-                    store.host.services.tasks.spawn(function()
+                    hostOf(store).services.tasks.spawn(function()
                         released.outcome = store.releaseAsync(session)
                     end)
                 end
@@ -126,7 +127,7 @@ return function(spec: SpecTypes.Spec)
             reserved.on = true
             local sends = 0
             local answer: { result: Result? } = {}
-            game.store.host.services.tasks.spawn(function()
+            hostOf(game.store).services.tasks.spawn(function()
                 answer.result = game.store.teleportAsync(USER_ID, function()
                     sends += 1
                 end)
@@ -162,7 +163,7 @@ return function(spec: SpecTypes.Spec)
         reserved.on = true
         local sends = 0
         local answer: { result: Result? } = {}
-        game.store.host.services.tasks.spawn(function()
+        hostOf(game.store).services.tasks.spawn(function()
             answer.result = game.store.teleportAsync(USER_ID, function()
                 sends += 1
             end)

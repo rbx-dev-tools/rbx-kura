@@ -12,8 +12,8 @@ local OrdersTypes = require("./OrdersTypes")
 local answerPlacement = require("./answerPlacement")
 local decideOrder = require("./decideOrder")
 local orderTransform = require("./orderTransform")
-local safeRun = Kura.plugin.safeRun
-local stampWritten = Kura.plugin.stampWritten
+local safeRun = Kura.internal.safeRun
+local stampWritten = Kura.internal.stampWritten
 
 local function failed(detail: string): Kura.Result<nil>
     return { ok = false, reason = "SaveFailed", detail = detail }

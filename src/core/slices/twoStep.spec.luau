@@ -7,8 +7,6 @@
 -- next save encode the slice again (E10).
 local Kura = require("../..")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
-local SwitchFormat = require("../../../modules/switches/SwitchFormat")
-local Switches = require("../../../modules/switches")
 local Testing = require("../../testing")
 local asTable = require("../../libraries/asTable")
 
@@ -16,6 +14,25 @@ local ALICE, BRUNO, CLARA = 1234567890, 1234567891, 1234567892
 local NEWEST_SWITCH = "schema.inventory.serializer2.v1"
 
 type Fields = { [unknown]: unknown }
+
+-- The pairs a tool switched on in each world, as the game's `rolloutSwitch` reads them.
+local rollouts: { [Testing.MemoryWorld]: { [string]: boolean } } = {}
+
+local function rolloutOf(world: Testing.MemoryWorld): (name: string) -> boolean?
+    return function(name: string): boolean?
+        local on = rollouts[world]
+        return on ~= nil and on[name] == true
+    end
+end
+
+local function switchOn(world: Testing.MemoryWorld, names: { string })
+    local value: { [string]: boolean } = {}
+    for _, switch in names do
+        value[switch] = true
+    end
+    rollouts[world] = value
+    world.advance(31)
+end
 
 -- How many times each entry of the newer build's serializer list encoded, by version.
 type Encodes = { [number]: number }
@@ -46,8 +63,8 @@ local function startBuild(
         services = services,
         storeName = "mygame",
         rollout = "twoStep",
+        rolloutSwitch = rolloutOf(world),
     })
-    Switches.create(store)
     local counted: Encodes = encodes or {}
     local function count(version: number)
         counted[version] = (counted[version] or 0) + 1
@@ -108,16 +125,6 @@ local function storedOf(world: Testing.MemoryWorld, build: Build, id: number): W
         serializer = number(fields(meta.serializers).inventory),
         version = number(fields(meta.versions).inventory),
     }
-end
-
-local function switchOn(world: Testing.MemoryWorld, names: { string })
-    local name = Kura.buildName({ storeName = "mygame" }, SwitchFormat.STORE_KIND, nil, false)
-    local value: { [string]: boolean } = {}
-    for _, switch in names do
-        value[switch] = true
-    end
-    world.put(name.store, SwitchFormat.KEY, value)
-    world.advance(SwitchFormat.SWITCH_POLL_SECONDS + 1)
 end
 
 -- Loads, changes and releases a player on a build. `amount` is added to the field of that build.
@@ -254,15 +261,9 @@ return function(spec: SpecTypes.Spec)
             services = services,
             storeName = "mygame",
             rollout = "twoStep",
+            rolloutSwitch = rolloutOf(world),
         })
-        local switched: { [string]: boolean } = { ["schema.companions.serializer0.v0"] = true }
-        store.host.register({
-            name = "spec-switches",
-            zones = {},
-            switchOn = function(name: string): boolean?
-                return switched[name] == true
-            end,
-        })
+        switchOn(world, { "schema.companions.serializer0.v0" })
         store.retiredSlice({ key = "pets" })
         local companions = store.slice<<Fields>>({
             key = "companions",
@@ -284,7 +285,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(fields(meta.versions), { pets = 1, companions = 1 })
     end)
 
-    spec.test("twoStep without the switches module is refused at the seal", function(expect)
+    spec.test("twoStep without rolloutSwitch is refused at the seal", function(expect)
         local world = Testing.createMemoryWorld()
         local store = Kura.createStore({
             services = world.server("job"),
@@ -295,6 +296,6 @@ return function(spec: SpecTypes.Spec)
         local message = expect.fails(function()
             store.loadAsync(ALICE)
         end)
-        expect.truthy(string.find(message, 'rollout "twoStep" needs the switches module', 1, true) ~= nil, message)
+        expect.truthy(string.find(message, 'rollout "twoStep" needs the option rolloutSwitch', 1, true) ~= nil, message)
     end)
 end

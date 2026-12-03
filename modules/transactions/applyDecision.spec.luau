@@ -1,5 +1,6 @@
 -- The steps of a committed transaction, applied as decided: a host that throws does not end the
 -- reservation, and a read-only mode does not stop a load.
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local TradeFormat = require("../../bench/transactions/TradeFormat")
@@ -187,7 +188,7 @@ return function(spec: SpecTypes.Spec)
         function(expect)
             local bench = createTransactionBench()
             local broken = false
-            bench.store.host.register({
+            Kura.internal.hostOf(bench.store).register({
                 name = "spec-broken",
                 zones = {},
                 changeBlocked = function(_: KuraTypes.Session, _: string): KuraTypes.BlockReason?

@@ -17,7 +17,7 @@ A refusal changes nothing. A mistake in the program (an undeclared operation, a 
 | Call | Answers |
 |---|---|
 | `apply`, `applyAll`, `slice.update`, `loadAsync`, `waitForLoadAsync`, `teleportAsync`, `viewAsync`, `createRecordAsync`, `deleteRecordAsync` | a `Result` |
-| `drops.drop`, `drops.takeBack`, `playerText.entry` | a `Result` |
+| `drops.drop`, `drops.takeBack` | a `Result` |
 | `inbox.send`, `drops.pickUp`, `transactions.transact` | a `Pending`: `status()` is `"pending"`, `"done"`, `"failed"` (nothing changed) or `"unresolved"` (not known yet), and `result()`, `awaitAsync()` or `settled(listener)` give the `Result` |
 | `saveAsync`, `releaseAsync` | a save outcome, not a `Result`: `"Saved"`, `"NotOwned"`, `"Failed"` (the write cannot have landed) or `"Unknown"` (it may have) |
 | `receipts.processAsync` | `"PurchaseGranted"` or `"NotProcessedYet"` |
@@ -118,9 +118,9 @@ end
 | `Refused` | The operation or the edit returned `nil`; `detail` is the second result of the operation. From a shared operation (`Shared.create`): its `run` refused inside the write, and `detail` is what it returned. | Tell the player why (not enough coins). |
 | `NotConfirmed` | Value would move and this server's ownership is not confirmed ([When value can move](../concepts/moving-value.md)). | Retry shortly; grey out the button with `canMoveValue`. |
 | `Busy` | A trade reserves the slice until it is decided. From a teleport: a reserved slice still had something to collect after a few seconds, so nothing was written and the session goes on. | Retry in a second. |
-| `Closed` | A switch is off or cannot be read, or a plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |
-| `Limited` | A rate limit: the `rateLimit` plug-in, or an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. From a shared kind: `maxPending` operations wait for the key on this server, or `maxIntents` intents in the record. | Tell the player to slow down. |
-| `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored, a trade with no participant or more than four, and a player text that is not UTF-8 answer it too. | Fix the operation; for a player's text, tell the player. |
+| `Closed` | A plug-in or an `allow` hook of yours says the feature is closed. | Tell the player it is closed for now. |
+| `Limited` | A rate limit of an `allow` hook of yours. From `viewAsync`: the read budget the loads need, the views' reads a minute, or a throttle code a few seconds ago; nothing was sent. From a shared kind: `maxPending` operations wait for the key on this server, or `maxIntents` intents in the record. | Tell the player to slow down. |
+| `Invalid` | The new value does not pass the validator of the slice, or a data store would not take it. A transfer or a drop with arguments that cannot be stored and a trade with no participant or more than four answer it too. | Fix the operation; for what a player typed, tell the player. |
 | `TooLarge` | The slice would pass its `maxBytes`, a shared value its own `maxBytes` (the operation is refused inside the write), or a player's text its `maxLength`. | Fix: raise the limit or keep less. For a text, tell the player to shorten it. |
 | `Duplicate` | A module's id was applied already: an order whose id the record holds (`placeAsync` of orders). An `allow` hook of yours may use it too. | Ignore: it is done already. Tell the player it was claimed. |
 | `SeveralRecords` | The steps of `applyAll` name more than one player. | Fix: move value between players with [transfers](../modules/transfers.md) or [trades](../modules/trades.md). |

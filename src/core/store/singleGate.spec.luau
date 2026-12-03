@@ -16,6 +16,7 @@ local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("./createStore")
 local fs = require("@lune/fs")
+local hostOf = require("./hostOf")
 
 type Coins = { balance: number, note: string? }
 type Path =
@@ -113,7 +114,7 @@ local function tryPath(
                 },
             })
         elseif path == "host apply" then
-            store.host.apply(loaded.value, "Gate.set", value, nil, "game")
+            hostOf(store).apply(loaded.value, "Gate.set", value, nil, "game")
         else
             pending = value
             store.saveAsync(USER)

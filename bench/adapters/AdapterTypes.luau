@@ -113,27 +113,14 @@ export type SharedLayout = {
     read: (value: unknown) -> { [unknown]: unknown }?,
 }
 
--- One operation the library applied, as its audit module reports it (requirements A4, I2).
-export type AuditEvent = {
-    userId: number,
-    operation: string,
-    -- What the operation did to the coins of the record.
-    coins: number,
-}
-
 export type BootOptions = {
     build: GameTypes.Build,
-    -- Where the library sends its audit events, when it has an audit module.
-    audit: ((event: AuditEvent) -> ())?,
     -- The share of the request budget the game keeps for its own requests, for a library that
     -- has such a setting (requirement E3). The library's default when absent.
     budgetReserve: number?,
     -- Capability `view`: how many reads the views of this instance may send in a minute, for a
     -- library that has such a setting (requirement A17). The library's default when absent.
     viewReadsPerMinute: number?,
-    -- Capability `passes`: what the platform says of the game pass of the test game for a player
-    -- (`GameFormat.PASS_ID`), as `GetPassOwnershipAsync` answers it: may raise.
-    passCheck: ((userId: number) -> GameTypes.PassOwnership)?,
 }
 
 -- Capability `view`: what a read of a record with no session gave (requirement A17). `reason` is
@@ -176,9 +163,6 @@ export type Library = {
     records: GameTypes.RecordsPort?,
     -- Capability `shared`: the shared values of the test game (P6).
     shared: SharedPort?,
-    -- Capability `passes` (T7): checks the game pass of a player held here again, as a game does
-    -- on PromptGamePassPurchaseFinished, which fires for a trial as for a purchase. Yields.
-    refreshPasses: ((userId: number) -> ())?,
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
@@ -247,9 +231,6 @@ export type Tools = {
     -- Capability `repair`: puts a fixed record in place of one a load refused as corrupt, from the
     -- copy the library kept of it, its coins made to add up again (I4).
     repair: ((server: WorldTypes.Server, userId: number, build: GameTypes.Build) -> boolean)?,
-    -- Capability `switches`: turns a channel (`gifts`, `trades`, `deposits`) on or off for the
-    -- whole experience (requirement X1).
-    setSwitch: ((server: WorldTypes.Server, channel: string, on: boolean) -> boolean)?,
     -- Capability `twoStep`: turns on the switches of the newest pair of versions of every slice of
     -- `build`, as the tool of a two-step deployment does once every server runs it (S3, design
     -- 30.5). With `back`, rolls `build` back to that build: the switches of `build` that are not
@@ -259,15 +240,16 @@ export type Tools = {
     -- and undecided transactions (requirements T3, T6). `ids` are the keys of the store
     -- `decisions` of the adapter, what the tool would list there; none for a library without it.
     -- `build` is the build the tool declares: the one a tool rolled out (`deployedBuild`), which
-    -- reads every record; an older one would be refused those a newer build wrote.
+    -- reads every record, and in the rest pass the one the players came back to; an older one
+    -- would be refused those a newer build wrote.
     sweep: ((server: WorldTypes.Server, ids: { string }, build: GameTypes.Build) -> boolean)?,
 }
 
 export type Adapter = {
     name: string,
     -- What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`,
-    -- `schema` (it validates and migrates a record itself, inside the load), `audit`, `limits` (a
-    -- size limit per record and a rate limit per player), `teleport` (it sends a player to another
+    -- `schema` (it validates and migrates a record itself, inside the load), `limits` (a
+    -- size limit per record), `teleport` (it sends a player to another
     -- server itself, once the record is released), `drops` (it keeps a dropped item in the record
     -- of its owner until a pick-up moves it), `view` (it reads a record without a session), `awayTime`
     -- (it tells a session its time away on the clock of the data store service, A20), and the

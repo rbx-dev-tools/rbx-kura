@@ -49,12 +49,9 @@ export type TransferDefinition = {
     debit: OperationRef,
     -- Raises the target by what the debit took.
     credit: OperationRef,
-    -- The channel of the core this kind of transfer goes through (`allow`), which the switch of
-    -- that name closes (X1). "gifts" when absent.
-    channel: string?,
 }
 
-export type Transfer = { name: string, debit: string, credit: string, channel: string }
+export type Transfer = { name: string, debit: string, credit: string }
 
 export type Limits = {
     inboxMaxEntries: number,

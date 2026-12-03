@@ -4,8 +4,8 @@
 local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
-local nextBackoff = Kura.plugin.nextBackoff
-local safeRun = Kura.plugin.safeRun
+local nextBackoff = Kura.internal.nextBackoff
+local safeRun = Kura.internal.safeRun
 
 local function callDecisions(state: TransactionTypes.State, call: () -> ()): boolean
     local services = state.host.services

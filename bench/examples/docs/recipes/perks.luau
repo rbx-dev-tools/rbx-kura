@@ -18,7 +18,7 @@ return function(store: Kura.Store)
             return data, nil
         end,
     })
-    -- Taken back by an admin, a refund or the end of an event: an operation too, so the audit
+    -- Taken back by an admin, a refund or the end of an event: an operation too, so `applied`
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",

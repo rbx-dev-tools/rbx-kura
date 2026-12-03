@@ -23,9 +23,9 @@ local readCounters = require("./readCounters")
 local readFloor = require("./readFloor")
 local splitKey = require("./splitKey")
 local storedDelivery = require("./storedDelivery")
-local asTable = Kura.plugin.asTable
-local readRecord = Kura.plugin.readRecord
-local stampWritten = Kura.plugin.stampWritten
+local asTable = Kura.internal.asTable
+local readRecord = Kura.internal.readRecord
+local stampWritten = Kura.internal.stampWritten
 
 local function decideDeposit(
     value: unknown,
@@ -39,7 +39,7 @@ local function decideDeposit(
     if value == nil then
         -- Nobody holds it and nobody ever did: epoch 0, which the first acquisition raises to 1.
         local created: Kura.StoredRecord = {
-            format = Kura.plugin.RECORD_FORMAT,
+            format = Kura.internal.RECORD_FORMAT,
             data = {},
             meta = { owner = { epoch = 0, renewCount = 0 }, written = written },
             zones = { [InboxFormat.ZONE_INBOX] = { [key] = storedDelivery(entry) } },

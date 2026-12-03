@@ -55,7 +55,7 @@ export type NamedStep = { operation: string, args: unknown }
 -- "decided": kept, and no plug-in is asked whether value may leave, a move a prepare decided
 -- earlier and a write made durable. Decided steps are run for one registered plug-in and only on
 -- slices that plug-in reserves itself (its `changeBlocked` answers a reason for each): anything
--- else is refused with "NotReserved", so nothing moves value past a closed switch by asking for
+-- else is refused with "NotReserved", so nothing moves value past a block of moves by asking for
 -- it. The lease of the core is asked either way.
 export type StepsMode = "trial" | "decided"
 
@@ -113,14 +113,8 @@ export type Plugin = {
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
     -- itself. One that throws or yields refuses the change with "PluginFailed".
     changeBlocked: ((session: Session, slice: string) -> BlockReason?)?,
-    -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> BlockReason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
     beforeClose: (() -> ())?,
-    -- Whether a switch is on, nil while the switches cannot be read: given by the switches
-    -- module, the one plug-in that may, for the pairs of versions a save writes with
-    -- `rollout = "twoStep"` (design 30.5). Never yields.
-    switchOn: ((name: string) -> boolean?)?,
 }
 
 -- Everything a module asks of the core. Sessions are named by their handle, never by an id, so a
@@ -205,8 +199,10 @@ export type Host = {
     ) -> Tried,
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     saveAsync: (session: Session) -> SaveOutcome,
-    -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
-    allow: (session: Session, channel: string) -> BlockReason?,
+    -- Asks the game's `allow` hooks about a module's gesture that applies no operation now, as
+    -- about the `debit` of `operation` with no arguments: the first reason, or nil. A module whose
+    -- gesture applies an operation asks nothing: `apply` and `steps` ask the hooks themselves.
+    allow: (session: Session, operation: string, counterpart: string) -> Reason?,
     -- True once the shutdown began.
     closing: () -> boolean,
     -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a

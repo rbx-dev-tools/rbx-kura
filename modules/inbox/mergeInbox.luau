@@ -21,7 +21,7 @@ local Kura = require("./roblox_packages/Kura")
 local readCounters = require("./readCounters")
 local readFloor = require("./readFloor")
 local splitKey = require("./splitKey")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function orAbsent(zone: { [unknown]: unknown }): unknown
     if next(zone) == nil then

@@ -141,13 +141,6 @@ local function createStage(
                     return repair(server, userId, build)
                 end)
             end,
-            setSwitch = function(channel: string, on: boolean): boolean
-                local setSwitch = tools.setSwitch
-                local name = if on then "switchOn" else "switchOff"
-                return runTool(name, nil, channel, setSwitch and function(server: WorldTypes.Server): boolean
-                    return setSwitch(server, channel, on)
-                end)
-            end,
             rollOut = function(build: GameTypes.Build, back: GameTypes.Build?): boolean
                 local rollOut = tools.rollOut
                 local name = if back then "rollBack" else "rollOut"

@@ -3,8 +3,6 @@ return table.freeze({
     PLUGIN_NAME = "receipts",
     -- The field of `meta` the module owns: purchase id -> order of arrival.
     ZONE = "receipts",
-    -- The channel of the core the shop goes through (`allow`): the switch `shop` closes it (X1).
-    CHANNEL = "shop",
     -- Purchase ids remembered per record. The platform replays a receipt for a few days at most,
     -- and a player does not make this many purchases in that time.
     RECEIPTS_KEPT = 500,

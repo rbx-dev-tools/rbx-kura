@@ -277,7 +277,7 @@ The buyer's record after `prepareAsync`, then after the purchase (the friend, `1
 | Call | Yields | What it does |
 |---|---|---|
 | `product(productId, transfer, argsOf)` | no | Sells the product as a gift: its receipt sends `transfer` from the buyer to the friend they chose, with the arguments `argsOf(receipt, receiverId)` returns. Binds the product in the receipts module and returns the function that removes it. |
-| `prepareAsync(giverId, receiverId, productId)` | yes | Keeps the friend for the next purchase of the product in the buyer's record and saves it. Prompt only when it answers ok. It refuses, changing nothing, with `NotLoaded`, `SameRecord`, `NoTarget`, `NotConfirmed` or the reason of a closed switch of the transfer's channel; the save answers `SaveFailed` (also when the limit of forced saves refused it), `SaveUnknown` or `NotOwned`. A newer choice for the same product replaces the older. |
+| `prepareAsync(giverId, receiverId, productId)` | yes | Keeps the friend for the next purchase of the product in the buyer's record and saves it. Prompt only when it answers ok. It refuses, changing nothing, with `NotLoaded`, `SameRecord`, `NoTarget`, `NotConfirmed` or the reason of your `allow` hook, asked about the debit of the product's transfer with no arguments; the save answers `SaveFailed` (also when the limit of forced saves refused it), `SaveUnknown` or `NotOwned`. A newer choice for the same product replaces the older. |
 | `intended(giverId, productId)` | no | The friend chosen for the product and not yet sent, or nil. |
 
 A receipt with no friend chosen grants nothing and answers `NotProcessedYet` (counted as `gifts.refused.noIntent`): a gift never goes to the buyer instead. A receipt still waiting when the buyer prepares another gift of the same product goes to the newer friend.
@@ -298,7 +298,6 @@ Roblox asks again later, on this server or another. Each case is counted, throug
 | Case | Counter |
 |---|---|
 | The buyer has no session here, or [value cannot move](../concepts/moving-value.md) | `receipts.refused.notConfirmed` |
-| The server is closing, or the [switch](audit-and-switches.md#switches) `shop` is off or unreadable | `receipts.refused.closed` |
 | No handler for the product (a warning names it) | `receipts.refused.unknownProduct` |
 | The grant refused, returned false, raised or yielded before it changed anything (a warning holds the stack of a raise or a yield) | `receipts.refused.grant` |
 | The write did not answer `Saved` | `receipts.refused.notSaved` |
@@ -311,6 +310,6 @@ A grant is answered `PurchaseGranted` under `receipts.granted`, or `receipts.rep
 - **Check before the first change.** A grant that fails after it changed the data keeps its purchase id (above), so what came after the failure is never granted. Make the grant one call (one operation, or one `applyAll`) and check everything it can refuse before its first change.
 - **A grant that refuses for good is asked for ever.** An item already owned must still give something, or the player pays for nothing.
 - The buyer must have a session on this server.
-- Refunds go through [orders](orders.md#refunds). Game passes have [their own module](game-passes.md).
+- Refunds go through [orders](orders.md#refunds).
 
 The purchase id kept in the profile is ProfileStore's pattern; answering only after an awaited save is Scribe's.

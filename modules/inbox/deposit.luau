@@ -12,7 +12,7 @@ local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local decideDeposit = require("./decideDeposit")
 local depositTransform = require("./depositTransform")
-local safeRun = Kura.plugin.safeRun
+local safeRun = Kura.internal.safeRun
 
 local function settled(decision: InboxTypes.DepositDecision): InboxTypes.DepositOutcome
     if decision == "AlreadyApplied" or decision == "AlreadyThere" then

@@ -10,13 +10,14 @@ local ModuleBenchTypes = require("./ModuleBenchTypes")
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local createCoinsGame = require("../../src/testing/createCoinsGame")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
+local hostOf = require("../../src/core/store/hostOf")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 
 local function createTransactionBench(change: ((host: KuraTypes.Host) -> ())?): ModuleBenchTypes.TransactionBench
     local world = createMemoryWorld()
     local game = createCoinsGame(world, "a")
     local store = game.store
-    local host = table.clone(store.host)
+    local host = table.clone(hostOf(store))
     if change ~= nil then
         change(host)
     end

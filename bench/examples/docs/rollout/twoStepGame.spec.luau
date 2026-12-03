@@ -1,42 +1,16 @@
 -- The Deploying a format change page, played on the memory world: the build before the rename is
 -- live and its pairs are switched on; the new build is published and writes the older pair, which
--- the older build still reads; once the tool switches on the pairs of the new build, it writes
+-- the older build still reads; once the pairs of the new build are on, it writes
 -- its own.
 local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
-local Switches = require("../../../../modules/switches")
 local Testing = require("../../../../src/testing")
 local asTable = require("../../../../src/libraries/asTable")
-local switchOnBuild = require("./switchOnBuild")
 local twoStepGame = require("./twoStepGame")
 
 local USER = 1234567890
 
 type Gold = { gold: number }
-
--- A game object with the two services the tool asks for, over the world's stores.
-local function fakeGame(world: Testing.MemoryWorld): unknown
-    return {
-        GetService = function(_: unknown, service: string): unknown
-            if service == "RunService" then
-                return {
-                    IsStudio = function(_: unknown): boolean
-                        return true
-                    end,
-                }
-            end
-            return {
-                GetDataStore = function(_: unknown, storeName: string)
-                    return {
-                        UpdateAsync = function(_: unknown, key: string, transform: (unknown) -> unknown)
-                            world.put(storeName, key, transform(world.stored(storeName, key)))
-                        end,
-                    }
-                end,
-            }
-        end,
-    }
-end
 
 -- The stored inventory of the player and its migration version.
 local function field(value: unknown, name: string): unknown
@@ -58,21 +32,26 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("the new build writes the older pair until the tool switches its own on", function(expect)
         local world = Testing.createMemoryWorld()
-        local game = fakeGame(world)
-        -- The build before the rename: the same instance and switches, the slice without its step.
+        local pairsOn: { [string]: boolean } = {}
+        local function switchOn(store: Kura.Store)
+            for _, pair in store.schema() do
+                pairsOn[pair.switch] = true
+            end
+        end
+        -- The build before the rename: the same instance and settings, the slice without its step.
         local previousServices = world.server("previous")
-        previousServices.server.isStudio = true
         local previous = Kura.createStore({
             services = previousServices,
             storeName = "mygame",
             rollout = "twoStep",
+            rolloutSwitch = function(name: string): boolean?
+                return pairsOn[name] == true
+            end,
         })
-        Switches.create(previous)
         local gold = previous.slice<<Gold>>({ key = "inventory", default = { gold = 0 } })
 
         -- 1. The previous build is live: its pairs are switched on before the new build is published.
-        switchOnBuild(game, previous)
-        world.advance(31)
+        switchOn(previous)
         local first = previous.loadAsync(USER)
         gold.update(USER, function(data)
             return { gold = data.gold + 5 }
@@ -81,8 +60,7 @@ return function(spec: SpecTypes.Spec)
 
         -- 2. The new build is published: it writes the pair of the previous build.
         local newServices = world.server("new")
-        newServices.server.isStudio = true
-        local new = twoStepGame(newServices)
+        local new = twoStepGame(newServices, pairsOn)
         expect.equal(new.store.schema().inventory.switch, "schema.inventory.serializer0.v1")
         local loaded = new.store.loadAsync(USER)
         new.inventory.update(USER, function(data)
@@ -94,9 +72,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(previous.read(USER, gold), { gold = 6 })
         expect.equal(if back.ok then previous.releaseAsync(back.value) else "refused", "Saved")
 
-        -- 3. Every server runs the new build: the tool switches its pairs on, and it writes its own.
-        switchOnBuild(game, new.store)
-        world.advance(31)
+        -- 3. Every server runs the new build: its pairs are switched on, and it writes its own.
+        switchOn(new.store)
         local again = new.store.loadAsync(USER)
         expect.equal(if again.ok then new.store.releaseAsync(again.value) else "refused", "Saved")
         expect.equal(stored(world, new.store), { inventory = { coins = 6 }, version = 1 })

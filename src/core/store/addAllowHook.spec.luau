@@ -6,6 +6,7 @@ local answerReason = require("../../../bench/libraries/answerReason")
 local anyHasText = require("../../../bench/libraries/anyHasText")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
+local hostOf = require("./hostOf")
 
 type Coins = createCoinsGame.Coins
 type Notes = { text: string }
@@ -107,7 +108,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a plug-in's reservation is asked before the allow hooks of an update", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
-        game.store.host.register({
+        hostOf(game.store).register({
             name = "spec-reservation",
             zones = {},
             changeBlocked = function(_: KuraTypes.Session, _slice: string): KuraTypes.BlockReason?
@@ -159,7 +160,7 @@ return function(spec: SpecTypes.Spec)
                 table.insert(origins, `{request.origin}{if request.mandatory then "!" else ""}`)
                 return "Closed"
             end)
-            local host = game.store.host
+            local host = hostOf(game.store)
             expect.truthy(host.apply(session.value, "Coins.earn", 2, "player/u2345678901", "credit").ok, "a credit")
             expect.truthy(host.apply(session.value, "Coins.earn", 3, nil, "receipt").ok, "a grant")
             expect.equal(reasonOf(game.store.apply(USER, game.earn, 1)), "Closed")

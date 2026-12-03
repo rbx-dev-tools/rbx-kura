@@ -27,6 +27,6 @@ return table.freeze({
     -- `freshOnJoin` (design 35.4). A zone, carried by every writer as it is.
     FRESH_ZONE = "fresh",
     -- How long the value of a slice from before a migration is kept (S3). Not used by the core
-    -- yet: the two-step activation waits for the switches module.
+    -- yet: nothing reads it.
     PREMIGRATION_KEEP_DAYS = 14,
 })

@@ -57,13 +57,12 @@ return function(spec: SpecTypes.Spec)
                 "Invalid",
                 "a buffer, refused before the debit"
             )
-            local allow = a.core.host.allow
-            a.core.host.allow = function(_, channel: string): KuraTypes.BlockReason?
-                return if channel == "gifts" then "Closed" else nil
-            end
-            expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")
-            expect.equal(reason(stage.letter(a, 1001, 1002)), nil, "another channel is open")
-            a.core.host.allow = allow
+            local stop = a.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
+                return if request.operation == a.gift.debit then "Closed" else nil
+            end)
+            expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the game turned gifts off")
+            expect.equal(reason(stage.letter(a, 1001, 1002)), nil, "another transfer is open")
+            stop()
             expect.equal(readBalance(a, 1001), 100, "no refusal took a coin")
             expect.fails(function()
                 a.inbox.send(1001, 1002, b.gift, { id = "g", amount = 1 })

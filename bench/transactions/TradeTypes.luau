@@ -17,11 +17,11 @@ export type Library = "ours" | "naive"
 
 export type Pending = KuraTypes.Pending<nil>
 
--- What a spec changes about one server: a plug-in beside the module that closes a channel
--- (`allow`) or the moves of value (`moveBlocked`) as the switches do, the members of the host the
--- module is given (`host` replaces them in place), and the limits of the module.
+-- What a spec changes about one server: a rule of the game (`allow`), a plug-in beside the module
+-- that blocks the moves of value (`moveBlocked`), the members of the host the module is given
+-- (`host` replaces them in place), and the limits of the module.
 export type NodeOptions = {
-    allow: ((session: KuraTypes.Session, channel: string) -> KuraTypes.BlockReason?)?,
+    allow: KuraTypes.AllowHook?,
     moveBlocked: ((session: KuraTypes.Session, slice: string?) -> KuraTypes.BlockReason?)?,
     host: ((host: KuraTypes.Host) -> ())?,
     maxParticipants: number?,

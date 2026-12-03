@@ -11,8 +11,8 @@ local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
-local readRecord = Kura.plugin.readRecord
-local safeRun = Kura.plugin.safeRun
+local readRecord = Kura.internal.readRecord
+local safeRun = Kura.internal.safeRun
 
 local function outcomeOf(state: TransactionTypes.State, id: string, ids: { Kura.Id }): TransactionTypes.Outcome?
     local host = state.host

@@ -30,8 +30,6 @@ return table.freeze({
     -- The store kind of the built-in decision store, given to the naming function (N3):
     -- "<game>.decisions.<env>.v<n>".
     DECISION_KIND = "decisions",
-    -- The default switch of a transaction (X1).
-    CHANNEL = "trades",
 
     -- A coordinator whose prepares took longer than this asks for the abort (T6).
     ABORT_SECONDS = 20,

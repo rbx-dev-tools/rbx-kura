@@ -8,6 +8,7 @@ local KuraTypes = require("../../src/KuraTypes")
 local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TradeTypes = require("../transactions/TradeTypes")
 local WorldTypes = require("../sim/WorldTypes")
+local hostOf = require("../../src/core/store/hostOf")
 local registerTransactions = require("../../modules/transactions/registerTransactions")
 local sweepPortsOf = require("../transactions/sweepPortsOf")
 local sweepTransactionsAsync = require("../../modules/transactions/sweepTransactions")
@@ -20,10 +21,10 @@ local function sweepCore(
 ): boolean
     -- Created for its plug-in on the host and its built-in decision store; the tool starts no
     -- transaction.
-    local _, state = registerTransactions(store.host)
+    local _, state = registerTransactions(hostOf(store))
     local decisions = state.decisions
     local core: TradeTypes.SweepCore = {
-        host = store.host,
+        host = hostOf(store),
         services = services,
         loadQuiet = function(id: KuraTypes.Id): (KuraTypes.Session?, string?)
             local result = store.loadAsync(id, nil, "quiet")

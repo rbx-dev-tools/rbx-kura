@@ -57,6 +57,7 @@ local function createSession(context: SessionTypes.Context, id: SessionTypes.Id)
         releaseGate = nil,
         releaseStart = nil,
         releaseReason = "Released",
+        handoffSent = false,
         finalCollected = false,
         uncollected = {},
         superseded = false,

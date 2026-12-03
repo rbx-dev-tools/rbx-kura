@@ -31,7 +31,7 @@ local mutants: { TradeTypes.Mutant } = {
         old = '            hold.phase = "decided"\n            local reason',
         new = "            local reason",
     },
-    -- A read-only switch stops the steps of a committed transaction.
+    -- A block of moves stops the steps of a committed transaction.
     {
         file = "applyDecision",
         old = STEPS,

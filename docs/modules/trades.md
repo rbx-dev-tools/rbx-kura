@@ -276,7 +276,7 @@ end
 | `outcomeAsync(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
 | `busy(id, slice?)` | no | Whether a trade reserves a slice of a held record now. |
 
-What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed switch (`Closed`), no participant or too many (`Invalid`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
+What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed feature (`Closed`, from your `allow` hook), no participant or too many (`Invalid`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
 
 ## What is guaranteed
 

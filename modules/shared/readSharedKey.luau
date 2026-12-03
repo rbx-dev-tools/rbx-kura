@@ -4,7 +4,7 @@
 local Kura = require("./roblox_packages/Kura")
 local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 -- The reasons the transform refuses an operation with (`runShared`); any other text reads as
 -- `Refused`, the reason of an operation that returned nil.

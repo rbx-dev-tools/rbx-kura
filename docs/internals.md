@@ -16,7 +16,7 @@ These pages are for people who work on the library itself, or who want to check 
 
 ## How the modules of this library plug in
 
-This interface (`store.host`, `Kura.plugin`, the types of `src/HostTypes.luau`) is for the modules of this repository, not for game code, and it is **outside the 1.0 promise**: it may change in any 1.x version, and the modules of the same release follow. A game reacts to changes with the [signals and hooks](guides/reacting-to-changes.md) and keeps its data in slices.
+This interface (`Kura.internal`, with `Kura.internal.hostOf(store)` for the host of a store, and the types of `src/HostTypes.luau`) is for the modules of this repository, not for game code, and it is **outside the 1.0 promise**: it may change in any 1.x version, and the modules of the same release follow. A game reacts to changes with the [signals and hooks](guides/reacting-to-changes.md) and keeps its data in slices.
 
 [Receipts](modules/receipts.md) shows why it exists. Roblox asks the game to grant a purchase, and asks again until it is answered `PurchaseGranted`. The purchase id must therefore be saved **in the same write** as the coins it granted, and the answer given only after that write. Two writes, and a crash between them grants twice or loses the purchase.
 
@@ -112,6 +112,5 @@ Every field the library writes beside the slices of a game, who writes it, and t
 | `meta.hold` | orders | the order that holds the record | one entry | X4 | while no hold |
 | `meta.tx` | transactions | the prepared transaction, the last outcomes, their count | one transaction, 20 outcomes | T2 | before the first transaction |
 | `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
-| `meta.passes` | game passes | the passes whose good was granted | one per pass | T7 | before the first pass |
 | `meta.ground` | drops | the record's items lying on the ground | 50, one more refused with `TooMany`; each back after 300 s | T1, I1 | while nothing is on the ground |
 | `meta["shared.<kind>"]` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |

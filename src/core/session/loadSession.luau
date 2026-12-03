@@ -22,6 +22,7 @@ local callGame = require("../../libraries/callGame")
 local createLane = require("../../libraries/createLane")
 local createSession = require("./createSession")
 local deepFreeze = require("../../libraries/deepFreeze")
+local dropHandoff = require("./dropHandoff")
 local endSession = require("./endSession")
 local failureVerb = require("../../libraries/failureVerb")
 local mergeSaveKinds = require("./mergeSaveKinds")
@@ -85,6 +86,12 @@ local function loadSession(
         -- A save asked while a grant runs takes its snapshot once the grant is whole (T5).
         awaitWithin(context)
         if session.state == "Ended" then
+            -- A release asked for while the write of a teleport was away: that write released the
+            -- record with the mark of a teleport, and the player is not sent (A34).
+            if kind == "release" and session.handoffSent and session.endOutcome == "Saved" then
+                session.handoffSent = false
+                dropHandoff(context, session)
+            end
             return { outcome = session.endOutcome }
         elseif kind == "release" or session.state == "Releasing" then
             return { outcome = releaseSession(context, session) }

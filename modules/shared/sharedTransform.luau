@@ -21,9 +21,9 @@ local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local readSharedKey = require("./readSharedKey")
 local runShared = require("./runShared")
-local deepCopy = Kura.plugin.deepCopy
-local fillFromDefault = Kura.plugin.fillFromDefault
-local sortedKeys = Kura.plugin.sortedKeys
+local deepCopy = Kura.internal.deepCopy
+local fillFromDefault = Kura.internal.fillFromDefault
+local sortedKeys = Kura.internal.sortedKeys
 
 type Answers = { [string]: SharedTypes.Answer }
 

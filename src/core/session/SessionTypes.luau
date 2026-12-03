@@ -133,6 +133,9 @@ export type Session = {
     releaseStart: LibraryTypes.Stamp?,
     -- Why the session ends, which `released` will say (A30): set when its release is asked for.
     releaseReason: ReleaseReason,
+    -- Whether a write of this session went out with the mark of a teleport (design 35.4): a release
+    -- asked for meanwhile, which keeps the player here, then removes the mark (`dropHandoff`).
+    handoffSent: boolean,
     -- The data was collected for the snapshot that releases: later tries send the same, and call
     -- no collector a second time.
     finalCollected: boolean,

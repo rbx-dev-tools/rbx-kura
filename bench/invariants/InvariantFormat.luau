@@ -50,27 +50,17 @@ local METRICS: { InvariantTypes.MetricFold } = {
     { name = "serverWriteShare", fold = "max", into = "maxServerWriteShare" },
     { name = "throttled", fold = "sum", into = "throttled" },
 }
--- The operations of the test game that bring coins into a record, for the audit.
-local SOURCES: { [string]: boolean } = {
-    earn = true,
-    grantPurchase = true,
-    giftCredit = true,
-}
-
 return table.freeze({
     OUTFLOWS = OUTFLOWS,
     REFUSALS = REFUSALS,
-    SOURCES = SOURCES,
     METRICS = table.freeze(METRICS),
     -- The span the library's writes are counted over against its allowance (E3), and what a
     -- minute of commits may hold more than a minute of sends: the writes of two more seconds.
     RESERVE_WINDOW_SECONDS = 60,
     RESERVE_WINDOW_SLACK = 2 / 60,
-    -- How long after a switch was turned off its channel may still let value through (X1). The
-    -- design polls the switches every 30 seconds; the bench allows twice that.
-    SWITCH_BOUND_SECONDS = 60,
-    -- How long a bug that creates value may go unseen by the audit (I3): a day.
-    AUDIT_DELAY_SECONDS = 86400,
+    -- How long after the newest pair was switched off a server may still write it (S3): the
+    -- rollout key is polled every 30 seconds, and the bench allows twice that.
+    ROLLOUT_BOUND_SECONDS = 60,
     -- How long the server a player was teleported to may take to load their record (E9): the
     -- source released it before it sent the player, so the load finds it free. A load that waits
     -- for a release or a takeover takes longer than this.
@@ -86,7 +76,9 @@ return table.freeze({
     RESTART_SAVE_LEAD_SECONDS = SessionFormat.RESTART_SAVE_LEAD_SECONDS,
     -- How long after the announcement, or after the second moment as the restart nears, the call
     -- of the save may be made: at once, or once a save already in flight is back, at the slowest
-    -- latency of the restart scenarios (three seconds), with half a second of margin. A save
+    -- latency of the restart scenarios (three seconds), with half a second of margin. When a write
+    -- of the server to that key was in flight then, the span starts from its landing: a call that
+    -- met another write runs its transform again and takes longer than one latency. A save
     -- called later is not that save. A renewal period is 8 to 10 s (`RENEW_PERIOD_SECONDS` with
     -- `RENEW_JITTER`), so a periodic save is called in this span about 3.5 times in 9 for one
     -- record, and a library that ignores the announcement fails on any run that holds a few.

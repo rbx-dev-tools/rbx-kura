@@ -1,7 +1,7 @@
 -- Tells the game when the answer of `canMoveValue` changes (requirement A9), so an interface greys
 -- a shop out instead of failing a click. The answer itself is always computed at the call; this
 -- only announces it: after every save and every change of state, and by one timer set for the
--- instant the lease runs out of margin. What a plug-in blocks (a switch) is announced with the next
+-- instant the lease runs out of margin. What a plug-in blocks (a support hold) is announced with the next
 -- of those: at most one save period late.
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")

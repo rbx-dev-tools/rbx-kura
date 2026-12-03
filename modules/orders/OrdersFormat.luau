@@ -1,7 +1,7 @@
 -- Constants of the orders module (design 33.1). None is final: the bench fixes them.
 
 -- Reasons an order's operation can be refused for now and accepted later: the lease is not
--- confirmed, a transaction holds the slice, a switch is closed, the server is closing. The order
+-- confirmed, a transaction holds the slice, a feature is closed, the server is closing. The order
 -- then stays in the key and is tried again after the next save. The same rule as the credits of
 -- the inbox (`InboxFormat.TRANSIENT_REASONS`). Typed as a map: it is indexed by any reason.
 local TRANSIENT_REASONS: { [string]: boolean } = {

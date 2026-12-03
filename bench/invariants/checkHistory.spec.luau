@@ -69,15 +69,10 @@ return function(spec: SpecTypes.Spec)
         expect.truthy((breaches("replayedDelivery", "naive-modules", 1, 3).T3 or 0) > 0, "T3")
     end)
 
-    spec.test("naive with modules: tools that ignore the holder are caught (X5, T6, N5, X1)", function(expect)
+    spec.test("naive with modules: tools that ignore the holder are caught (X5, T6, N5)", function(expect)
         expect.truthy((breaches("erasureWhileConnected", "naive-modules", 1, 2).X5 or 0) > 0, "X5")
         expect.truthy((breaches("refund", "naive-modules", 1, 2).T6 or 0) > 0, "T6")
         expect.truthy((breaches("nameVersionChanged", "naive-modules", 1, 1).N5 or 0) > 0, "N5")
-        expect.truthy((breaches("switchOffDuringTrade", "naive-modules", 1, 1).X1 or 0) > 0, "X1")
-    end)
-
-    spec.test("naive with modules: credits written past the audit show in the totals (I2)", function(expect)
-        expect.truthy((breaches("conservationAudit", "naive-modules", 1, 3).I2 or 0) > 0, "I2")
     end)
 
     spec.test("ProfileStore: clean hand-offs breach nothing", function(expect)

@@ -11,9 +11,9 @@
 -- A zone with nothing in it is removed from the record.
 local Kura = require("./roblox_packages/Kura")
 local OrdersFormat = require("./OrdersFormat")
-local asTable = Kura.plugin.asTable
-local keepNewest = Kura.plugin.keepNewest
-local readNumbers = Kura.plugin.readNumbers
+local asTable = Kura.internal.asTable
+local keepNewest = Kura.internal.keepNewest
+local readNumbers = Kura.internal.readNumbers
 
 local function orAbsent(zone: { [unknown]: unknown }): unknown
     if next(zone) == nil then

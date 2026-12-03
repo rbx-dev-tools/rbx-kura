@@ -1,6 +1,5 @@
 -- The list of what the library stores in a record is exhaustive: a zone added to the code without
 -- its entry fails here, and so does an entry for a zone the code no longer has.
-local GamePassTypes = require("../../modules/gamePasses/GamePassTypes")
 local RecordFieldsFormat = require("./RecordFieldsFormat")
 local RecordFormat = require("../../src/core/record/RecordFormat")
 local RecordsFormat = require("../../src/core/records/RecordsFormat")
@@ -10,7 +9,6 @@ local TestingFormat = require("../../src/testing/TestingFormat")
 local asTable = require("../../src/libraries/asTable")
 local buildWorst = require("./buildWorst")
 local createDrops = require("../../modules/drops/createDrops")
-local createGamePasses = require("../../modules/gamePasses/createGamePasses")
 local createGifts = require("../../modules/gifts/createGifts")
 local createInbox = require("../../modules/inbox/createInbox")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
@@ -69,12 +67,6 @@ local function moduleZones(): { [string]: boolean }
     createOrders(store)
     createGifts(store, receipts, inbox)
     createDrops(store, inbox)
-    createGamePasses(store, {
-        passes = { vip = 1234567890 },
-        check = function(_: number, _: number): GamePassTypes.Ownership
-            return { owned = false, active = false }
-        end,
-    })
     createTransactions(store, {
         decisions = {
             update = function(_: string, _: (stored: unknown) -> unknown) end,

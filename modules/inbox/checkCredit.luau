@@ -3,7 +3,7 @@
 -- debit took out (I1). Returns what does not match, or nil.
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
-local mergeLists = Kura.plugin.mergeLists
+local mergeLists = Kura.internal.mergeLists
 
 local function checkCredit(entry: InboxTypes.Delivery, applied: Kura.Moved): string?
     for total, amount in entry.amounts do

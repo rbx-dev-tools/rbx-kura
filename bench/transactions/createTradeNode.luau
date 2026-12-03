@@ -43,10 +43,13 @@ local function createTradeNode(
     core.collect("coins", keep)
     core.collect("bag", keep)
 
-    -- What a spec puts on the server beside the module: a switch, a read-only mode.
+    -- What a spec puts on the server beside the module: a rule of the game, a block of moves.
     local allow, moveBlocked = options and options.allow, options and options.moveBlocked
-    if allow ~= nil or moveBlocked ~= nil then
-        core.host.register({ name = "spec-switches", zones = {}, allow = allow, moveBlocked = moveBlocked })
+    if allow ~= nil then
+        base.store.allow(allow)
+    end
+    if moveBlocked ~= nil then
+        core.host.register({ name = "spec-block", zones = {}, moveBlocked = moveBlocked })
     end
 
     local transactions: TransactionTypes.Transactions? = nil

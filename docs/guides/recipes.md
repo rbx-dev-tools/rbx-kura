@@ -161,7 +161,7 @@ end
 
 ### Perks granted and taken back
 
-A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so the [audit](../modules/audit-and-switches.md#audit-events) and `changed` see each one:
+A perk is a flag a player owns: a faster walk, a title, a lobby room. Granting it and taking it back are both operations, so `signals.applied` and `changed` see each one:
 
 <!-- example: recipes/perks -->
 ```luau
@@ -181,7 +181,7 @@ return function(store: Kura.Store)
             return data, nil
         end,
     })
-    -- Taken back by an admin, a refund or the end of an event: an operation too, so the audit
+    -- Taken back by an admin, a refund or the end of an event: an operation too, so `applied`
     -- and `changed` see it.
     local revoke = perks.operation({
         name = "Perks.revoke",
@@ -201,7 +201,7 @@ return function(store: Kura.Store)
 end
 ```
 
-`store.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk that comes with a game pass belongs to the [game-pass module](../modules/game-passes.md), which never stores what a free trial unlocks. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
+`store.apply(userId, perks.grant, "vip")` refuses a perk the player owns with the detail `"AlreadyOwned"`, and `revoke` one they do not own with `"NotOwned"`; nothing changes then. A perk sold as a developer product is a grant of the [receipts module](../modules/receipts.md), which must never refuse for good: give a player who owns the perk already something else instead.
 
 ## Buying and giving
 
@@ -313,7 +313,7 @@ More in [Transfers](../modules/transfers.md): the friend may be offline or on an
 ```luau
 return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
     local giveCoins = coins.operation({
-        name = "Admin.giveCoins", -- named, so the order names it and the audit shows it
+        name = "Admin.giveCoins", -- named, so the order names it and `applied` shows it
         run = function(data, amount: number)
             data.balance += amount
             return data, data.balance

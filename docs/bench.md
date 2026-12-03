@@ -306,8 +306,8 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 
 | Member | What it is |
 |---|---|
-| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `audit`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `passes` (it grants the good of a game pass on a check of ownership), and `freshOnJoin` (a build can start every player who joins from the defaults, A34) |
-| `boot(server, { build, audit })` | Starts the library on one simulated server, with the build of the game and the sink of its audit, and returns the functions below |
+| `capabilities` | What the library offers beyond sessions and receipts, by name: `transactions`, `transfers`, `schema`, `limits`, `teleport`, `restart` (it acts on an announced restart), `view` (it reads a record without a session), and those of its tools (`erasure`, `refunds`, `orders`, `restore`, `repair`, `switches`, `naming`, `sweep`), and `freshOnJoin` (a build can start every player who joins from the defaults, A34) |
+| `boot(server, { build })` | Starts the library on one simulated server, with the build of the game, and returns the functions below |
 | `load(userId, hooks)` | Loads a profile and takes the session; nil when it failed, was refused or the player left, with the reason of a refusal (`NewerData`, `MigrationFailed`, `Corrupt`) |
 | `session.read()` | The data as it is in memory. The game only reads it |
 | `session.apply(operation, args)` | Runs a named operation of `bench/game/gameOperations.luau` on the data, synchronously; false when it was refused and nothing changed |
@@ -319,7 +319,7 @@ run records it when it happens (`takenFromLive`, `bench/scenarios/watchTakeovers
 | `processReceipt(session, id, operation, args)` | Grants a purchase by a named operation, the way the library documents, and answers the platform |
 | `transact(steps)` | Optional (`transactions`): named operations on several profiles as one, all or nothing |
 | `send(session, target, transfer, args)` | Optional (`transfers`): a transfer of `gameTransfers` to another player's record or to a world record; true when accepted, the delivery being the library's business |
-| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `setSwitch`, `sweep`, run on the tools machine |
+| `tools` | Optional, each with its capability: `erase`, `refund`, `order`, `restore`, `repair`, `sweep`, run on the tools machine |
 | `readStored(value)` | For the checker: the player data, the lock holder, the session counter and the `lastSession` of a stored value; the ids in transit in it (outbox, inbox, orders), a transaction it is prepared for, the migrations that ran on it, the slices the game does not declare, and whether the game can read its data |
 | `world` | Optional: the store of the world records and how to read one, for a library that writes them itself |
 | `tamper(value, change)` | For scenarios: the stored value with its player data changed |
@@ -339,8 +339,8 @@ Adapters today:
 - `createNaiveAdapter`: `GetAsync`, `SetAsync` every 30 seconds, no lock, the template when a read
   fails. With `naive-transact` its two-write "transaction" is offered as a transaction. With
   `naive-modules` it also has transfers with no sequence number (the credit is written straight
-  into the target's key and tried again when the call raises), an audit, and tools that write a
-  key with no regard for its holder while the servers never read the switches. Its only purpose is to show that the invariants of the modules bite.
+  into the target's key and tried again when the call raises), and tools that write a
+  key with no regard for its holder. Its only purpose is to show that the invariants of the modules bite.
 - `createKuraAdapter` (`--adapter kura`): the core of this repository, session mode,
   through its public API; `docs/design.md`, section 12, says how each member maps. The game reads
   through the library's `read` and acts through `apply`: each operation of `gameOperations` is
@@ -374,10 +374,8 @@ Adapters today:
   (`refunds`); orders, holds and lifts placed from that instance or through the order tool over
   Open Cloud on the simulated service (`orders`, `createSimCloud`), sent again with the same id
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
-  of a corrupt record from its quarantined copy (`repair`). Its game passes (`passes`,
-  `createCorePasses`) grant the good of the pass on the check the platform answers. It has no
-  audit and no limit: the scenarios that need one run on `kura-modules`.
-- `--adapter kura-modules`: the same core in the session mode with its modules on every server, through their public calls: the switches (`createSwitches`, capability `switches`, the tool `setSwitch` writing the key with `setCoreSwitch`), the audit (`createAudit`, capability `audit`: the game's slice declares its coins as a total, batches every second) and the plug-in `rateLimit` on the debits of gifts and deposits (`CoreAdapterFormat.LIMITED_OPERATIONS`). `switchOffDuringTrade`, `conservationAudit` and `valueCreatingBug` run on it; in `tradeSpam` seed 1 the plug-in lets 10 of the 900 deposits through (the burst) where the plain adapter sends 100 (the outbox quota), with 260 commits instead of 429.
+  of a corrupt record from its quarantined copy (`repair`). It has no
+  limit of its own.
 - `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
 - `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`): the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
@@ -571,7 +569,7 @@ it resolved stay counted (`preparedAtRest`).
 | E5 | A failed load destroys nothing | A session that loaded less than the key held never writes the key |
 | A1, E6 | An ordinary action is free | A run of earns bracketed by a scenario neither moves the clock (it never yields) nor sends a data store request. A burst of actions that write at once leaves at least one request in the budgets of the server |
 | E7 | A record does not grow until it breaks | The data store never refuses a value of the profile store (too large, or not valid UTF-8) |
-| E8 | An announced restart saves every record and closes nothing | A server told of its restart writes every record it holds by a call made within `RESTART_CALL_SECONDS` (3.5 s) of the announcement that lands within `RESTART_SAVE_SECONDS` (8 s), and again the same way `RESTART_SAVE_LEAD_SECONDS` (10 s) before the announced time (a save in flight at the announcement does not count: the fake records when each write was called); a record held at the announcement whose player stayed is still held at that second save. A save is not judged once the server closes or loses the record. The close with no BindToClose that requirement E8 names is `serverCrash` in effect: no scenario of that name |
+| E8 | An announced restart saves every record and closes nothing | A server told of its restart writes every record it holds by a call made within `RESTART_CALL_SECONDS` (3.5 s) of the announcement that lands within `RESTART_SAVE_SECONDS` (8 s), and again the same way `RESTART_SAVE_LEAD_SECONDS` (10 s) before the announced time (a save in flight at the announcement does not count: the fake records when each write was called; the save that waits for it is judged from its landing instead, since a call that met another write runs its transform again and takes longer than one latency, `checkRestart.spec`, 2026-12-03); a record held at the announcement whose player stayed is still held at that second save. A save is not judged once the server closes or loses the record. The close with no BindToClose that requirement E8 names is `serverCrash` in effect: no scenario of that name |
 | E9 | A teleported player is sent only once released, and finds a session | The call to TeleportService comes while the source no longer holds the record, and never in a teleport the library answered as cancelled. The destination loads within 5 s (the record was free). A player who was not sent after all (the call raised, `TeleportInitFailed`) gets a session on the source again within 60 s. What the player had is judged by the loss measure (`checkTeleports`) |
 | E10 | The renewals of a full server stay within their share of the write budget | In a span a scenario brackets (`budgetStart`, `budgetEnd`), the writes of the server to any key, a profile or another record of a player, of what the experience may write with that many players, no request of the server meets a throttle code (the fake records them), and every record is still held at the end. Measures: the share of the experience's writes and of the server's own budget (`checkRenewalBudget`) |
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
@@ -581,8 +579,6 @@ it resolved stay counted (`preparedAtRest`).
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
 | S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
-| I2, I3 | The audit tells the truth | For a library with an audit: in a `lossless` scenario the coins it reported add up to the coins stored (I2); a bug that creates value shows in it within a day (I3) |
-| X1 | A switch takes effect | No value moves through a channel more than 60 seconds after its switch was turned off (twice the poll period of the design) |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
 | A34 | A player who joins a server with `freshOnJoin` starts from the defaults | The first load after a join on a server whose build has the option, a teleport arrival excepted, shows no earn. What the player had is then gone on purpose, as after an erasure: the loss measure starts again there, and the transfers of that player are not judged; what a teleport keeps is judged by the loss measure (`checkFreshJoins`) |
 | N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
@@ -595,8 +591,8 @@ there, and otherwise the last server that loaded the profile.
 
 The specs prove that the checks bite. In `bench/invariants/checkHistory.spec.luau` the naive
 adapter is caught on P1, P2, P4, T1, I1, I4, S1, S2, E4, E5, E7, T5, on T2 with its two-write
-transaction, and on T3, T6, X1, X5, N4, N5 and I2 with its modules; ProfileStore is caught on P2,
-P3 and E6. The rules no adapter of the bench breaks by itself (A1, I3, S3, E9, E10, a record left
+transaction, and on T3, T6, X5, N4 and N5 with its modules; ProfileStore is caught on P2,
+P3 and E6. The rules no adapter of the bench breaks by itself (A1, S3, E9, E10, a record left
 prepared, value in transit) have a spec next to their check that hands it the exact history
 (`bench/spec/checkSynthetic.luau`).
 
@@ -665,10 +661,7 @@ capabilities without which it is not run.
 | `transactionInterleaved` | T2 | transactions | A trade goes through the library's transaction across two keys while, at a step the seed picks, the server crashes, another server writes one of the keys, or another server asks for one of the profiles. The trade must be whole or absent. |
 | `sameItemTwoTrades` | T2, I1 | transactions | Two players buy the same item from a third at the same instant, and half the time the server then crashes: the item ends in one place and each trade is whole or absent. |
 | `orphanTransaction` | T6, T2 | transactions, sweep | A server crashes in the middle of a trade; one of the two players comes back, the other never does, and a day later the sweep runs: no record may stay prepared. |
-| `switchOffDuringTrade` | X1, T2 | switches, transactions | The switch of the trades is turned off while players of two servers keep asking for trades: once it has taken effect, no trade goes through until it is on again. |
-| `switchesUnreadable` | S3, X1 | twoStep | During a two-step rollout one server of the new build cannot read the switch key for two to five minutes, past the two minutes after which every switch is closed, while the pair of the new build is switched on: it keeps the pair it last wrote (`switchOn` answers nothing while the switches are unreadable) and lets no value move until a read succeeds; the old server is then drained. Without the rule that keeps the last pair, seeds 2 and 4 write the new pair before it is switched on (S3). |
-| `conservationAudit` | A4, I2 | audit | Ten minutes of ordinary play on two servers, with one change of server and no failure: the coins the audit reported add up to what the store holds. |
-| `valueCreatingBug` | I3 | audit | One server runs a build whose earns give a thousand coins that nothing accounts for: the audit must show it within a day. |
+| `rolloutUnreadable` | S3 | twoStep | During a two-step rollout one server of the new build cannot read the rollout key for two to five minutes, past the two minutes after which its `rolloutSwitch` answers nil, while the pair of the new build is switched on: it keeps the pair it wrote until it reads the key again. |
 | `corruptSlice` | I4 |  | The coins of a stored profile are replaced by text; the player joins a server, then another: the record must stay as it is, and nobody plays on it. |
 | `repairWhileLoading` | I4 | repair | A stored profile is made corrupt; servers refuse to load it while support reads its quarantined copy, makes its coins add up from its own records and writes it back as the player tries to join. The repaired record loads, and is no longer corrupt at rest. |
 | `validateBrokenForAll` | I4 |  | A build whose validation refuses every record is deployed on one server; six players arrive there, are sent away, and go back to a server of the good build. |
@@ -681,7 +674,6 @@ capabilities without which it is not run.
 | `erasureWhileConnected` | X5 | erasure | A player's record is erased while the player is connected; the server keeps saving, the player leaves, and the same person comes back later as a new player. |
 | `erasureWhileHeld` | X5 | erasure, teleport | Erasures asked while the player plays here, plays on another server, moves between them or was on a server that crashed: refused while a live session holds the record, done once nobody does, and the player who comes back starts anew while the gifts of others still arrive. |
 | `restoreWhileHeld` | X2, P1 | restore, teleport | An admin restores three players to the version their key kept an hour earlier while they play, move, join again at the instant of the restore or were on a server that crashed, then once nobody plays: a record a live session holds is never taken, a session older than the restore never writes over it, nothing is granted twice. |
-| `passTrials` | T7 | passes, teleport | Players try a game pass for free and the trial ends while they are away, convert a trial to a purchase then their server crashes, or buy on another server, with a quarter of the ownership checks failing. The permanent good of the pass is granted only to buyers, and to every buyer who loaded after the purchase. |
 | `scopedIdPlayer` | N1, N2 |  | A player with a ten digit id and one with a thirteen digit id, as a scoped id may be, hop between three servers: each key reads back as its player, and nothing is lost. |
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
 | `slotLifecycle` | N7, N8 | records | Players create, switch, edit and delete save slots, join two worlds and leave them, hop between servers, and the server of a world crashes in the middle of a creation; another server takes the world over. At rest, index, members and keys agree. |
@@ -697,8 +689,8 @@ of the library, each server made by `createStore` over the same fake data stores
 format change](guides/deploying-a-format-change.md), on the core in the session mode (capability
 `twoStep`). A build of the test game says how many entries of the bench's serializer list
 (`bench/adapters/coreSerializers`) it declares and its `rollout`; a migration declares a way back when
-the game has the operation `migrationDown.<name>`. A server of a `twoStep` build runs the switches
-module, every channel of value on by default (`createCoreSwitches`), and the stage tool
+the game has the operation `migrationDown.<name>`. A server of a `twoStep` build reads the pairs
+switched on through `rolloutSwitch` (`createRolloutSwitch`), and the stage tool
 `rollOut(build, back?)` switches on the pairs `store.schema()` gives for a build, or rolls a
 build back to another, turning off only the pairs the other one does not write (`rollOutCore`).
 
@@ -707,17 +699,17 @@ build back to another, turning off only the pairs the other one does not write (
   sorted list instead of a set, and the step `season`, which marks the profile and whose way back
   takes the mark off: the pair (2, 2). Both write with `rollout = "twoStep"`.
 - **The story.** The tool switches on the pair of `old`, the live build, before anything else.
-  Eight players join two servers of `old`. Two servers of `new` start (its switch off), and for 14
+  Eight players join two servers of `old`. Two servers of `new` start (its pair off), and for 14
   hops players move between the four servers, by a teleport through the library or a leave and a
   join within seconds, while each hop also asks a player for a gift through the inbox to anyone,
   a trade, a chest deposit or an earn, on top of the moves the test game draws every one to three
   seconds and the renewals of every server. Then the tool switches on the pair of `new` while the
   old servers still run, and 12 more hops follow. The old servers are drained (their players
   reconnect to new servers within seconds), six hops on the new build alone, then the rollback:
-  the tool rolls `new` back to `old`, and after one poll of the switches and more (40 to 70 s) two
+  the tool rolls `new` back to `old`, and after one poll of the rollout key and more (40 to 70 s) two
   servers of `old` start; 12 hops across the four servers, then the new servers are drained into
   the old ones. Every player is first created on an old server: a new player saved by a server
-  that never read the switches writes the newest pair (design 33.2), a known case left out.
+  that never read the key writes the newest pair (design 33.2), a known case left out.
 - **The checks.** Every invariant, and `checkTwoStep`: no load refused with `NewerData` from the
   first pair switched on until a newer pair is; no write of a game server in a pair above the
   newest one switched on, but within 60 s of the rollback. A record the old build refuses stays
@@ -729,7 +721,13 @@ build back to another, turning off only the pairs the other one does not write (
   rolled out last, or rolled back to (`platform.deployedBuild()`), the default build when no tool
   rolled one out: a sweep that declared the default build was refused, with `NewerData`, a record
   stored in (1, 1), and left the decision key of a trade aborted during a drain (seed 6 of the
-  first run, T6). The other scenarios run no rollout tool and sweep as before.
+  first run, T6). The other scenarios run no rollout tool and sweep as before. Since 2026-12-03 a
+  key that sweep leaves is swept again by one that declares the build the players came back to,
+  the one the loads of the pass ran (`restPass.spec`): after a rolled back deployment
+  (`rollbackAfterPartialMigration`, seed 21) those loads had migrated every record to the newest
+  build, the deployed one was refused them with `NewerData`, and the key of a trade aborted at the
+  shutdown stayed. The newest build is not the first choice: one whose migration throws
+  (`failingMigration`) reads nothing. The tools of the stories still declare the deployed build.
 
 **Result.** Seeds 1 to 10 on `kura` (2026-12-02, `--jobs 2`, 77 s of runs): no violation,
 no data lost, no coin duplicated or destroyed, 34 failed loads of 604, 29 kicks. The failed loads
@@ -1028,6 +1026,7 @@ the simulation runs.
 | `renewals` | A, B, C | Each server holds five records of its own for 40 s with nothing changed, all three at the same time, and reads its request budgets every 5 s. Every renewal must answer `Saved` (a throttle code shows as a save that failed) and no budget may read empty. Measured: renewals per record and per minute, the lowest `UpdateAsync` budget, and how the budget moved (requirement E10) |
 | `shared` | A, B, C | The three servers add to one shared counter at once, five additions each through `apply` (design 34); the first write of A lands and its call raises. Once all three are done, C reads the counter past its cache: it must hold every addition that settled `done`, and no more than were made. Measured: the additions and the count |
 | `budgetHold` | D | A fourth task, whose core is given the budget port of its server (the others play without it, as the suite was first measured): it holds ten records for 220 s with nothing changed and reads its request budgets every 10 s. A task has no player, so the library measures itself against the base of the experience, and the role sets a reserve of 0.9: its allowance of 30 writes a minute is under the 60 its renewals take, so every renewal must be stretched to about 20 s and none lost, no save may fail, no budget may read empty. Measured: saves per record and per minute, the longest time between two saves of a record, the lowest reading of each budget, how many times a save waited (requirement E3). Open Cloud stops a task at 300 s, so ten minutes are two or three runs; with players in the server the measure needs a Studio or a live place |
+| `support` | E, F | The tools of requirements X2 and X5 from two tasks (E and F wait for each other before they start). E loads a record, adds 17 coins and keeps it while F asks a restore and an erasure of it: both must be refused (`Held`), and E must still save. E then releases it, lists the versions of its key, restores it to now and erases it, and a restore of the erased key must be refused (`Erased`). D, E and F are tasks of their own, beside the three above |
 
 ### What is judged
 
@@ -1073,7 +1072,7 @@ workflow does it again for a runner that was killed (`lune run realcore -- clean
 
 Nothing identifies the experience in what is printed or kept: the key and the ids are replaced in
 every line, the report names servers by digest, and the artifact holds the report and the events
-only. The player records use made-up user ids (`1234567890` and the five after it): no player is
+only. The player records use made-up user ids (`1234567890` and the ids after it): no player is
 involved, and the keys are deleted with their stores.
 
 ### Triggering the core suite
@@ -1452,11 +1451,8 @@ global updates have none.
   The same holds for what it does by hand on a library without a schema: a migration that fails
   half way is saved (S2) because the game migrated in place.
 - **Most scenarios of the modules run on the naive adapter only, for now.** The transfer
-  scenarios run on the core too (`--adapter kura`, through `inbox.send`). Refunds, switches,
-  the audit and the sweep have no real library behind them yet:
-  `naive-modules` shows that their stories run and that their invariants bite, nothing more. Two
-  bounds are the bench's own and wait for the library's parameters: 60 seconds for a switch to
-  take effect, a day for the audit to show a bug.
+  scenarios run on the core too (`--adapter kura`, through `inbox.send`). Refunds and the sweep have no real library behind them yet:
+  `naive-modules` shows that their stories run and that their invariants bite, nothing more. 
 - **A trade in memory is not concurrent.** On an adapter that applies steps to a mutable table at
   once, the second of two trades of the same item finds the item gone; `sameItemTwoTrades` only
   races on a library that reserves and writes.

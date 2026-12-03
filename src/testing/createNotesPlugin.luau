@@ -5,6 +5,7 @@
 local KuraTypes = require("../KuraTypes")
 local TestingTypes = require("./TestingTypes")
 local asTable = require("../libraries/asTable")
+local hostOf = require("../core/store/hostOf")
 
 type Session = KuraTypes.Session
 type SaveContext = KuraTypes.SaveContext
@@ -19,7 +20,7 @@ local function createNotesPlugin(
 ): NotesPlugin
     local saves: { Saved } = {}
     local ended: { string } = {}
-    store.host.register({
+    hostOf(store).register({
         name = "notes",
         zones = { "notes", "mail", "read" },
         merge = function(zone: string, stored: unknown, memory: unknown, save: SaveContext): unknown
@@ -48,7 +49,7 @@ local function createNotesPlugin(
             return resolve == nil or resolve(session, seen)
         end,
     })
-    store.host.ended(function(session: Session)
+    hostOf(store).ended(function(session: Session)
         table.insert(ended, session.sessionId)
     end)
     return { saves = saves, ended = ended }

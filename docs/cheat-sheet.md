@@ -94,7 +94,7 @@ local inbox = Inbox.create(store) -- gifts to any player, online or not
 local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
 ```
 
-`Receipts` and `Inbox` are required like the core, `require(ServerStorage.Packages.Receipts)`. Every module is created the same way, `<Module>.create(store, ...)`, before any player is loaded: `GamePasses.create`, `Gifts.create(store, receipts, inbox)`, `Orders.create`, `Shared.create`, `Transactions.create`, `Audit.create`, `Switches.create`, `PlayerText.create`, `RateLimit.create`. Pages: [Modules](concepts/modules.md), [Receipts](modules/receipts.md), [Gifts](modules/transfers.md).
+`Receipts` and `Inbox` are required like the core, `require(ServerStorage.Packages.Receipts)`. Every module is created the same way, `<Module>.create(store, ...)`, before any player is loaded: `Gifts.create(store, receipts, inbox)`, `Orders.create`, `Shared.create`, `Transactions.create`. Pages: [Modules](concepts/modules.md), [Receipts](modules/receipts.md), [Gifts](modules/transfers.md).
 
 ## Players
 

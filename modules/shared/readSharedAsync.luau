@@ -7,8 +7,8 @@ local SharedFormat = require("./SharedFormat")
 local SharedTypes = require("./SharedTypes")
 local readSharedKey = require("./readSharedKey")
 local rememberKey = require("./rememberKey")
-local createGate = Kura.plugin.createGate
-local safeCall = Kura.plugin.safeCall
+local createGate = Kura.internal.createGate
+local safeCall = Kura.internal.safeCall
 
 type Answer = Kura.Result<unknown>
 

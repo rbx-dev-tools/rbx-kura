@@ -52,7 +52,7 @@ return function(spec: SpecTypes.Spec)
 
     spec.test("every manifest of the repository has the version of the core", function(expect)
         local manifests = listManifests(".")
-        expect.equal(#manifests, 14)
+        expect.equal(#manifests, 9)
         expect.equal(checkVersions(manifests, nil), {})
     end)
 

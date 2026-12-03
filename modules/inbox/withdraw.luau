@@ -18,7 +18,7 @@ local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local readDelivery = require("./readDelivery")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function withdraw(state: InboxTypes.State, fromId: Kura.Id, key: string): Kura.Result<nil>
     local host = state.host

@@ -14,10 +14,10 @@ local kind = require("./kind")
 local pickUp = require("./pickUp")
 local returnDrops = require("./returnDrops")
 local takeBack = require("./takeBack")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function createDrops(store: Kura.Store, inbox: Inbox.Inbox, config: DropTypes.Config?): DropTypes.Drops
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     local state: DropTypes.State = {
         host = host,
         inbox = inbox,

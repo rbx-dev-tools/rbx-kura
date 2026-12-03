@@ -16,7 +16,7 @@ local TransactionTypes = require("./TransactionTypes")
 local registerTransactions = require("./registerTransactions")
 
 local function createTransactions(store: Kura.Store, config: TransactionTypes.Config?): TransactionTypes.Transactions
-    return (registerTransactions(store.host, config))
+    return (registerTransactions(Kura.internal.hostOf(store), config))
 end
 
 return createTransactions

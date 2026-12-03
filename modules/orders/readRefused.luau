@@ -2,7 +2,7 @@
 -- cannot read is left out.
 local Kura = require("./roblox_packages/Kura")
 local OrdersTypes = require("./OrdersTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readKind(value: unknown): OrdersTypes.OrderKind?
     if value == "apply" then

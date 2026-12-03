@@ -17,10 +17,10 @@ local Kura = require("./roblox_packages/Kura")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
 local readRefused = require("./readRefused")
-local asTable = Kura.plugin.asTable
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
-local keepNewest = Kura.plugin.keepNewest
-local readNumbers = Kura.plugin.readNumbers
+local asTable = Kura.internal.asTable
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
+local keepNewest = Kura.internal.keepNewest
+local readNumbers = Kura.internal.readNumbers
 
 local function markDone(host: Kura.Host, session: Kura.Session, id: string): number
     local done = readNumbers(host.zone(session, OrdersFormat.ZONE_DONE))

@@ -62,17 +62,12 @@ The packages and the folder each module is in:
 |---|---|---|
 | `kura/kura`, the core | `src` | |
 | `kura/receipts` | `modules/receipts` | core |
-| `kura/game_passes` | `modules/gamePasses` | core |
 | `kura/inbox` | `modules/inbox` | core |
 | `kura/gifts` | `modules/gifts` | core, inbox, receipts |
 | `kura/drops` | `modules/drops` | core, inbox |
 | `kura/orders` | `modules/orders` | core |
 | `kura/transactions` | `modules/transactions` | core |
 | `kura/shared` | `modules/shared` | core |
-| `kura/audit` | `modules/audit` | core |
-| `kura/switches` | `modules/switches` | core |
-| `kura/player_text` | `modules/playerText` | core |
-| `kura/rate_limit` | `modules/rateLimit` | core |
 
 What pesde does here, measured on pesde 0.7.6:
 

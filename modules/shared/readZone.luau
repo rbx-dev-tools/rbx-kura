@@ -2,7 +2,7 @@
 -- writer, the next sequence number and the intents still waiting. Nil when the record has none.
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readZone(value: unknown): SharedTypes.Zone?
     local fields = asTable(value)

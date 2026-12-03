@@ -8,7 +8,7 @@
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
 local readPrepared = require("./readPrepared")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function readOutcome(value: unknown): TransactionTypes.Outcome?
     if value == "applied" then

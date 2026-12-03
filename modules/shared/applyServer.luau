@@ -5,10 +5,10 @@
 local Kura = require("./roblox_packages/Kura")
 local SharedTypes = require("./SharedTypes")
 local queueOperation = require("./queueOperation")
-local createPending = Kura.plugin.createPending
-local deepCopy = Kura.plugin.deepCopy
-local isStorable = Kura.plugin.isStorable
-local refusedPending = Kura.plugin.refusedPending
+local createPending = Kura.internal.createPending
+local deepCopy = Kura.internal.deepCopy
+local isStorable = Kura.internal.isStorable
+local refusedPending = Kura.internal.refusedPending
 
 local function applyServer(state: SharedTypes.State, sharedId: string, name: string, args: unknown): Kura.Pending<nil>
     local host = state.host

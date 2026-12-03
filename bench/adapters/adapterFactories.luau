@@ -8,28 +8,23 @@ local createProfileStoreAdapter = require("./createProfileStoreAdapter")
 local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     -- The core of this repository, session mode.
     kura = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, nil, nil)
+        return createKuraAdapter("session", nil, nil)
     end,
     -- The same core in the `unlocked` mode, judged on what that mode states (C3).
     ["kura-unlocked"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("unlocked", nil, nil, nil)
+        return createKuraAdapter("unlocked", nil, nil)
     end,
     -- The same with values left unfrozen, the default before docs/values.md measured the freeze.
     ["kura-unfrozen"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", false, nil, nil)
+        return createKuraAdapter("session", false, nil)
     end,
     -- The core with a renewal period of 20 s and of 30 s, the longest the option accepts: the
     -- lease and renewal scenarios measure the range of `renewSeconds` (docs/bench.md).
-    -- The core with its switches and audit on every server: the scenarios of the switches
-    -- (`setSwitch`, X1) and of the audit (I2, I3) run on it.
-    ["kura-modules"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, nil, true)
-    end,
     ["kura-renew20"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, 20, nil)
+        return createKuraAdapter("session", nil, 20)
     end,
     ["kura-renew30"] = function(): AdapterTypes.Adapter
-        return createKuraAdapter("session", nil, 30, nil)
+        return createKuraAdapter("session", nil, 30)
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter
@@ -47,7 +42,7 @@ local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     ["naive-transact"] = function(): AdapterTypes.Adapter
         return createNaiveAdapter("transact")
     end,
-    -- The same again, with naive transfers, audit and tools, for the scenarios of the modules.
+    -- The same again, with naive transfers and tools, for the scenarios of the modules.
     ["naive-modules"] = function(): AdapterTypes.Adapter
         return createNaiveAdapter("modules")
     end,

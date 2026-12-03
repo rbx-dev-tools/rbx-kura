@@ -21,13 +21,13 @@ local queueIntents = require("./queueIntents")
 local readSharedAsync = require("./readSharedAsync")
 local readZone = require("./readZone")
 local settleSaved = require("./settleSaved")
-local carryData = Kura.plugin.carryData
-local carryTypes = Kura.plugin.carryTypes
-local deepCopy = Kura.plugin.deepCopy
-local estimateBytes = Kura.plugin.estimateBytes
-local inferValidator = Kura.plugin.inferValidator
-local isStorable = Kura.plugin.isStorable
-local measureBytes = Kura.plugin.measureBytes
+local carryData = Kura.internal.carryData
+local carryTypes = Kura.internal.carryTypes
+local deepCopy = Kura.internal.deepCopy
+local estimateBytes = Kura.internal.estimateBytes
+local inferValidator = Kura.internal.inferValidator
+local isStorable = Kura.internal.isStorable
+local measureBytes = Kura.internal.measureBytes
 
 type Erased = (data: unknown, args: unknown) -> (unknown, unknown)
 
@@ -41,7 +41,7 @@ local function positive(value: number?, default: number, what: string): number
 end
 
 local function createShared<T>(store: Kura.Store, definition: SharedTypes.Definition<T>): SharedTypes.Shared<T>
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     for field in definition :: { [unknown]: unknown } do
         if type(field) ~= "string" or not SharedFormat.OPTIONS[field] then
             error(`createShared: unknown option "{tostring(field)}"`, 0)

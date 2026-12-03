@@ -8,7 +8,7 @@
 --           .u<userId>; the key s<slot> or w<world>
 --   quarantine  <storeName>.quarantine; the key of the record it copies (I4), and for a slot or a
 --           member record u<userId>, then .s<slot> or .w<world>
---   any other kind  <storeName>.<kind>: a module's store (decisions, switches, shared-<kind>)
+--   any other kind  <storeName>.<kind>: a module's store (decisions, shared-<kind>)
 --
 -- A game may name the world, quarantine and own stores itself (`storeNames`, `storeOf`): the
 -- chosen name then takes the place of `<storeName>.<kind>`. It raises on a part that holds a separator, and on a name over the 50 characters a data store

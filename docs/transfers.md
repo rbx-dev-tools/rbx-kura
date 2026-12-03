@@ -71,7 +71,7 @@ through memory instead of a deposit. The entry then goes to the key like any oth
 
 ## What the modules ask of the core
 
-They know the core only through the host of an instance, `store.host`: the plug-in interface
+They know the core only through the host of an instance, `Kura.internal.hostOf(store)`: the plug-in interface
 of [`design.md`](design.md), section 11.1, which every module is built on. What the transfers use
 of it:
 
@@ -79,11 +79,11 @@ of it:
 |---|---|
 | `register(plugin)` | The plug-in: `merge` for the five zones, `afterSave`, `resolveOnLoad`. `merge` and `afterSave` receive the **snapshot of the save** (`SaveContext.memory`, the zones as they were when the call left), because the inbox is filtered against the `applied` of the snapshot and never against live memory, which may have moved since. |
 | `zone`, `setZone` | The zones of a session in memory: they start as the record held them at the load, are replaced as a whole and never changed in place, so the snapshot of a save is free. |
-| `apply(session, operation, args, counterpart, origin)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to the audit; `origin` is `debit` for the send and `credit` for the delivery, which no `allow` hook is asked about. |
+| `apply(session, operation, args, counterpart, origin)` | A named operation applied to the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, and a reason when refused. The counterpart goes to `applied`; `origin` is `debit` for the send and `credit` for the delivery, which no `allow` hook is asked about. |
 | `sessionOf`, `isHeld`, `canMoveValue`, `ended` | The session this server holds on a record, whether it is still held, the lease check, and a signal when a session ends. |
 | `recordOf`, `locate` | The name of a record, `"<kind>/<key>"`, and where it is stored. |
 | `saveAsync(session)` | The `saveAsync` of the store, by handle: the outcome of a save whose snapshot is taken after the call. |
-| `allow(session, channel)` | The switch of the channel (X1), answered by the switches module when the game loads it. The sender's rate limit (E6) will answer through the same call. |
+| `allow(session, operation, counterpart)` | Asks the game's `allow` hooks about a gesture that applies no operation now (the preparation of a gift, a shared operation that only gives). Every other gesture is asked through the debit itself. |
 
 `Result`, `Pending`, the session handle and what an operation moved are the core's types
 (`KuraTypes`); `InboxTypes` keeps what is the module's own.
@@ -213,8 +213,7 @@ no transaction.
 - **Support orders** (X4) to apply a parked credit, and the return of an entry to its sender when
   the target is erased (not in version 1): today such an entry stays in the outbox and its
   `Pending` is unresolved.
-- **The per-player rate limit** (E6) behind `allow`. The switch of a channel (X1) is answered by
-  the switches module; no scenario runs the two modules together yet.
+- **A per-player rate limit** is a rule of the game, an `allow` hook.
 - **`sent` and `applied` keep one number per partner for ever.** A record that trades with ten
   thousand others keeps ten thousand numbers; the size limit of the record is the only bound.
 - **Parameters**: the quotas, the retry delays and the delay before a dropped item returns are the

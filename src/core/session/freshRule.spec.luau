@@ -7,6 +7,8 @@ local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
+local interceptCalls = require("../../testing/interceptCalls")
 
 local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"
@@ -186,4 +188,47 @@ return function(spec: SpecTypes.Spec)
             createStore({ services = world.server("job-c"), storeName = STORE, mode = "unlocked", freshOnJoin = true })
         end, "freshOnJoin needs the session mode")
     end)
+
+    spec.test(
+        "a release asked for while a teleport's write is away removes its mark: the next join starts fresh",
+        function(expect)
+            local made: Game? = nil
+            local armed = false
+            local released: { outcome: KuraTypes.SaveOutcome? } = {}
+            local memory = createMemoryWorld()
+            local world = interceptCalls(memory, function(when: TestingTypes.FailWhen, op: string)
+                local game = made
+                if armed and when == "before" and op == "UpdateAsync" and game ~= nil then
+                    -- The player leaves while the request is on its way: PlayerRemoving releases.
+                    armed = false
+                    hostOf(game.store).services.tasks.spawn(function()
+                        released.outcome = release(game, USER_ID)
+                    end)
+                end
+            end)
+            local from = createGame(world, "job-a", true)
+            made = from
+            expect.truthy(from.store.loadAsync(USER_ID).ok)
+            from.store.apply(USER_ID, from.earn, 7)
+
+            armed = true
+            local sends = 0
+            local result = from.store.teleportAsync(USER_ID, function()
+                sends += 1
+            end)
+            expect.equal(armed, false, "the release was asked for during the write")
+            expect.equal(sends, 0, "a player who is gone is not sent")
+            expect.equal(if result.ok then "ok" else result.reason, "Releasing")
+            memory.advance(1)
+            expect.equal(released.outcome, "Saved")
+            local marked, balance = storedProfile(memory)
+            expect.equal(marked, false, "the mark of a teleport that sent nobody is gone")
+            expect.equal(balance, 7)
+
+            local to = createGame(memory, "job-b", true)
+            expect.truthy(to.store.loadAsync(USER_ID).ok)
+            expect.equal(balanceOf(to), 0, "the next join starts fresh")
+            expect.equal(#memory.failures, 0)
+        end
+    )
 end

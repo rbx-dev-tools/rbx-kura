@@ -1,6 +1,7 @@
 -- The steps of `processReceipt` that refuse before any grant: a closed shop, value that cannot move, and a
 -- product whose grant is missing, refused or broken; then the grants whose only change is a gift. On the
 -- real core, through the receipt bench.
+local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
 local ModuleBenchTypes = require("../../bench/modules/ModuleBenchTypes")
 local ReceiptBenchFormat = require("../../bench/modules/ReceiptBenchFormat")
@@ -19,23 +20,13 @@ local FRIEND = 1234567891
 local GIFT = 601
 
 return function(spec: SpecTypes.Spec)
-    spec.test("the channel `shop` closes the shop", function(expect)
+    spec.test("an allow hook never refuses the grant of a purchase", function(expect)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
-        local open = false
-        a.store.host.register({
-            name = "spec-switches",
-            zones = {},
-            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
-                return if channel == "shop" and not open then "Closed" else nil
-            end,
-        })
+        a.store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
+            return "Closed"
+        end)
         a.load(USER)
-        expect.equal(a.receipts.processAsync(bench.receipt("r1")), "NotProcessedYet")
-        expect.equal(a.saves(), 0)
-        local held = a.wallet(USER)
-        expect.equal(held and held.coins, 0, "nothing was granted")
-        open = true
         expect.equal(a.receipts.processAsync(bench.receipt("r1")), "PurchaseGranted")
     end)
 
@@ -182,7 +173,7 @@ return function(spec: SpecTypes.Spec)
         local name = server.store.nameOf(USER)
         local record = readRecord(bench.world.stored(name.store, name.key))
         local sent = asTable(record and record.zones.sent)
-        local count = sent and sent[server.store.host.recordOf(FRIEND)]
+        local count = sent and sent[Kura.internal.hostOf(server.store).recordOf(FRIEND)]
         local info = server.store.info(USER)
         local created = info and info.created
         local first = if created then math.floor(created * 1000 + 0.5) else 0

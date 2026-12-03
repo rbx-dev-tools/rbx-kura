@@ -16,8 +16,8 @@ local deposit = require("./deposit")
 local readDeliveries = require("./readDeliveries")
 local sortedEntries = require("./sortedEntries")
 local createRobloxServices = Kura.createRobloxServices
-local readRecord = Kura.plugin.readRecord
-local safeRun = Kura.plugin.safeRun
+local readRecord = Kura.internal.readRecord
+local safeRun = Kura.internal.safeRun
 
 type Swept = InboxTypes.Swept
 

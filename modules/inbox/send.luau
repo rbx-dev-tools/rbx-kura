@@ -11,9 +11,8 @@
 --
 -- A `toId` that cannot name a record (`host.checkTarget`: 0, -5, 1.5, NaN, a number sent as a
 -- string, nil) answers "Invalid", never raises. Every check comes before the debit, so a refusal changes nothing and settles the `Pending` at
--- once: "SameRecord", "NotLoaded", "NoTarget", "NotConfirmed", what `allow` answers (a closed
--- switch, the rate limit), "OutboxFull", "Invalid" (arguments a data store would refuse, or that
--- hold a buffer), or what the debit itself answered.
+-- once: "SameRecord", "NotLoaded", "NoTarget", "NotConfirmed", "OutboxFull", "Invalid" (arguments a data store would refuse, or that
+-- hold a buffer), or what the debit itself answered (a game's `allow` hook included).
 local InboxFormat = require("./InboxFormat")
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
@@ -26,12 +25,12 @@ local requestSave = require("./requestSave")
 local sourceOf = require("./sourceOf")
 local splitKey = require("./splitKey")
 local storedDelivery = require("./storedDelivery")
-local asTable = Kura.plugin.asTable
-local createPending = Kura.plugin.createPending
-local deepCopy = Kura.plugin.deepCopy
-local isStorable = Kura.plugin.isStorable
-local mergeLists = Kura.plugin.mergeLists
-local refusedPending = Kura.plugin.refusedPending
+local asTable = Kura.internal.asTable
+local createPending = Kura.internal.createPending
+local deepCopy = Kura.internal.deepCopy
+local isStorable = Kura.internal.isStorable
+local mergeLists = Kura.internal.mergeLists
+local refusedPending = Kura.internal.refusedPending
 
 local function refused(state: InboxTypes.State, id: string, reason: Kura.Reason, detail: unknown?): Kura.Pending<nil>
     return refusedPending(id, state.host.services.tasks.resume, state.raise, reason, detail)
@@ -64,10 +63,6 @@ local function send(
         return refused(state, label, "NoTarget")
     elseif not host.canMoveValue(session) then
         return refused(state, label, "NotConfirmed")
-    end
-    local closed: Kura.Reason? = host.allow(session, transfer.channel)
-    if closed ~= nil then
-        return refused(state, label, closed)
     end
     local outbox: { [unknown]: unknown } = {}
     local waiting = 0

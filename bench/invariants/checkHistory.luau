@@ -2,7 +2,6 @@
 local InvariantTypes = require("./InvariantTypes")
 local ScenarioTypes = require("../scenarios/ScenarioTypes")
 local checkActionCost = require("./checkActionCost")
-local checkAudit = require("./checkAudit")
 local checkAwayTimes = require("./checkAwayTimes")
 local checkBudgetReserve = require("./checkBudgetReserve")
 local checkConservation = require("./checkConservation")
@@ -10,7 +9,6 @@ local checkFreshJoins = require("./checkFreshJoins")
 local checkLossless = require("./checkLossless")
 local checkNaming = require("./checkNaming")
 local checkOwnerWrites = require("./checkOwnerWrites")
-local checkPasses = require("./checkPasses")
 local checkPlayersServed = require("./checkPlayersServed")
 local checkReceipts = require("./checkReceipts")
 local checkRecords = require("./checkRecords")
@@ -57,9 +55,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkTools,
     checkFreshJoins,
     checkSupport,
-    checkPasses,
     checkTwoStep,
-    checkAudit,
     checkNaming,
     checkRecords,
     checkRenewalBudget,

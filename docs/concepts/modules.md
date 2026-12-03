@@ -22,15 +22,10 @@ Create each module on your store before any player is loaded. A module you never
 | Module | Package (`path`) | For which games | What it keeps |
 |---|---|---|---|
 | [Receipts](../modules/receipts.md) | `modules/receipts` | Games that sell developer products | A purchase is never lost and never granted twice |
-| [Game passes](../modules/game-passes.md) | `modules/gamePasses` | Games that sell game passes | A permanent good only for a pass really bought |
 | [Inbox, gifts and drops](../modules/transfers.md) | `modules/inbox`, `modules/gifts`, `modules/drops` | Gifts between players, items another player can pick up | Value leaves one player and reaches the other exactly once |
 | [Orders, holds and refunds](../modules/orders.md) | `modules/orders` | Support, compensations, refunds | A change asked for a player who may be anywhere is applied once |
 | [Trades](../modules/trades.md) | `modules/transactions` | Two players exchanging items | Both sides change, or neither |
 | [Shared data](../modules/shared.md) | `modules/shared` | Guilds, clans, global counters | A value several servers write at once, each change applied once |
-| [Audit](../modules/audit-and-switches.md#audit-events) | `modules/audit` | Every game in production | One event per change of value, to watch the economy |
-| [Switches](../modules/audit-and-switches.md#switches) | `modules/switches` | Every game in production | A feature turned off live, without a new build |
-| [Player text](../modules/player-text.md) | `modules/playerText` | Text players write for others | Kept as written, shown through the filter of the moment |
-| [Rate limit](../modules/rate-limit.md) | `modules/rateLimit` | Gestures a player can repeat | A cap per player on the operations you name |
 
 Each module's entry gives `create(store, ...)`, and the inbox and the trades also give a sweep for a tool. A module brings what it depends on, but a game still lists every module it creates: gifts take the handles of the inbox and the receipts (`Gifts.create(store, receipts, inbox)`), so a game with gifts lists all three. [Installation](../installation.md) lists every package.
 

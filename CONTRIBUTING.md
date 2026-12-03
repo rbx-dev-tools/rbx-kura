@@ -11,8 +11,8 @@ core and each module), each member of a table type, and each value they return, 
 of the public API, run `lune run api -- --write` and commit the file with the change, so the diff
 of the pull request shows what a game sees change.
 
-The file has two sections: `stable`, which the promise covers, and `internal` (`store.host`,
-`Kura.plugin`, the types only a module needs), which may change in any 1.x, the modules of the same
+The file has two sections: `stable`, which the promise covers, and `internal` (`Kura.internal`,
+the types only a module needs), which may change in any 1.x, the modules of the same
 release following. `lune run release` refuses a removal or a rename in the stable section only.
 
 What a version may change (the stability promise, `docs/requirements.md`, A35):
@@ -26,7 +26,7 @@ What a version may change (the stability promise, `docs/requirements.md`, A35):
 
 One version for the core and every module. `src/pesde.toml` is where it is read from.
 
-1. `lune run release -- 0.1.1` sets the version in the 14 `pesde.toml`, the lock files and the
+1. `lune run release -- 0.1.1` sets the version in the 13 `pesde.toml`, the lock files and the
    README, turns the unreleased section of `CHANGELOG.md` into `0.1.1 (date)` with an empty one
    above, and prints the git commands.
 2. Check the diff, then run those commands: commit, tag `v0.1.1`, push.

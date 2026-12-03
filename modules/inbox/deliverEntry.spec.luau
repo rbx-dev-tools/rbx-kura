@@ -187,10 +187,7 @@ return function(spec: SpecTypes.Spec)
                 debit = { name = "Mail.write" },
                 credit = { name = "Mail.receive" },
             })
-            expect.equal(
-                declared,
-                { name = "Mail.note", debit = "Mail.write", credit = "Mail.receive", channel = "gifts" }
-            )
+            expect.equal(declared, { name = "Mail.note", debit = "Mail.write", credit = "Mail.receive" })
             expect.fails(function()
                 transfer(state, { name = "Mail.note", debit = { name = "a" }, credit = { name = "b" } })
             end, "declared twice")

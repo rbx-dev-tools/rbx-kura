@@ -2,6 +2,7 @@ local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local asTable = require("../../../../src/libraries/asTable")
+local hostOf = require("../../../../src/core/store/hostOf")
 local tradeSmallest = require("./tradeSmallest")
 
 local SELLER, BUYER = 1234567890, 1234567891
@@ -32,7 +33,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(store.read(BUYER, game.bag), { coins = 70, swords = { ["sword-1"] = true } })
         expect.equal(game.transactions.busy(BUYER), false)
         -- The decision key was written in the store the naming function gives, then removed.
-        expect.equal(store.host.storeName("decisions"), "mygame.decisions")
+        expect.equal(hostOf(store).storeName("decisions"), "mygame.decisions")
         expect.equal(world.counts["transactions.decisionRemovals"], 1)
         expect.equal(world.stored("mygame.decisions", done.id), nil)
         expect.equal(game.transactions.outcomeAsync(done.id, { SELLER, BUYER }), "applied")

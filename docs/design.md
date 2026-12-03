@@ -258,7 +258,7 @@ the protocol as a whole is proved by the bench, not by specs.
 ## 3. Injected services
 
 The core receives every service as a port, the option `services` of `createStore(options)`,
-so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game passes
+so the same code runs in Roblox, in Lune specs and in the bench (A8). On Roblox the game hands over
 none, and the ports are built over the engine one file finds (3.1). The data store
 port is exactly `DataStore` of [`bench/fakes/DataStoreTypes.luau`](../bench/fakes/DataStoreTypes.luau),
 which mirrors `GlobalDataStore`.
@@ -324,7 +324,7 @@ hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `servic
 `findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
 `entryGraph.spec` fails on any other that reads `game`, `Instance`, `Enum`, `workspace` or
 `script` (a scan of the sources with their comments and strings blanked, `findGlobalReads`).
-`bindPlayersAsync(store, messages?)` takes the services of the instance (`host.services`), and
+`bindPlayersAsync(store, messages?)` takes the services of the instance (`Kura.internal.hostOf(store).services`), and
 `sweepOutboxAsync` the engine's unless given others. Injection is kept for everything else: a spec
 passes a memory world's, a game that wants its own sinks passes
 `createRobloxServices({ fail = ..., log = ..., count = ... })`, a spec of the engine port passes a
@@ -1192,7 +1192,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 | Reviewer's shape | Here | Why |
 |---|---|---|
 | free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
-| first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game passes a player id; only the naming function turns it into a key (N1). |
+| first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game gives a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
 | `operation { flow? }` | no `flow`; `category` only | Source, destination and amounts are measured from `totals`, not declared. A declared flow can lie; a measured one cannot. |
@@ -1442,8 +1442,8 @@ Each official module is a package of its own (row 41 of the decisions): the fold
 `modules/<name>`, whose entry `init.luau` gives that function as `create`, with the tools of the
 module and its types. A game installs it from git with pesde only if it wants it
 (`docs/installation.md`); the core, `src/`, loads no module. A module reaches the core the way a
-third-party plug-in does, through the entry of `Kura` alone: the store, `store.host` below, the
-types the entry exports, and `Kura.plugin` (`src/core/plugin/pluginSurface.luau`), the parts of
+third-party plug-in does, through the entry of `Kura` alone: the store, its host below
+(`Kura.internal.hostOf(store)`), the types the entry exports, and `Kura.internal` (`src/core/plugin/pluginSurface.luau`), the parts of
 the core a module builds on and a game never needs: `readRecord`, `writeRecord`, `stampWritten`,
 `foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another
 server (the inbox deposit, an order), `fillFromDefault`, `inferValidator` and `BUDGET_FLOOR` for
@@ -1553,7 +1553,7 @@ Three rules keep a reservation from costing more than it protects:
 listener of `changed`. A listener that changes a slice a later step also changed is no longer
 written over, and a save a listener starts finds the record as all the steps left it.
 
-**The host.** What a module reaches the core through, `store.host`:
+**The host.** What a module reaches the core through, `Kura.internal.hostOf(store)`:
 
 | Member | What it is |
 |---|---|
@@ -1982,6 +1982,9 @@ game's own (`DecisionStore`: `update`, `remove`, `read`).
 
 ### 11.5 Audit events (A4, I2, I5)
 
+**Removed 04/12**, outside the library's job: this section is history. A game closes a feature
+with an `allow` hook, and a two-step rollout takes the option `rolloutSwitch`.
+
 Every operation applied produces one event, in memory, with no request:
 
 ```luau
@@ -2020,6 +2023,9 @@ It now keeps them, and from the shutdown on sends what waits each time a session
 (`host.ended`), before that session's player is gone and before `BindToClose` returns.
 
 ### 11.6 Switches (X1)
+
+**Removed 04/12**, outside the library's job: this section is history. A game closes a feature
+with an `allow` hook, and a two-step rollout takes the option `rolloutSwitch`.
 
 **Store.** One key, `switches`, in a global store named by the naming function for the
 environment: `{ [name]: boolean }`. Written by a tool, never by a game server.
@@ -2457,7 +2463,7 @@ the requirements; the others make T2 and T3 exact.
 it. None changes a guarantee of the requirements.
 
 42. **The plug-in types live in `KuraTypes.luau`**, not in a `core/store/PluginTypes.luau`:
-    the instance carries its host (`store.host`), so the two files would require each
+    the instance carries its host (`Kura.internal.hostOf`), so the two files would require each
     other. `src/modules/PluginTypes.luau` and the `Host` of `InboxTypes` are gone.
 43. **No `snapshot` hook.** The first draft of the interface asked each plug-in for a copy of its
     zone at every save. The zones of a session now live in the core's memory (`zone`, `setZone`)
@@ -2913,7 +2919,7 @@ What a slice is between `JSONDecode` and its serializer, and between its seriali
 ### 23.1 Teleport (E9)
 
 `teleportAsync(id, send, cancelled)` where `send` is the game's call to `TeleportService` (the
-library names no Roblox API, so the game passes the call), and `cancelled` says that the player
+library names no Roblox API, so the game hands over the call), and `cancelled` says that the player
 left this server meanwhile. It yields and returns a `Result` whose reason, a `TeleportRefusal`,
 says which step stopped:
 
@@ -3265,6 +3271,7 @@ and must be a key of `writes`.
   both keys counts as corrupt.
 
 ## 25. Player text (E11)
+n**Removed 04/12**, outside the library's job: this section is history (text filtering is `TextService`).
 
 A module, `playerText` (`modules/playerText`), since filtering yields. It registers no
 plug-in: it reads no zone and moves no value.
@@ -5424,7 +5431,7 @@ field still names a session (a server that crashed holding it) is not erased: th
 that waits for that holder answers `Corrupt`; the admin restores it first, or removes the key by
 hand.
 
-### 32.5 Small module gaps: withdrawing a transfer (T3), watching a pass (T7)
+### 32.5 Small module gaps: withdrawing a transfer (T3)
 
 **Withdrawing a transfer (T3).** DataKeep lets a sender change or remove an update the receiver
 has not taken yet (`ChangeActiveUpdate`, `RemoveActiveUpdate`). Here `inbox.outgoing(id)` showed
@@ -5467,26 +5474,6 @@ is lost before, the record goes on from its last save, where the entry is still 
 is delivered once. Withdrawing an entry after its deposit started (DataKeep can, since its
 receiver reads a shared list) would need the receiver's owner to agree, a second protocol across
 keys: not built, and listed as left.
-
-**Watching a pass (T7).** Other libraries hand a game an event when a player's ownership of a
-pass changes during a session. `passes.observe(userId, name, listener)` calls
-`listener(status, active)` at once with what `status` and `active` answer, then each time either
-changes for that player, and returns the function that stops it, the shape of the core's
-`observe`. The module keeps, per player and pass, the pair it last told, and fires one signal of
-the module after every check (the load's and each `refreshAsync`) and at the end of the session, only
-when the pair changed; listeners filter by player and pass. The pair of a player with no session
-is `Unknown`, false, and is not kept, so what the module holds grows with the players present.
-
-**Choices.** The listener gets both answers: `status` says what the last check saw, `active`
-what the game may unlock, and they differ in the cases that matter (a failed check of a bought
-pass is `Unknown` and active). The library never polls the platform: a change is seen when the
-game asks (`PromptGamePassPurchaseFinished` calls `refreshAsync`) or at the next load, since no event
-tells a revocation or the end of a trial (section 0). A revoked pass is told by its status;
-`active` stays true while the record holds the grant of the pass, since the module never takes a
-bought good back (a refund goes through T6). The first call runs in the caller's thread, so an
-error there reaches the game; the later ones run as the core's signals do, and an error goes to
-the report port. A listener may be connected before the player arrives, and hears `Unknown`,
-false first.
 
 ### 32.6 Gifts bought for another player (A33)
 
@@ -5766,10 +5753,10 @@ with the transform a server runs. The choices:
 - **The key.** From `--api-key` or `ROBLOX_API_KEY`, sent in the `x-api-key` header and nowhere
   else; every detail quoted from an answer goes through `redact`. It needs read, create and update
   on the universe's data stores.
-- **Not verified on the real service yet**: that an update whose etag is stale is refused (the
-  reference says the etag "may be sent on update ... to ensure the client has an up-to-date
-  value" and gives no status), with which status, and that `value` comes back as the JSON value a
-  server stored. A record whose value came back as text reads as `Corrupt` and is not written.
+- **Measured on the real service** (2026-12-02, [`requirements.md`](requirements.md), section 0): an
+  update whose etag is stale is refused with 409 and leaves the entry as it was, and `value` comes
+  back as the JSON value that was written. A record whose value came back as text would read as
+  `Corrupt` and is not written.
 
 Specs: `sendCloudOrder.spec` against a fake of the entries API (`createFakeCloud`): the order
 lands as `placeOrder` writes it on the same record of a memory world, an absent record created
@@ -6301,6 +6288,13 @@ mark, and write 1 of the next owner writes a new owner with none, so the mark li
 teleport's write to the next acquisition. A teleport that fails after its release
 (`SendFailed`, `TeleportInitFailed`, an unknown write that had landed) is loaded again here and
 finds the mark: the player stays, nothing is cleared.
+A release asked for while the write of a teleport is away (the player left, the server closes)
+keeps the player here, whatever that write answers. When that write released the record with the
+mark, the release that follows it in the lane sends one more write, `dropHandoff`: it removes the
+mark if the key is still the record this session released, free, at the same epoch (2026-12-03,
+found by the bench, `teleportFreshOnJoin` seed 33: the player left as the teleport began, and
+their next join kept the data of the visit). A call that fails leaves the mark, counted
+(`teleport.markKept`) and warned.
 
 **Clearing.** `freshRule` decides the rule once per load, `freshStart` applies it inside write 1,
 in the branch that takes the record only (never a record another server holds, never the write of

@@ -318,6 +318,15 @@ return function(spec: SpecTypes.Spec)
                 end).support.verdict
             end
             expect.equal(changed("restoreHeld", { ok = true, reason = "nil" }), "fail", "a held record restored")
+            local function second(name: string): string
+                return judged(function(event)
+                    if is(event, "support", "F", name) then
+                        event.fields.ok = true
+                    end
+                end).support.verdict
+            end
+            expect.equal(second("takerRestore"), "fail", "a record held elsewhere restored")
+            expect.equal(second("takerErase"), "fail", "a record held elsewhere erased")
             expect.equal(changed("restoreErased", { ok = true, reason = "nil" }), "fail", "an erased key restored")
             expect.equal(changed("listed", { count = 0 }), "fail", "no version listed")
             expect.equal(

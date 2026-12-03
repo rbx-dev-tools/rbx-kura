@@ -18,9 +18,9 @@ local Kura = require("./roblox_packages/Kura")
 local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
 local readOrder = require("./readOrder")
-local asTable = Kura.plugin.asTable
-local readNumbers = Kura.plugin.readNumbers
-local readRecord = Kura.plugin.readRecord
+local asTable = Kura.internal.asTable
+local readNumbers = Kura.internal.readNumbers
+local readRecord = Kura.internal.readRecord
 
 local function decideOrder(
     value: unknown,
@@ -34,7 +34,7 @@ local function decideOrder(
         local first = table.clone(order)
         first.seq = 1
         local created: Kura.StoredRecord = {
-            format = Kura.plugin.RECORD_FORMAT,
+            format = Kura.internal.RECORD_FORMAT,
             data = {},
             meta = { owner = { epoch = 0, renewCount = 0 }, written = written },
             zones = { [OrdersFormat.ZONE_ORDERS] = { [orderId] = first } },

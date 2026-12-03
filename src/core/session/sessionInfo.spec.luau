@@ -5,6 +5,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 local writeRecord = require("../record/writeRecord")
 
 local USER = 1234567890
@@ -160,7 +161,7 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local a = createCoinsGame(world, "a")
         local refused = expect.fails(function()
-            a.store.host.register({
+            hostOf(a.store).register({
                 name = "thief",
                 zones = { "clock" },
                 merge = function(_: string, stored: unknown, _: unknown, _: KuraTypes.SaveContext): unknown

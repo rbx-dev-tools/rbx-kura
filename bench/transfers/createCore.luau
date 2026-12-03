@@ -12,6 +12,7 @@ local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
 local createNodeServices = require("./createNodeServices")
 local createStore = require("../../src/core/store/createStore")
+local hostOf = require("../../src/core/store/hostOf")
 
 type Id = KuraTypes.Id
 type Session = KuraTypes.Session
@@ -26,7 +27,7 @@ local function createCore(server: WorldTypes.Server, world: WorldTypes.World): (
         freezeValues = true,
         strictUpdates = true,
     })
-    local host = store.host
+    local host = hostOf(store)
     local slices: { [string]: KuraTypes.Slice<unknown> } = {}
 
     -- What the servers went through, for the summary of a sweep.

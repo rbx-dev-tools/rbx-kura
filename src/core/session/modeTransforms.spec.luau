@@ -11,6 +11,7 @@ local createInbox = require("../../../modules/inbox/createInbox")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createReceipts = require("../../../modules/receipts/createReceipts")
 local createStore = require("../store/createStore")
+local hostOf = require("../store/hostOf")
 
 type Settings = { music: boolean, volume: number }
 type Keybinds = { jump: string }
@@ -91,7 +92,7 @@ end
 
 -- The session of the record on a server, which a release takes.
 local function sessionOn(server: Server): KuraTypes.Session
-    local session = server.store.host.sessionOf(server.store.host.recordOf(USER))
+    local session = hostOf(server.store).sessionOf(hostOf(server.store).recordOf(USER))
     assert(session ~= nil, "the server holds the record")
     return session
 end
@@ -112,7 +113,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(b.store.saveAsync(USER), "Saved", "another server's write is no loss")
         expect.equal(storedVolume(world, a), 9)
         setVolume(a, 3)
-        local session = a.store.host.sessionOf(a.store.host.recordOf(USER))
+        local session = hostOf(a.store).sessionOf(hostOf(a.store).recordOf(USER))
         assert(session ~= nil, "a still holds the record")
         expect.equal(a.store.releaseAsync(session), "Saved")
         expect.equal(storedVolume(world, a), 3, "the release writes the last complete state")

@@ -11,7 +11,7 @@ local OrdersFormat = require("./OrdersFormat")
 local OrdersTypes = require("./OrdersTypes")
 local applyOrder = require("./applyOrder")
 local readOrders = require("./readOrders")
-local readNumbers = Kura.plugin.readNumbers
+local readNumbers = Kura.internal.readNumbers
 
 type Entry = { id: string, order: OrdersTypes.SupportOrder }
 

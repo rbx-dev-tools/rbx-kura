@@ -1,6 +1,6 @@
 -- The first step of a shutdown after the closing mark (design 7.7): every plug-in is told before
 -- any record is released, so a module can hand over what it holds in memory (the last batches of
--- an audit, a transaction to decide). Yields. They run at the same time, each in its own thread,
+-- a transaction to decide). Yields. They run at the same time, each in its own thread,
 -- and the releases wait for them at most `PLUGIN_CLOSE_SECONDS`: a plug-in that hangs costs the
 -- shutdown that much and no more.
 local LibraryTypes = require("../../libraries/LibraryTypes")

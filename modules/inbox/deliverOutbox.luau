@@ -5,7 +5,7 @@
 local InboxTypes = require("./InboxTypes")
 local Kura = require("./roblox_packages/Kura")
 local deliverRound = require("./deliverRound")
-local createGate = Kura.plugin.createGate
+local createGate = Kura.internal.createGate
 
 -- Instantiated through a typed variable: one solver does not infer T from a field's type.
 local createWake: (resume: Kura.Resume) -> Kura.Gate<boolean> = createGate

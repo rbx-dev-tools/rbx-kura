@@ -31,6 +31,7 @@ member Kura.Config.mode :: ControlTypes.Mode?
 member Kura.Config.renewSeconds :: number?
 member Kura.Config.replayCheck :: boolean?
 member Kura.Config.rollout :: ControlTypes.Rollout?
+member Kura.Config.rolloutSwitch :: ((name: string) -> boolean?)?
 member Kura.Config.services :: ServiceTypes.Services?
 member Kura.Config.storage :: ControlTypes.StorageOption?
 member Kura.Config.storeName :: string
@@ -327,78 +328,6 @@ member Kura.View.exists :: boolean
 member Kura.View.held :: boolean
 member Kura.View.info :: RecordInfo?
 member Kura.View.read :: <T>(slice: Slice<T>) -> T?
-member audit.Analytics.logEconomyEvent :: (userId: number, flow: "Source" | "Sink", currency: string, amount: number, endingBalance: number, transactionType: string, itemSku: string?) -> ()
-member audit.AnalyticsConfig.analytics :: Analytics?
-member audit.AnalyticsConfig.currencies :: {[string]: string}?
-member audit.AnalyticsConfig.skuOf :: ((event: OperationEvent) -> string?)?
-member audit.Applied.args :: unknown
-member audit.Applied.balances :: {[string]: number}
-member audit.Applied.counterpart :: string?
-member audit.Applied.data :: unknown
-member audit.Applied.deltas :: {[string]: number}
-member audit.Applied.id :: Id
-member audit.Applied.operation :: string
-member audit.Applied.origin :: Origin
-member audit.Applied.record :: string
-member audit.Applied.session :: string
-member audit.Applied.slice :: string
-member audit.Applied.uniquesIn :: {[string]: {string}}
-member audit.Applied.uniquesOut :: {[string]: {string}}
-member audit.Audit.emit :: (event: OperationEvent) -> ()
-member audit.Audit.flush :: () -> ()
-member audit.Audit.stats :: () -> Stats
-member audit.Audit.stop :: () -> ()
-member audit.Batch.build :: string
-member audit.Batch.dropped :: number
-member audit.Batch.events :: {OperationEvent}
-member audit.Batch.sequence :: number
-member audit.Batch.server :: string
-member audit.Config.batchEvents :: number?
-member audit.Config.bufferEvents :: number?
-member audit.Config.category :: {[string]: string}?
-member audit.Config.flushSeconds :: number?
-member audit.Config.once :: {[string]: (args: any) -> string}?
-member audit.EconomyCall.amount :: number
-member audit.EconomyCall.currency :: string
-member audit.EconomyCall.endingBalance :: number
-member audit.EconomyCall.flow :: "Source" | "Sink"
-member audit.EconomyCall.itemSku :: string?
-member audit.EconomyCall.transactionType :: string
-member audit.EconomyCall.userId :: number
-member audit.EventContext.at :: number
-member audit.EventContext.build :: string
-member audit.EventContext.category :: string?
-member audit.EventContext.once :: string?
-member audit.EventContext.server :: string
-member audit.OperationEvent.at :: number
-member audit.OperationEvent.balances :: {[string]: number}?
-member audit.OperationEvent.build :: string
-member audit.OperationEvent.category :: string?
-member audit.OperationEvent.counterpart :: string?
-member audit.OperationEvent.deltas :: {[string]: number}
-member audit.OperationEvent.id :: Id
-member audit.OperationEvent.once :: string?
-member audit.OperationEvent.operation :: string
-member audit.OperationEvent.record :: string
-member audit.OperationEvent.server :: string
-member audit.OperationEvent.session :: string?
-member audit.OperationEvent.uniquesIn :: {[string]: {string}}
-member audit.OperationEvent.uniquesOut :: {[string]: {string}}
-member audit.Ports.build :: string
-member audit.Ports.count :: (name: string, amount: number) -> ()
-member audit.Ports.delay :: (seconds: number, fn: () -> ()) -> () -> ()
-member audit.Ports.server :: string
-member audit.Ports.spawn :: (fn: () -> ()) -> ()
-member audit.Ports.time :: () -> number
-member audit.Ports.wait :: (seconds: number) -> number
-member audit.Ports.warn :: (message: string) -> ()
-member audit.Sink.send :: (batch: Batch) -> ()
-member audit.Stats.dropped :: number
-member audit.Stats.emitted :: number
-member audit.Stats.lostBatches :: number
-member audit.Stats.lostEvents :: number
-member audit.Stats.sent :: number
-member audit.Stats.waiting :: number
 member drops.Config.maxItems :: number?
 member drops.Config.returnSeconds :: number?
 member drops.Dropped.args :: unknown
@@ -430,19 +359,6 @@ member drops.Stored.drop :: string
 member drops.Stored.name :: string
 member drops.Stored.restore :: string
 member drops.Stored.transfer :: Inbox.Transfer
-member gamePasses.Config.check :: Check
-member gamePasses.Config.passes :: {[string]: number}
-member gamePasses.GamePasses.active :: (userId: number, name: string) -> boolean
-member gamePasses.GamePasses.observe :: (userId: number, name: string, listener: (status: Status, active: boolean) -> ()) -> Kura.Cleanup
-member gamePasses.GamePasses.onOwned :: <A, R>(name: string, operation: Kura.Operation<A, R>, argsOf: (passId: number) -> A) -> ()
-member gamePasses.GamePasses.owns :: (userId: number, name: string) -> boolean
-member gamePasses.GamePasses.refreshAsync :: (userId: number) -> {[string]: Status}
-member gamePasses.GamePasses.status :: (userId: number, name: string) -> Status
-member gamePasses.Ownership.active :: boolean
-member gamePasses.Ownership.owned :: boolean
-member gamePasses.SessionState.refusals :: {[string]: number}
-member gamePasses.SessionState.retries :: {[string]: () -> ()}
-member gamePasses.SessionState.statuses :: {[string]: Status}
 member gifts.Context.inbox :: Inbox.Inbox
 member gifts.Context.products :: {[number]: GiftProduct}
 member gifts.Context.store :: Kura.Store
@@ -503,11 +419,9 @@ member inbox.State.transfers :: {[string]: Transfer}
 member inbox.Swept.delivered :: number
 member inbox.Swept.outcome :: "Swept" | "Unreadable" | "Absent" | Kura.RecordProblem | "Erased" | "Held"
 member inbox.Swept.waiting :: number
-member inbox.Transfer.channel :: string
 member inbox.Transfer.credit :: string
 member inbox.Transfer.debit :: string
 member inbox.Transfer.name :: string
-member inbox.TransferDefinition.channel :: string?
 member inbox.TransferDefinition.credit :: OperationRef
 member inbox.TransferDefinition.debit :: OperationRef
 member inbox.TransferDefinition.name :: string
@@ -557,45 +471,6 @@ member orders.SupportOrder.note :: string?
 member orders.SupportOrder.operation :: string?
 member orders.SupportOrder.purchase :: string?
 member orders.SupportOrder.seq :: number
-member playerText.Config.cacheSeconds :: number?
-member playerText.Config.context :: FilterContext?
-member playerText.Config.filter :: TextFilter?
-member playerText.Config.maxEntries :: number?
-member playerText.Config.maxLength :: number?
-member playerText.Entry.author :: number
-member playerText.Entry.text :: string
-member playerText.Filtered.at :: number
-member playerText.Filtered.refused :: {[string]: number}
-member playerText.Filtered.result :: FilteredText?
-member playerText.Filtered.shown :: {[string]: string}
-member playerText.FilteredText.broadcast :: () -> string
-member playerText.FilteredText.forUser :: (viewer: number) -> string
-member playerText.PlayerText.entry :: (text: string, author: number) -> Kura.Result<Entry>
-member playerText.PlayerText.isEntry :: (value: unknown) -> boolean
-member playerText.PlayerText.show :: (entry: Entry, viewer: number?) -> string?
-member playerText.PlayerText.showAsync :: (entry: Entry, viewer: number?) -> string?
-member playerText.Shown.text :: string?
-member playerText.State.cache :: {[string]: Filtered}
-member playerText.State.cacheSeconds :: number
-member playerText.State.clock :: () -> number
-member playerText.State.context :: FilterContext
-member playerText.State.filter :: TextFilter
-member playerText.State.filtering :: {[string]: Kura.Gate<Filtered>}
-member playerText.State.maxEntries :: number
-member playerText.State.maxLength :: number
-member playerText.State.order :: {string}
-member playerText.State.report :: {warn: (message: string) -> (), fail: (message: string) -> (), count: (name: string, amount: number) -> ()}
-member playerText.State.resume :: Kura.Resume
-member playerText.State.showing :: {[string]: Kura.Gate<Shown>}
-member playerText.State.spawn :: (fn: () -> ()) -> ()
-member playerText.TextFilter.filter :: (text: string, author: number, context: FilterContext) -> FilteredText
-member rateLimit.Bucket.at :: number
-member rateLimit.Bucket.tokens :: number
-member rateLimit.Config.burst :: number?
-member rateLimit.Config.operations :: {string}
-member rateLimit.Config.perMinute :: number?
-member rateLimit.RateLimit.remaining :: (id: Kura.Id) -> number
-member rateLimit.RateLimit.stop :: () -> ()
 member receipts.Config.kept :: number?
 member receipts.Config.retrySaves :: number?
 member receipts.Context.grants :: {[number]: Grant}
@@ -715,24 +590,7 @@ member shared.WriterLog.seq :: number
 member shared.Zone.intents :: {[string]: Intent}
 member shared.Zone.next :: number
 member shared.Zone.writer :: string
-member switches.Config.blockMovesWhenUnreadable :: boolean?
-member switches.Config.defaults :: {[string]: boolean}?
-member switches.Config.storeName :: string?
-member switches.Ports.clock :: () -> number
-member switches.Ports.count :: (name: string, amount: number) -> ()
-member switches.Ports.read :: () -> unknown
-member switches.Ports.spawn :: (fn: () -> ()) -> ()
-member switches.Ports.time :: () -> number
-member switches.Ports.wait :: (seconds: number) -> number
-member switches.Ports.warn :: (message: string) -> ()
-member switches.Switches.age :: () -> number?
-member switches.Switches.get :: (name: string) -> boolean
-member switches.Switches.onChanged :: (listener: (name: string, on: boolean) -> ()) -> Cleanup
-member switches.Switches.readable :: () -> boolean
-member switches.Switches.refreshAsync :: () -> boolean
-member switches.Switches.stop :: () -> ()
 member transactions.Config.abortSeconds :: number?
-member transactions.Config.channel :: string?
 member transactions.Config.decisions :: DecisionStore?
 member transactions.Config.maxParticipants :: number?
 member transactions.Config.outcomesKept :: number?
@@ -754,7 +612,6 @@ member transactions.Hold.prepared :: Prepared
 member transactions.Hold.run :: Run?
 member transactions.Hold.session :: Kura.Session
 member transactions.Limits.abortSeconds :: number
-member transactions.Limits.channel :: string
 member transactions.Limits.maxParticipants :: number
 member transactions.Limits.outcomesKept :: number
 member transactions.Memory.count :: number
@@ -908,20 +765,6 @@ type Kura.VersionsReason :: "Closing" | "ReadFailed"
 type Kura.View :: table
 type Kura.ViewReason :: "Closing" | "Limited" | "ReadFailed" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "Yielded" | "UnknownKeys" | "Erased" | "OtherMode"
 type Kura.WaitReason :: LoadReason | "Left"
-type audit.Analytics :: table
-type audit.AnalyticsConfig :: table
-type audit.Applied :: table
-type audit.Audit :: table
-type audit.Batch :: table
-type audit.Cleanup :: () -> ()
-type audit.Config :: table
-type audit.EconomyCall :: table
-type audit.EventContext :: table
-type audit.Id :: number | string
-type audit.OperationEvent :: table
-type audit.Ports :: table
-type audit.Sink :: table
-type audit.Stats :: table
 type drops.Config :: table
 type drops.Dropped :: table
 type drops.Drops :: table
@@ -930,13 +773,6 @@ type drops.Kind<A> :: table
 type drops.KindDefinition<A, D, R> :: table
 type drops.State :: table
 type drops.Stored :: table
-type gamePasses.Check :: (userId: number, passId: number) -> Ownership
-type gamePasses.Config :: table
-type gamePasses.GamePasses :: table
-type gamePasses.Grant :: (session: Kura.Session) -> Kura.Moved
-type gamePasses.Ownership :: table
-type gamePasses.SessionState :: table
-type gamePasses.Status :: "Owned" | "Trial" | "None" | "Unknown"
 type gifts.Context :: table
 type gifts.GiftProduct :: table
 type gifts.Gifts :: table
@@ -971,20 +807,6 @@ type orders.RefusedOrder :: table
 type orders.Sender :: table
 type orders.State :: table
 type orders.SupportOrder :: table
-type playerText.Config :: table
-type playerText.Entry :: table
-type playerText.EntryRefusal :: "Invalid" | "TooLarge"
-type playerText.FilterContext :: "PublicChat" | "PrivateChat"
-type playerText.Filtered :: table
-type playerText.FilteredText :: table
-type playerText.Known :: "shown" | "failed" | "missing"
-type playerText.PlayerText :: table
-type playerText.Shown :: table
-type playerText.State :: table
-type playerText.TextFilter :: table
-type rateLimit.Bucket :: table
-type rateLimit.Config :: table
-type rateLimit.RateLimit :: table
 type receipts.Answer :: "PurchaseGranted" | "NotProcessedYet"
 type receipts.Config :: table
 type receipts.Context :: table
@@ -1012,10 +834,6 @@ type shared.Stored :: table
 type shared.Waiting :: table
 type shared.WriterLog :: table
 type shared.Zone :: table
-type switches.Cleanup :: () -> ()
-type switches.Config :: table
-type switches.Ports :: table
-type switches.Switches :: table
 type transactions.Config :: table
 type transactions.Decision :: table
 type transactions.DecisionState :: "committed" | "aborted"
@@ -1057,24 +875,17 @@ value Kura.serializers.map :: mapSerializer
 value Kura.serializers.plain :: plainSerializer
 value Kura.serializers.record :: recordSerializer
 value Kura.subjectOf :: subjectOf
-value audit.create :: createAudit
-value audit.createAnalyticsSink :: createAnalyticsSink
-value audit.mapEconomyEvents :: mapEconomyEvents
 value drops.create :: createDrops
-value gamePasses.create :: createGamePasses
 value gifts.create :: createGifts
 value inbox.create :: createInbox
 value inbox.sweepOutboxAsync :: sweepOutboxAsync
 value orders.create :: createOrders
-value playerText.create :: createPlayerText
-value rateLimit.create :: createRateLimit
 value receipts.create :: createReceipts
 value shared.create :: createShared
-value switches.create :: createSwitches
 value transactions.create :: createTransactions
 value transactions.sweepTransactionsAsync :: sweepTransactionsAsync
 # internal: not covered by the 1.0 promise: may change in any 1.x, the modules of the same release follow
-member Kura.Host.allow :: (session: Session, channel: string) -> BlockReason?
+member Kura.Host.allow :: (session: Session, operation: string, counterpart: string) -> Reason?
 member Kura.Host.apply :: (session: Session, operation: string, args: unknown, counterpart: string?, origin: Origin) -> Moved
 member Kura.Host.canMoveValue :: (session: Session) -> boolean
 member Kura.Host.checkTarget :: (id: unknown) -> string?
@@ -1109,7 +920,6 @@ member Kura.Moved.value :: unknown
 member Kura.NamedStep.args :: unknown
 member Kura.NamedStep.operation :: string
 member Kura.Plugin.afterSave :: ((session: Session, outcome: SaveOutcome, seen: {[string]: unknown}, save: SaveContext) -> ())?
-member Kura.Plugin.allow :: ((session: Session, channel: string) -> BlockReason?)?
 member Kura.Plugin.beforeClose :: (() -> ())?
 member Kura.Plugin.changeBlocked :: ((session: Session, slice: string) -> BlockReason?)?
 member Kura.Plugin.merge :: ((zone: string, stored: unknown, memory: unknown, save: SaveContext) -> unknown)?
@@ -1117,14 +927,12 @@ member Kura.Plugin.moveBlocked :: ((session: Session, slice: string?) -> BlockRe
 member Kura.Plugin.movesValue :: boolean?
 member Kura.Plugin.name :: string
 member Kura.Plugin.resolveOnLoad :: ((session: Session, seen: {[string]: unknown}) -> boolean)?
-member Kura.Plugin.switchOn :: ((name: string) -> boolean?)?
 member Kura.Plugin.zones :: {string}
 member Kura.SaveContext.memory :: {[string]: unknown}
 member Kura.SaveContext.releases :: boolean
 member Kura.SaveContext.revision :: number
 member Kura.SaveContext.session :: Session
 member Kura.SaveContext.written :: boolean
-member Kura.Store.host :: Host
 member Kura.Tried.detail :: unknown?
 member Kura.Tried.ok :: boolean
 member Kura.Tried.reason :: Reason?
@@ -1144,36 +952,36 @@ type Kura.Plugin :: table
 type Kura.SaveContext :: table
 type Kura.StepsMode :: "trial" | "decided"
 type Kura.Tried :: table
-value Kura.plugin :: pluginSurface
-value Kura.plugin.BUDGET_FLOOR :: ViewFormat.BUDGET_FLOOR
-value Kura.plugin.RECORD_FORMAT :: RecordFormat.FORMAT
-value Kura.plugin.asTable :: asTable
-value Kura.plugin.carryData :: carryData
-value Kura.plugin.carryKeyInfo :: carryKeyInfo
-value Kura.plugin.carryTypes :: carryTypes
-value Kura.plugin.copyLists :: copyLists
-value Kura.plugin.createGate :: createGate
-value Kura.plugin.createPending :: createPending
-value Kura.plugin.createSignal :: createSignal
-value Kura.plugin.deepCopy :: deepCopy
-value Kura.plugin.deepFreeze :: deepFreeze
-value Kura.plugin.estimateBytes :: estimateBytes
-value Kura.plugin.exhaustiveMatch :: exhaustiveMatch
-value Kura.plugin.failureVerb :: failureVerb
-value Kura.plugin.fillFromDefault :: fillFromDefault
-value Kura.plugin.findRobloxEngine :: findRobloxEngine
-value Kura.plugin.foldClock :: foldClock
-value Kura.plugin.inferValidator :: inferValidator
-value Kura.plugin.isStorable :: isStorable
-value Kura.plugin.keepNewest :: keepNewest
-value Kura.plugin.measureBytes :: measureBytes
-value Kura.plugin.mergeLists :: mergeLists
-value Kura.plugin.nextBackoff :: nextBackoff
-value Kura.plugin.readNumbers :: readNumbers
-value Kura.plugin.readRecord :: readRecord
-value Kura.plugin.refusedPending :: refusedPending
-value Kura.plugin.safeCall :: safeCall
-value Kura.plugin.safeRun :: safeRun
-value Kura.plugin.sortedKeys :: sortedKeys
-value Kura.plugin.stampWritten :: stampWritten
-value Kura.plugin.writeRecord :: writeRecord
+value Kura.internal :: pluginSurface
+value Kura.internal.BUDGET_FLOOR :: ViewFormat.BUDGET_FLOOR
+value Kura.internal.RECORD_FORMAT :: RecordFormat.FORMAT
+value Kura.internal.asTable :: asTable
+value Kura.internal.carryData :: carryData
+value Kura.internal.carryKeyInfo :: carryKeyInfo
+value Kura.internal.carryTypes :: carryTypes
+value Kura.internal.copyLists :: copyLists
+value Kura.internal.createGate :: createGate
+value Kura.internal.createPending :: createPending
+value Kura.internal.createSignal :: createSignal
+value Kura.internal.deepCopy :: deepCopy
+value Kura.internal.deepFreeze :: deepFreeze
+value Kura.internal.estimateBytes :: estimateBytes
+value Kura.internal.exhaustiveMatch :: exhaustiveMatch
+value Kura.internal.failureVerb :: failureVerb
+value Kura.internal.fillFromDefault :: fillFromDefault
+value Kura.internal.foldClock :: foldClock
+value Kura.internal.hostOf :: hostOf
+value Kura.internal.inferValidator :: inferValidator
+value Kura.internal.isStorable :: isStorable
+value Kura.internal.keepNewest :: keepNewest
+value Kura.internal.measureBytes :: measureBytes
+value Kura.internal.mergeLists :: mergeLists
+value Kura.internal.nextBackoff :: nextBackoff
+value Kura.internal.readNumbers :: readNumbers
+value Kura.internal.readRecord :: readRecord
+value Kura.internal.refusedPending :: refusedPending
+value Kura.internal.safeCall :: safeCall
+value Kura.internal.safeRun :: safeRun
+value Kura.internal.sortedKeys :: sortedKeys
+value Kura.internal.stampWritten :: stampWritten
+value Kura.internal.writeRecord :: writeRecord

@@ -16,7 +16,7 @@ export type Reason =
     | "Refused" -- the edit or the operation returned nil; `detail` is its result
     | "NotConfirmed" -- value may not leave: the lease is not confirmed (A9)
     | "Busy" -- a transaction reserves the slice
-    | "Closed" -- a switch or a plug-in blocks moves of value or the channel
+    | "Closed" -- a plug-in or an `allow` hook closes the feature
     | "Limited" -- a rate limit (E6)
     | "Invalid" -- the value is not one the slice or the store accepts
     | "TooLarge" -- the value passes its size limit (E7)
@@ -80,7 +80,7 @@ export type Reason =
 -- What a game's `allow` hook may answer (A14): a rate limit, a closed feature, a rule that says no.
 export type AllowReason = "Limited" | "Closed" | "Refused"
 -- What a plug-in's `moveBlocked`, `changeBlocked` or channel `allow` may answer (design 11.1): a
--- reservation of a transaction, a switch, a support hold, a rate limit.
+-- reservation of a transaction, a support hold.
 export type BlockReason = "Busy" | "Closed" | "OnHold" | "Limited"
 -- `slice.update`, and an `update` step's own refusals.
 export type UpdateReason =

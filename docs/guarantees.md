@@ -43,7 +43,7 @@ Some failures cannot be prevented with what Roblox offers today: data stores hav
 - **The moment in the middle of a trade.** A trade is all or nothing in the end, but for about a second the data it touches is reserved, and another server reading it then sees it half done.
 - **The outcome of a save whose error is ambiguous, until the next save.** A data store call can fail and still have written. The library reports `Unknown` and finds out at the next save; it cannot know sooner.
 - **History.** Data stores keep one version per key and per UTC hour, for 30 days. Up to an hour of history can be missing from a restore, and anything older than 30 days is gone unless the game keeps its own copies.
-- **Duplication born from a bug in the game's own code.** An operation that gives coins it should not give is applied as written. Only the audit events and the switches catch it, after the fact.
+- **Duplication born from a bug in the game's own code.** An operation that gives coins it should not give is applied as written. Only what your game records from `signals.applied` shows it, after the fact.
 - **A refund Roblox notified while the game's webhook endpoint was down.** Roblox does not send it again, so the withdrawal never reaches the player's data.
 - **The progress since the last save of a server closed without `BindToClose`**, such as a moderation shutdown. It counts as a crash: at most one save period is lost, and another server takes the player once the closed one has clearly stopped saving.
 

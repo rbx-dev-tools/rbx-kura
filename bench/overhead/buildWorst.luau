@@ -144,11 +144,6 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
         intents[tostring(OverheadFormat.PRODUCT + n)] = { to = OverheadFormat.FRIEND }
     end
     meta.giftIntents = intents
-    local passes: { [string]: boolean } = {}
-    for n = 1, OverheadFormat.PASSES do
-        passes[tostring(OverheadFormat.PRODUCT + n)] = true
-    end
-    meta.passes = passes
     local ground: { [string]: DropTypes.Grounded } = {}
     for n = 1, DropFormat.GROUND_MAX_ITEMS do
         ground[string.format("sword-%08x", n)] =

@@ -16,33 +16,28 @@ local PLAYERS, DECISIONS = TransferFormat.PLAYER_STORE, TradeFormat.DECISION_STO
 local SELLER, BUYER = 1001, 1002
 
 return function(spec: SpecTypes.Spec)
-    spec.test("a closed switch refuses a trade at once, and one closed before the decision aborts it", function(expect)
+    spec.test("a game's allow hook turns trades off, and trades alone", function(expect)
         runOnTradeStage(21, function(stage)
-            local closed: KuraTypes.BlockReason? = "Closed"
-            local asked: { string } = {}
+            local closed = true
             local a = stage.node("A", {
-                allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
-                    table.insert(asked, channel)
-                    return closed
+                allow = function(request: KuraTypes.Request): KuraTypes.AllowReason?
+                    -- The steps of a trade are asked as debits, never an operation the game applies.
+                    return if closed and request.origin == "debit" then "Closed" else nil
                 end,
             })
             local item = start(stage, a)
             local refused = stage.trade(a, SELLER, BUYER, item, 30)
             assert(refused ~= nil, "no trade")
-            expect.equal(refused.pending.result(), { ok = false, reason = "Closed", detail = "player/u1001" })
-            expect.equal(asked, { TransactionFormat.CHANNEL })
+            local result = refused.pending.result()
+            expect.equal(result and not result.ok and result.reason, "Closed")
+            expect.equal(holds(a, SELLER, item), true)
+            expect.equal(a.base.core.apply(BUYER, "Coins.giveGift", { id = "g", amount = 1 }).ok, true)
 
-            closed = nil
-            -- The switch goes off once the first prepare is in its key.
-            atWrite(stage, "A", PLAYERS, 1, function()
-                closed = "Closed"
-            end)
+            closed = false
             local trade = stage.trade(a, SELLER, BUYER, item, 30)
             assert(trade ~= nil, "no trade")
             stage.sleep(4)
-            expect.equal(trade.pending.result(), { ok = false, reason = "Aborted", detail = "Closed" })
-            expect.equal(holds(a, SELLER, item), true)
-            expect.equal(balance(a, BUYER), 100)
+            expect.equal(trade.pending.result(), { ok = true })
         end)
     end)
 
@@ -153,7 +148,7 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
-    spec.test("a read-only switch turned on after the commit does not stop the resolve", function(expect)
+    spec.test("a block of moves turned on after the commit does not stop the resolve", function(expect)
         runOnTradeStage(31, function(stage)
             local readOnly = false
             local a = stage.node("A", {
@@ -162,7 +157,7 @@ return function(spec: SpecTypes.Spec)
                 end,
             })
             local item = start(stage, a)
-            -- The switch blocks every move of value at the instant the commit is in its key.
+            -- The plug-in blocks every move of value at the instant the commit is in its key.
             atWrite(stage, "A", DECISIONS, 1, function()
                 readOnly = true
             end)

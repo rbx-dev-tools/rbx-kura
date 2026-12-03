@@ -5,7 +5,7 @@
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
 local applyDecision = require("./applyDecision")
-local exhaustiveMatch = Kura.plugin.exhaustiveMatch
+local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
 local function resolveInMemory(
     state: TransactionTypes.State,

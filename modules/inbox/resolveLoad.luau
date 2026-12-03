@@ -14,7 +14,7 @@ local forgetApplied = require("./forgetApplied")
 local raiseCounters = require("./raiseCounters")
 local readCounters = require("./readCounters")
 local sourceOf = require("./sourceOf")
-local asTable = Kura.plugin.asTable
+local asTable = Kura.internal.asTable
 
 local function resolveLoad(state: InboxTypes.State, session: Kura.Session, seen: { [string]: unknown }): boolean
     state.savedApplied[session.sessionId] = readCounters(seen[InboxFormat.ZONE_APPLIED])

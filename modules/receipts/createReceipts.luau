@@ -21,20 +21,20 @@
 --
 -- The purchase id and the grant go in the same write, and the answer is PurchaseGranted only
 -- after that write is `Saved`: the pattern is ProfileStore's (MadStudio), made safe by an awaited
--- save as in Scribe (ericplane). The shop closes with the channel `shop` of the core's `allow`,
--- which the switches module answers (X1).
+-- save as in Scribe (ericplane).
+-- A grant is never refused by an `allow` hook: a purchase is mandatory.
 local Kura = require("./roblox_packages/Kura")
 local ReceiptFormat = require("./ReceiptFormat")
 local ReceiptTypes = require("./ReceiptTypes")
 local answerReceipt = require("./answerReceipt")
 local decisionOf = require("./decisionOf")
 local mergeReceipts = require("./mergeReceipts")
-local readNumbers = Kura.plugin.readNumbers
+local readNumbers = Kura.internal.readNumbers
 
 type Session = Kura.Session
 
 local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): ReceiptTypes.Receipts
-    local host = store.host
+    local host = Kura.internal.hostOf(store)
     local kept = (config and config.kept) or ReceiptFormat.RECEIPTS_KEPT
     local states: { [string]: ReceiptTypes.SessionState } = {}
     local grants: { [number]: ReceiptTypes.Grant } = {}
