@@ -82,8 +82,6 @@ export type NodeOptions = {
     limits: InboxTypes.Config?,
     -- The bounds of the orders module, when not the defaults.
     orders: OrdersTypes.Config?,
-    -- Seconds before an item nobody picked up goes back to its owner.
-    returnSeconds: number?,
     -- Items one record may have on the ground at once, when not the default.
     maxItems: number?,
 }

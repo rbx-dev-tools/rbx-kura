@@ -23,7 +23,6 @@ local function createDrops(store: Kura.Store, inbox: Inbox.Inbox, config: DropTy
         inbox = inbox,
         kinds = {},
         ground = {},
-        returnSeconds = (config and config.returnSeconds) or DropFormat.DROP_RETURN_SECONDS,
         maxItems = (config and config.maxItems) or DropFormat.GROUND_MAX_ITEMS,
     }
 

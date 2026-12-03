@@ -3,8 +3,8 @@
 -- Nothing leaves the record: the `drop` operation marks the item in its slice, and in the same
 -- change of memory `meta.ground` lists it with what gives it back. The item belongs to the
 -- dropper's key at every instant, whatever happens to this server. It goes back to its owner
--- when nobody took it for `returnSeconds`, when the owner takes it back, or at the owner's next
--- load.
+-- when nobody took it for `DropFormat.DROP_RETURN_SECONDS` (a library constant, no option), when
+-- the owner takes it back, or at the owner's next load.
 --
 -- Refusals: "NotLoaded", "AlreadyDropped", "TooMany" (`maxItems` already on the ground: the zone
 -- stays bounded), "Invalid" (arguments a data store would refuse, or that hold a buffer), or what
@@ -63,7 +63,7 @@ local function drop<A>(
         return { ok = false, reason = marked.reason or "Refused", detail = marked.detail }
     end
     setGrounded(host, session, item, { kind = kind.name, args = carried })
-    local cancel = host.services.tasks.delay(state.returnSeconds, function()
+    local cancel = host.services.tasks.delay(DropFormat.DROP_RETURN_SECONDS, function()
         takeBack(state, item)
     end)
     state.ground[item] = { item = item, id = id, session = session, kind = kind, args = carried, cancel = cancel }

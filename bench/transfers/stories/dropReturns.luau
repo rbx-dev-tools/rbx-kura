@@ -5,8 +5,8 @@ local scenario: TransferTypes.Scenario = {
     summary = "Dropped items nobody takes go back to their owner: after the delay, and when the owner leaves and returns; a pick-up that comes after the owner left is refused.",
     proves = { "T1", "I1" },
     run = function(stage)
-        local a = stage.node("A", { returnSeconds = 20 })
-        local b = stage.node("B", { returnSeconds = 20 })
+        local a = stage.node("A")
+        local b = stage.node("B")
         stage.join(a, 1001)
         stage.join(a, 1002)
         stage.joined(a, 1001, 30)
@@ -20,9 +20,9 @@ local scenario: TransferTypes.Scenario = {
         end
         stage.sleep(stage.random.range(11, 14))
 
-        -- The first lies there until the delay gives it back.
+        -- The first lies there until the delay (DropFormat.DROP_RETURN_SECONDS, 300 s) gives it back.
         stage.drop(a, 1001, items[1])
-        stage.sleep(stage.random.range(22, 30))
+        stage.sleep(stage.random.range(302, 310))
         -- The second and third are on the ground when the owner leaves; the picker comes too late.
         stage.drop(a, 1001, items[2])
         stage.drop(a, 1001, items[3])

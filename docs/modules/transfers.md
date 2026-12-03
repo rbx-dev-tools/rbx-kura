@@ -368,7 +368,7 @@ end
 
 A pick-up is then a gift of the sword from the dropper to the picker, stored as above (`meta.outbox`, `meta.inbox`).
 
-`Drops.create(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.returnSeconds` is how long an item stays on the ground (300 by default).
+`Drops.create(store, inbox, config?)` needs the inbox and is also created before any player is loaded. `config.maxItems` bounds what one record has on the ground at once (50 by default). An item nobody picks up goes back to its owner after 300 seconds, a fixed constant of the library: no setting can keep an item away from its owner.
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -379,8 +379,8 @@ A pick-up is then a gift of the sword from the dropper to the picker, stored as 
 | `onGround()` | no | Item id to dropper, for everything on the ground of this server. |
 
 - `drop` and `restore` only mark the item: they move no total and no unique item. The debit of the transfer takes a marked item out.
-- An item goes back to its owner after `returnSeconds`, when the owner takes it back, or at the owner's next load if the server crashed or the owner left.
+- An item goes back to its owner after 300 seconds, when the owner takes it back, or at the owner's next load if the server crashed or the owner left.
 - The ground is the memory of one server: only players of that server pick the item up, and what the player sees in the world is your code.
-- `drop` is refused with `NotLoaded`, `AlreadyDropped`, `Invalid` or what the `drop` operation answered; `pickUp` and `takeBack` with `NotOnGround`.
+- `drop` is refused with `NotLoaded`, `AlreadyDropped`, `TooMany`, `Invalid` or what the `drop` operation answered; `pickUp` and `takeBack` with `NotOnGround`.
 
 The proofs of both modules, scenario by scenario, are in [Transfers, proof](../transfers.md).

@@ -329,7 +329,6 @@ member Kura.View.held :: boolean
 member Kura.View.info :: RecordInfo?
 member Kura.View.read :: <T>(slice: Slice<T>) -> T?
 member drops.Config.maxItems :: number?
-member drops.Config.returnSeconds :: number?
 member drops.Dropped.args :: unknown
 member drops.Dropped.cancel :: () -> ()
 member drops.Dropped.id :: Kura.Id
@@ -354,7 +353,6 @@ member drops.State.ground :: {[string]: Dropped}
 member drops.State.inbox :: Inbox.Inbox
 member drops.State.kinds :: {[string]: Stored}
 member drops.State.maxItems :: number
-member drops.State.returnSeconds :: number
 member drops.Stored.drop :: string
 member drops.Stored.name :: string
 member drops.Stored.restore :: string
