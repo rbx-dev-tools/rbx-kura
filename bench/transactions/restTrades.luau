@@ -1,16 +1,17 @@
 -- Brings a run to rest, the same way for every scenario: the servers still running release what
 -- they hold and stop, the frozen ones never come back, and a fresh server then loads every
--- record, sweeps the decision keys that are left, and releases. Loading is what resolves a
--- record that holds a pending transaction, and the sweep is what clears a decision key nobody
--- acknowledged, so the final state is what the keys hold once everybody has come back once and
--- the tool has run once. Returns whether nothing was left: no pending transaction, no decision
--- key, no transfer on its way, no record held. Before it stops, the last server is asked what
--- each trade ended as (`outcome` of the module).
+-- record, players and worlds, finishes the worlds being created, sweeps the decision keys that
+-- are left, and releases. Loading is what resolves a record that holds a pending transaction,
+-- and the sweep is what clears a decision key nobody acknowledged, so the final state is what the
+-- keys hold once everybody has come back once and the tool has run once. Returns whether nothing
+-- was left: no pending transaction, no decision key, no transfer on its way, no record held.
+-- Before it stops, the last server is asked what each trade ended as (`outcome` of the module).
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
 local TransferFormat = require("../transfers/TransferFormat")
 local readStored = require("../transfers/readStored")
 local readTrades = require("./readTrades")
+local worldSide = require("./worldSide")
 
 local function userOf(key: string): number?
     return tonumber(string.match(key, "^u(%d+)$"))
@@ -49,6 +50,10 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
             for userId in table.clone(node.base.sessions) do
                 stage.leave(node, userId)
             end
+            local _, worlds = worldSide(node)
+            for worldId in table.clone(worlds) do
+                stage.free(node, worldId)
+            end
         end
     end
     stage.sleep(TradeFormat.RELEASE_SECONDS)
@@ -67,15 +72,43 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
                 stage.join(rest, userId)
             end
         end
+        -- The worlds too, by the one instance of the rest server: loading a world is what
+        -- resolves its pending transaction and credits its inbox.
+        local worldIds: { string } = {}
+        for _, key in world.backend.keys(TransferFormat.WORLD_STORE) do
+            local worldId = string.sub(key, 2)
+            table.insert(worldIds, worldId)
+            stage.hold(rest, worldId)
+        end
         waitFor(stage, TradeFormat.LOAD_SECONDS, function(): boolean
             for _, userId in users do
                 if rest.base.sessions[userId] == nil then
                     return false
                 end
             end
+            for _, worldId in worldIds do
+                if rest.worlds[worldId] == nil then
+                    return false
+                end
+            end
             return true
         end)
         stage.sleep(5)
+        -- What a game runs at each load: the worlds a player's index lists as being created. Only
+        -- in a run that created worlds, so that the other runs keep their timing.
+        local resuming: { number } = if #stage.creations > 0 then users else {}
+        local resumed: { () -> boolean } = {}
+        for _, userId in resuming do
+            table.insert(resumed, stage.resume(rest, userId))
+        end
+        waitFor(stage, TradeFormat.SETTLE_SECONDS, function(): boolean
+            for _, done in resumed do
+                if not done() then
+                    return false
+                end
+            end
+            return true
+        end)
         -- What the module answers about each trade, while the records are held.
         local asked = false
         local transactions = rest.transactions
@@ -93,6 +126,9 @@ local function restTrades(stage: TradeTypes.Stage, late: { [string]: string }): 
         end)
         for _, userId in users do
             stage.leave(rest, userId)
+        end
+        for _, worldId in worldIds do
+            stage.free(rest, worldId)
         end
         waitFor(stage, TradeFormat.RELEASE_SECONDS, function(): boolean
             local _, free = quiet(stage)

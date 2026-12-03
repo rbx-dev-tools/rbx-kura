@@ -89,6 +89,15 @@ elseif command == "replay" then
             `  trades {report.trades}, reported done {report.done}, failed {report.failed}, `
                 .. `unresolved {report.unresolved}\n`
         )
+        if report.counters["worlds.sent"] ~= nil then
+            stdio.write(`  inbox legs sent between players and worlds {report.counters["worlds.sent"]}\n`)
+        end
+        if report.counters["worlds.created"] ~= nil then
+            stdio.write(
+                `  worlds created {report.counters["worlds.created"]}, `
+                    .. `empty world records {report.counters["worlds.empty"] or 0}\n`
+            )
+        end
         process.exit(if #report.violations > 0 then 1 else 0)
     end
 elseif command == "sweep" then

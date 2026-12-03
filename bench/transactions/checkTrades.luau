@@ -8,21 +8,32 @@
 --   E2     a side of a trade was applied twice
 --   T6     a record still holds a pending transaction, or a decision key is left, at rest
 --   P1     a write changed the data of a record its server did not hold (watchOwners)
---   T1, I1 the coins and the unique items across the records, with the transfers on their way
+--   T1, I1 the coins and the unique items across the records of players and worlds, with the
+--          transfers on their way
 --          (checkCoins and checkItems of the transfer scenarios; a gift lost shows as T3)
+--   T4     a world and the indexes that list it disagree (checkRealms)
 --   CHECK  a thread threw; the module counted a conflict or a transaction it cannot apply; the
 --          run did not come to rest
+local KuraTypes = require("../../src/KuraTypes")
 local TradeFormat = require("./TradeFormat")
 local TradeTypes = require("./TradeTypes")
+local TransferFormat = require("../transfers/TransferFormat")
 local TransferGameTypes = require("../transfers/TransferGameTypes")
 local checkCoins = require("../transfers/checkCoins")
 local checkItems = require("../transfers/checkItems")
+local checkRealms = require("./checkRealms")
 local collectTransit = require("../transfers/collectTransit")
 local readStored = require("../transfers/readStored")
 local readTrades = require("./readTrades")
+local recordName = require("../../src/core/naming/recordName")
 local shaped = require("../transfers/shaped")
 
 local SAMPLE: TransferGameTypes.Coins = { balance = 0, minted = 0, sent = {}, received = {} }
+
+-- The name of the record of an id, as the checker reads the stores ("player/u1001", "world/ww1-1").
+local function nameOf(id: KuraTypes.Id): string
+    return recordName({ storeName = TransferFormat.GAME }, id, false)
+end
 
 local function checkTrades(result: TradeTypes.RunResult): TradeTypes.Report
     local violations: { TradeTypes.Violation } = table.clone(result.violations)
@@ -66,8 +77,8 @@ local function checkTrades(result: TradeTypes.RunResult): TradeTypes.Report
     local done, failed, unresolved, silent = 0, 0, 0, 0
     local refused: { [string]: number } = {}
     for _, trade in result.trades do
-        local seller = coins[`player/u{string.format("%d", trade.seller)}`] or SAMPLE
-        local buyer = coins[`player/u{string.format("%d", trade.buyer)}`] or SAMPLE
+        local seller = coins[nameOf(trade.payee)] or SAMPLE
+        local buyer = coins[nameOf(trade.payer)] or SAMPLE
         local paid, received = buyer.sent[trade.id] or 0, seller.received[trade.id] or 0
         local where = `{trade.id}: paid {paid}, received {received}, price {trade.price}`
         if paid > trade.price or received > trade.price then
@@ -105,6 +116,14 @@ local function checkTrades(result: TradeTypes.RunResult): TradeTypes.Report
         end
     end
 
+    -- Worlds and the indexes that list them.
+    local counters = table.clone(result.counters)
+    local created, shells = checkRealms(stored, result.creations, violations)
+    if #result.creations > 0 then
+        counters["worlds.created"] = created
+        counters["worlds.empty"] = shells
+    end
+
     -- The coins and the items as a whole, with the gifts of the same run.
     local transfers = readStored(world, {})
     local transit = collectTransit(transfers)
@@ -119,7 +138,7 @@ local function checkTrades(result: TradeTypes.RunResult): TradeTypes.Report
         unresolved = unresolved,
         silent = silent,
         refused = refused,
-        counters = result.counters,
+        counters = counters,
     }
 end
 

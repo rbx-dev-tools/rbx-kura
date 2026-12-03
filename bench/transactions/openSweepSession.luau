@@ -16,12 +16,23 @@ local TradeTypes = require("./TradeTypes")
 local readRecord = require("../../src/core/record/readRecord")
 local safeRun = require("../../src/libraries/safeRun")
 
-local RECORD_PREFIX = "player/u"
+local PLAYER_PREFIX = "player/u"
+local WORLD_PREFIX = "world/w"
+
+-- The id of a record by its name: a user id for a player, the id of a world. Nil for any other.
+local function idOf(record: string): KuraTypes.Id?
+    if string.sub(record, 1, #PLAYER_PREFIX) == PLAYER_PREFIX then
+        return tonumber(string.sub(record, #PLAYER_PREFIX + 1))
+    elseif string.sub(record, 1, #WORLD_PREFIX) == WORLD_PREFIX and #record > #WORLD_PREFIX then
+        return string.sub(record, #WORLD_PREFIX + 1)
+    end
+    return nil
+end
 
 local function openSweepSession(core: TradeTypes.SweepCore, record: string): (KuraTypes.Session?, string?)
-    local userId = tonumber(string.sub(record, #RECORD_PREFIX + 1))
+    local id = idOf(record)
     local place = core.host.locate(record)
-    if string.sub(record, 1, #RECORD_PREFIX) ~= RECORD_PREFIX or userId == nil or place == nil then
+    if id == nil or place == nil then
         return nil, "Unknown"
     end
     local reached, written = false, false
@@ -37,7 +48,7 @@ local function openSweepSession(core: TradeTypes.SweepCore, record: string): (Ku
         -- A record that was never written, or was erased, holds nothing to resolve.
         return nil, "Erased"
     end
-    local session, reason = core.loadQuiet(userId)
+    local session, reason = core.loadQuiet(id)
     if session == nil then
         return nil, reason or "Held"
     end

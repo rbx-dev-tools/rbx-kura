@@ -1,4 +1,4 @@
--- Requirement P1, watched at every committed write of the player store during a run: a write
+-- Requirement P1, watched at every committed write of the stores of players and worlds during a run: a write
 -- that changes the owned data of a record comes from the server that held the record in the
 -- value it replaced, and the epoch of a key never goes down. The zones are not owned data: other
 -- servers may write them. Returns the list the breaches are added to.
@@ -16,7 +16,7 @@ local function watchOwners(world: WorldTypes.World): { TradeTypes.OwnerBreach }
     local last: { [string]: Last } = {}
     local jobs: { [string]: string } = {}
     world.watchCommits(function(commit: DataStoreTypes.Commit)
-        if commit.store ~= TransferFormat.PLAYER_STORE then
+        if commit.store ~= TransferFormat.PLAYER_STORE and commit.store ~= TransferFormat.WORLD_STORE then
             return
         end
         local record = if commit.value ~= nil then readRecord(commit.value) else nil
