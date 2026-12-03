@@ -59,6 +59,7 @@ is at the end of that list.
 . [Orders and staged rollouts](#33-orders-and-staged-rollouts)
 34. [The shared mode](#34-the-shared-mode)
 36. [Trades across instances](#36-trades-across-instances)
+37. [A purchase that acts on a world](#37-a-purchase-that-acts-on-a-world)
 
 ## 1. Principles
 
@@ -6637,3 +6638,84 @@ scenarios `worldChestSplit`, `groundDropSplit` and `worldCreationSplit` with the
 trades across two instances, `chestFrenzy`, `deathDrop`, and `storeSpan` over three and four
 stores, forty seeds each, checked over every record of every store
 ([`transactions.md`](transactions.md), "Results across instances").
+
+## 37. A purchase that acts on a world
+
+Owner's decision of 2026-12-03 (candidate A, the voucher, responsibilities kept apart): a
+developer product bought by a player that upgrades a world, or gives an effect to every player
+of a world, a record of another store. Requirements T5, T2, T4.
+
+### 37.1 The two steps
+
+- **The grant credits a voucher in the buyer's record**, and nothing else: an operation of the
+  players' store, keyed by the purchase id, bound with `receipts.handle`. One store, one write
+  that carries the voucher and the purchase id, `PurchaseGranted` after that write: the receipt
+  keeps exactly the guarantee of 11.2, and the refusal of a change to another instance inside a
+  grant (review m145, point 3) stays as it is.
+- **A trade spends the voucher on the world** (design 36): the step `spend` on the buyer removes
+  the voucher, the step on the world applies the effect, both or neither. It runs when the server
+  holds both records, and is the game's call: when the buyer joins, when the world loads, after a
+  receipt answers `PurchaseGranted`, and again after a trade that settled `failed`. Every voucher
+  of the buyer for that world goes in one trade: a record takes one trade at a time, and the cost
+  does not depend on the number of steps (36.9).
+- **Until then the voucher waits in the buyer's record**, saved, wherever the buyer goes.
+
+The receipt names no world, so the world is saved in the buyer's record before the prompt opens
+(`aim`, a field of the vouchers slice, confirmed by `saveAsync`), as the receiver of a gift is
+(32.6); the grant reads it from there.
+
+### 37.2 What the library adds: nothing
+
+No change to the receipts module, to the transactions module, or to the API. The grant is one
+operation on the buyer (11.2), the spend is one trade across two instances (36), and the voucher
+is a slice of the game. Considered and left:
+
+- **A grant that runs a trade.** The trade would leave in writes of its own, after the answer or
+  before it: a crash between the receipt's write and the trade's loses the purchase or grants it
+  twice, which is what the refusal of 11.2 is there for.
+- **A helper `receipts.handleWorld(product, worldOf, operation)`.** It would package the voucher
+  slice, the spend and the redeem calls, but the slice is the game's (its shape, its migrations,
+  what the game shows of it), and when to redeem is the game's (the joins, the loads, a timer).
+  Twenty lines of game code, shown on the receipts page and run by its spec, cost less than an
+  API that must hold for every game after 1.0.
+
+### 37.3 Why not the inbox
+
+The voucher waits in the buyer's record instead of travelling to the world record by the inbox.
+The inbox crosses two instances only when they share the store name (36.11): the two-store setup
+keeps worlds under a name of their own, and changing the inbox's stored form is not a small step.
+A game that keeps players and worlds under one store name can send the effect from the grant
+through the inbox, as a gift whose receiver is the world record (32.6): it then reaches the world
+wherever it loads, even if the buyer never comes back. With two store names, a voucher whose buyer
+never returns to a server of the world stays in the buyer's record, where the game can show it.
+
+### 37.4 Every case
+
+- **The world held by this server**: the grant's write, then the trade, about a second later.
+- **The world held by no server or by another** (bought from a lobby): the voucher waits; it is
+  spent on the first server that holds the buyer and the world together.
+- **The buyer leaves or the server crashes at any step**: before the grant's write, nothing was
+  saved or answered, and Roblox presents the receipt again; after it, the voucher is saved; during
+  the trade, the next load of either record finishes it or undoes it (11.4), so the voucher is
+  gone exactly when the world holds the effect.
+- **The same receipt again** (after a crash, on another server): its purchase id is in the buyer's
+  record, so `PurchaseGranted` and no second voucher.
+- **The world's server shuts down mid-way**: no trade commits while the store of a participant is
+  closing (36.8); one decided is finished by the next load of each record.
+- **A purchase while a voucher is being spent**: the trade reserves the buyer's vouchers for about
+  a second (11.4), the grant is refused and answers `NotProcessedYet`, Roblox presents it again.
+
+### 37.5 Proof
+
+The example of the receipts page with its spec (`bench/examples/docs/modules/worldPurchase`): the
+voucher saved with the receipt and the world untouched, then spent once; bought from a lobby,
+the vouchers waiting and spent on the server of the world in one trade, the receipt presented
+again there; a second purchase during a spend granted once. The bench scenario `worldPurchase`
+(`bench/transactions/stories/worldPurchase.luau`, checked by `checkPurchases`), forty seeds: a
+lobby, the server of the worlds and the one that takes them over; crashes at any write of the
+lobby or of the server of the worlds, Unknown answers in the stores of players, worlds and
+decisions, players going between the lobby and the worlds (right after a purchase too), receipts
+presented again on whatever server the buyer is on, granted ones too, and a shutdown of the
+server of the worlds. Each purchase acts on its world exactly once, never zero once Roblox was
+told `PurchaseGranted`, never twice ([`transactions.md`](transactions.md), "Results of a purchase
+that acts on a world").
