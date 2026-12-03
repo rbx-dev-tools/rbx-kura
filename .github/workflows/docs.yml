@@ -6,10 +6,10 @@ name: Docs
 # Depends on one repository setting: Settings > Pages > Source must be
 # "GitHub Actions".
 on:
+  # Every branch builds (about a minute), so a broken link or anchor fails the branch before it
+  # reaches main (`strict: true` in mkdocs.yml); only main deploys, at every push as before.
   push:
-    branches: [main]
-  # Build without deploying on PRs that touch the site, so a broken link or
-  # anchor fails the PR (`strict: true` in mkdocs.yml).
+    branches: ["**"]
   pull_request:
     branches: [main]
     paths:
@@ -28,9 +28,10 @@ on:
 permissions:
   contents: read
 
-# Never cancel a deployment in flight: a half-published site is a broken one.
+# Never cancel a deployment in flight: a half-published site is a broken one. Each branch
+# builds in its own group, so a branch never waits for a deployment of main.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -51,14 +52,14 @@ jobs:
 
       - run: mkdocs build --strict
 
-      - if: github.event_name != 'pull_request'
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: site
 
   deploy:
     name: Deploy
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
