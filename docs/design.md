@@ -3131,6 +3131,19 @@ renewal period, and none while the allowance has no room for a save that carries
 refused save answers `Failed`, sends nothing and freezes nothing: the periodic save writes the
 changes. The saves of the modules do not come through it.
 
+**The writes of the modules count too** (review m145, point 4). A module writes through the data
+store port of its host, `host.services.dataStores`, which counts each write against the same
+window as it leaves (`countWrites`): the inbox deposit, the decisions of a transaction, a support
+order, the shared pump. The core's own writes count themselves where they are sent and do not go
+through it, so a write is counted once. The sweep of an outbox runs outside any instance and
+counts in the window its services carry (`countSweepWrites`). A delivery, a write that can wait,
+first reads the server's budgets through the port and is put off while either is under
+`BUDGET_FLOOR` (`budgetIsLow`): the delivery loop looks again two seconds later, and the sweep
+leaves the target for its next pass, as the shared pump waits before it sends. The decisions and
+the prepares of a transaction never wait: a transaction under way has a deadline. Spec
+`deliverRound.spec`: a burst of transfers under a fake budget port, every write counted once,
+no delivery while the budget is low.
+
 **What the period trades.** The renewal is the periodic save, so one number sets what a player
 costs, what a crash loses and how long a record left by a crashed server stays out of reach
 (the lease is three periods, the taker's wait three and a half):

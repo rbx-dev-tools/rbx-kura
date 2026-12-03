@@ -17,6 +17,7 @@ local askAllow = require("./askAllow")
 local buildName = require("../naming/buildName")
 local checkTargetId = require("../naming/checkTargetId")
 local claimStoreName = require("../naming/claimStoreName")
+local countWrites = require("./countWrites")
 local locateRecord = require("../naming/locateRecord")
 local logStep = require("../report/logStep")
 local markMoved = require("./markMoved")
@@ -31,6 +32,10 @@ type Handle = KuraTypes.Session
 
 local function createHost(context: SessionTypes.Context): KuraTypes.Host
     local services = context.services
+    -- What the modules reach: the services of the instance, with a data store port that counts
+    -- each of their writes against the window of the server (`countWrites`, E3).
+    local moduleServices: ServiceTypes.Services = table.clone(services)
+    moduleServices.dataStores = countWrites(services.dataStores, context.budget.spend)
     local isStudio = services.server.isStudio
     -- The stores the modules named on this instance, name to kind (`claimStoreName`).
     local claimed: { [string]: string } = {}
@@ -94,7 +99,7 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
     end
 
     return {
-        services = services,
+        services = moduleServices,
         strict = context.strictUpdates,
         register = register,
         sealDeclarations = function(what: string)

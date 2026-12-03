@@ -60,6 +60,9 @@ return table.freeze({
     -- How long a delivery loop with nothing due sleeps before it looks again by itself. A save
     -- of this server wakes it earlier.
     DELIVERY_IDLE_SECONDS = 60,
+    -- How long a delivery put off for a low budget of the server waits before it reads it again
+    -- (E3): the wait of a periodic save the budget holds back.
+    BUDGET_RECHECK_SECONDS = 2,
     -- How many times a deposit that cancelled on a cached value is sent again at once, after the
     -- fresh read that contradicted the cancel (design 6.5).
     DEPOSIT_CONFIRM_TRIES = 3,
