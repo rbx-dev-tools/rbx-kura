@@ -31,7 +31,7 @@ The examples on this page use the coins of [Getting started](../getting-started.
 | To react to a change, knowing what it was | `coins.changed(fn)` | no |
 | To wait until a player who just joined is loaded | `store.waitForLoadAsync(player.UserId, seconds)` | yes |
 | The data of a player who is not on this server | `store.viewAsync(userId)` | yes |
-| A guild, or a counter the players add to | `shared.readAsync(id)` | yes |
+| A guild, or another value players of several servers write together | `shared.readAsync(id)` | yes |
 
 ## Read now: `read`
 
