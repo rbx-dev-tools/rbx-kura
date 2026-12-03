@@ -23,9 +23,7 @@ local HOOKS: AdapterTypes.SessionHooks = {
 }
 
 local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, adapter: AdapterTypes.Adapter)
-    -- The sweep is a tool: it declares the build a tool rolled out, which reads the records.
-    local sweep = sweepOf(world, adapter, platform.deployedBuild())
-    if not adapter.capabilities.sweep or sweep == nil then
+    if not adapter.capabilities.sweep or adapter.tools.sweep == nil then
         return
     end
     local function waitFor(done: () -> boolean)
@@ -39,6 +37,16 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
     -- The bugs of a build are fixed by the time the players come back, and the pass clears nothing.
     local build = table.clone(platform.newestBuild())
     build.brokenValidate, build.leak, build.freshOnJoin = false, 0, false
+    -- The sweep is a tool: it declares the build a tool rolled out, which reads the records. After
+    -- a rolled back deployment the loads of the pass wrote the records in the newest build, which
+    -- the deployed one is refused (`NewerData`): a key left by the first sweep is swept again by
+    -- one that declares the build the players came back to. The newest build is not the first
+    -- choice: a migration of it that throws (`failingMigration`) would let it read nothing.
+    local deployed = sweepOf(world, adapter, platform.deployedBuild())
+    local returned = sweepOf(world, adapter, build)
+    if deployed == nil or returned == nil then
+        return
+    end
     local users: { number } = {}
     for _, key in world.backend.keys(adapter.store) do
         local userId = adapter.userOf(key)
@@ -71,7 +79,11 @@ local function restPass(world: WorldTypes.World, platform: GameTypes.Platform, a
     local tools = world.addServer(SimFormat.REST_TOOLS_OWNER)
     local swept: boolean? = nil
     tools.spawn(function()
-        swept = sweep(tools)
+        local done = deployed(tools)
+        if not done then
+            done = returned(tools)
+        end
+        swept = done
     end)
     waitFor(function(): boolean
         return swept ~= nil

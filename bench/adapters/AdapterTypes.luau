@@ -240,7 +240,8 @@ export type Tools = {
     -- and undecided transactions (requirements T3, T6). `ids` are the keys of the store
     -- `decisions` of the adapter, what the tool would list there; none for a library without it.
     -- `build` is the build the tool declares: the one a tool rolled out (`deployedBuild`), which
-    -- reads every record; an older one would be refused those a newer build wrote.
+    -- reads every record, and in the rest pass the one the players came back to; an older one
+    -- would be refused those a newer build wrote.
     sweep: ((server: WorldTypes.Server, ids: { string }, build: GameTypes.Build) -> boolean)?,
 }
 

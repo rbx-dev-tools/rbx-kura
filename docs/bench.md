@@ -721,7 +721,13 @@ build back to another, turning off only the pairs the other one does not write (
   rolled out last, or rolled back to (`platform.deployedBuild()`), the default build when no tool
   rolled one out: a sweep that declared the default build was refused, with `NewerData`, a record
   stored in (1, 1), and left the decision key of a trade aborted during a drain (seed 6 of the
-  first run, T6). The other scenarios run no rollout tool and sweep as before.
+  first run, T6). The other scenarios run no rollout tool and sweep as before. Since 2026-12-03 a
+  key that sweep leaves is swept again by one that declares the build the players came back to,
+  the one the loads of the pass ran (`restPass.spec`): after a rolled back deployment
+  (`rollbackAfterPartialMigration`, seed 21) those loads had migrated every record to the newest
+  build, the deployed one was refused them with `NewerData`, and the key of a trade aborted at the
+  shutdown stayed. The newest build is not the first choice: one whose migration throws
+  (`failingMigration`) reads nothing. The tools of the stories still declare the deployed build.
 
 **Result.** Seeds 1 to 10 on `kura` (2026-12-02, `--jobs 2`, 77 s of runs): no violation,
 no data lost, no coin duplicated or destroyed, 34 failed loads of 604, 29 kicks. The failed loads
