@@ -147,7 +147,19 @@ local function createKuraAdapter(freezeValues: boolean?, renewSeconds: number?):
             return if type(id) == "number" then current[id] else nil
         end
 
-        -- The core never changes a value it handed out, so the value itself is the snapshot.
+        -- The core never changes a value it handed out, so the value itself is the snapshot. The
+        -- hook of the instance runs in each save that keeps the session, just before the
+        -- collector: a save that skips the collector of a slice a plug-in reserves writes the slice
+        -- as memory has it, which the hook read (bench, `restartAnnouncedSlowStore` seeds 12, 38
+        -- and 40 at a period of 60 s: the snapshot of the save before was reported as saved). The
+        -- hook of a release runs when the release is asked for, maybe while a save is in flight,
+        -- so it takes no snapshot.
+        store.beforeSave(function(id: KuraTypes.Id, last: boolean, _: KuraTypes.EndReason?)
+            local held = heldOf(id)
+            if held ~= nil and not last then
+                held.collected = store.read(id, gameSlice) or held.collected
+            end
+        end)
         gameSlice.beforeSave(function(id: KuraTypes.Id, data: GameTypes.GameData): GameTypes.GameData?
             local held = heldOf(id)
             if held ~= nil then
