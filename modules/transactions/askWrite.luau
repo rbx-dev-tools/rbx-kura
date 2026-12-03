@@ -8,12 +8,12 @@ local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
 
 local function askWrite(
-    state: TransactionTypes.State,
+    host: Kura.Host,
     session: Kura.Session,
     prepare: TransactionTypes.Prepared?,
     resolve: { id: string, outcome: TransactionTypes.Outcome }?
 )
-    local held = readZone(state.host.zone(session, TransactionFormat.ZONE))
+    local held = readZone(host.zone(session, TransactionFormat.ZONE))
     local memory: TransactionTypes.Memory = {
         pending = held.pending,
         foreign = held.foreign,
@@ -22,7 +22,7 @@ local function askWrite(
         prepare = prepare,
         resolve = resolve,
     }
-    state.host.setZone(session, TransactionFormat.ZONE, memory)
+    host.setZone(session, TransactionFormat.ZONE, memory)
 end
 
 return askWrite

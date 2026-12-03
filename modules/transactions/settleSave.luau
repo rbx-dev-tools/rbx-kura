@@ -21,6 +21,7 @@ local resolveInMemory = require("./resolveInMemory")
 
 local function settleSave(
     state: TransactionTypes.State,
+    member: TransactionTypes.Member,
     session: Kura.Session,
     outcome: Kura.SaveOutcome,
     seen: { [string]: unknown },
@@ -29,7 +30,7 @@ local function settleSave(
     if outcome ~= "Saved" then
         return
     end
-    local host, zone = state.host, TransactionFormat.ZONE
+    local host, zone = member.host, TransactionFormat.ZONE
     local held: unknown = seen[zone]
     if save.written then
         held = mergeTransaction(held, save.memory[zone], state.limits.outcomesKept)
@@ -59,7 +60,7 @@ local function settleSave(
     end
 
     local hold = state.holds[session.sessionId]
-    if hold == nil then
+    if hold == nil or hold.member ~= member then
         return
     end
     local id = hold.prepared.id
@@ -73,20 +74,20 @@ local function settleSave(
         end
         hold.phase, hold.found = "resolved", recorded.outcome
         state.holds[session.sessionId] = nil
-        state.host.log("transaction", session, {
+        host.log("transaction", session, {
             outcome = if recorded.outcome == "applied" then "ResolvedApplied" else "ResolvedAborted",
             transaction = hold.prepared.id,
         })
         if run ~= nil and run.finished then
             -- The coordinator already acknowledged what it had: this record goes on its own.
             host.services.tasks.spawn(function()
-                finishDecision(state, id, { session.record }, false)
+                finishDecision(state, id, { hold.name }, false)
             end)
         end
-    elseif run ~= nil and hold.phase == "decided" and isServing(state, session) then
+    elseif run ~= nil and hold.phase == "decided" and isServing(host, session) then
         -- The decision is known and could not be applied before: the lease is open again now.
         local decision: TransactionTypes.DecisionState? = hold.decision
-        if decision ~= nil and resolveInMemory(state, hold, decision) then
+        if decision ~= nil and resolveInMemory(hold, decision) then
             host.services.tasks.spawn(function()
                 host.saveAsync(session)
             end)

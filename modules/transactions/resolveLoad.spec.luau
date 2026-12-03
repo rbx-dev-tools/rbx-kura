@@ -276,7 +276,7 @@ return function(spec: SpecTypes.Spec)
         local seen: { [string]: unknown } = {
             [TransactionFormat.ZONE] = { pending = future, resolved = {}, count = 0 },
         }
-        expect.equal(resolveLoad(bench.state, session, seen), false)
+        expect.equal(resolveLoad(bench.state, bench.state.members[1], session, seen), false)
         expect.equal({ tried, saves }, { 1, 1 }, "no step and no write for a session that is gone")
         expect.equal(bench.state.holds[session.sessionId], nil)
         expect.equal(bench.world.counts["transactions.loadUnresolved"], 1)

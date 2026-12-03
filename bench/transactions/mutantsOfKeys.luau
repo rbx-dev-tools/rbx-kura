@@ -134,8 +134,12 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "askWrite", old = "prepare = prepare,", new = "prepare = held.prepare or prepare," },
 
     -- isServing, outcomeOf, groupSteps
-    { file = "isServing", old = "state.host.sessionOf(session.record) == session", new = "state.host.isHeld(session)" },
-    { file = "outcomeOf", old = "return recorded.outcome", new = 'return "applied"' },
+    { file = "isServing", old = "host.sessionOf(session.record) == session", new = "host.isHeld(session)" },
+    {
+        file = "outcomeOf",
+        old = "if recorded ~= nil then recorded.outcome else nil",
+        new = 'if recorded ~= nil then "applied" else nil',
+    },
     { file = "outcomeOf", old = "if session ~= nil then", new = "if false then" },
     { file = "outcomeOf", old = "if place ~= nil then", new = "if false then" },
     {

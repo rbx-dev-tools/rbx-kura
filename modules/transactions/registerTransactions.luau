@@ -30,15 +30,37 @@ local startTransaction = require("./startTransaction")
 
 local function registerTransactions(
     host: Kura.Host,
-    config: TransactionTypes.Config?
+    config: TransactionTypes.Config?,
+    others: { Kura.Host }?
 ): (TransactionTypes.Transactions, TransactionTypes.State)
     local given: TransactionTypes.Config = config or {}
-    for _, hook in TransactionFormat.REQUIRED_HOOKS do
-        if not host.supports(hook) then
-            error(`transactions: this core does not call "{hook}" of a plug-in, which the module cannot do without`, 0)
+    -- The group (design 36.2): the first instance, then the others in the order given. The
+    -- records of the first are named as participants by their record names, those of any other
+    -- by "<storeName>:<record>", so two of them may not share a store name.
+    local hosts: { Kura.Host } = { host }
+    local prefixes: { string } = { "" }
+    local listed: { Kura.Host } = others or {}
+    for _, other in listed do
+        for index, seen in hosts do
+            if seen == other or (index > 1 and seen.instanceName == other.instanceName) then
+                error(`transactions: the instance "{other.instanceName}" is named twice in one group`, 0)
+            end
+        end
+        table.insert(hosts, other)
+        table.insert(prefixes, other.instanceName .. TransactionFormat.MEMBER_SEPARATOR)
+    end
+    for _, each in hosts do
+        for _, hook in TransactionFormat.REQUIRED_HOOKS do
+            if not each.supports(hook) then
+                error(
+                    `transactions: this core does not call "{hook}" of a plug-in, which the module cannot do without`,
+                    0
+                )
+            end
         end
     end
-    -- The decision store the game gave, or the built-in one, named by the naming function.
+    -- The decision store the game gave, or the built-in one of the first instance, named by its
+    -- naming function: one store for the whole group.
     local decisions: TransactionTypes.DecisionStore
     local decisionStore: string? = nil
     local supplied = given.decisions
@@ -47,47 +69,62 @@ local function registerTransactions(
     else
         decisions, decisionStore = createDecisionStore(host, given.storeName)
     end
-    -- The plug-in and the state name each other: the hooks read the state, and the state keeps
-    -- the plug-in, which is how the core knows whose decided steps it is asked to run.
+    -- The plug-ins and the state name each other: the hooks read the state, and the state keeps
+    -- the members, which is how the core knows whose decided steps it is asked to run.
     local state: TransactionTypes.State
-    local plugin: Kura.Plugin = {
-        name = TransactionFormat.PLUGIN_NAME,
-        zones = { TransactionFormat.ZONE },
-        merge = function(_: string, stored: unknown, memory: unknown, _: Kura.SaveContext): unknown
-            return mergeTransaction(stored, memory, state.limits.outcomesKept)
-        end,
-        afterSave = function(
-            session: Kura.Session,
-            outcome: Kura.SaveOutcome,
-            seen: { [string]: unknown },
-            save: Kura.SaveContext
-        )
-            settleSave(state, session, outcome, seen, save)
-        end,
-        resolveOnLoad = function(session: Kura.Session, seen: { [string]: unknown }): boolean
-            return resolveLoad(state, session, seen)
-        end,
-        changeBlocked = function(session: Kura.Session, slice: string): Kura.BlockReason?
-            -- The slices a transaction touches are reserved until its steps are in memory or it
-            -- is aborted (`reserves`): nothing else changes them meanwhile. Value cannot leave a
-            -- slice nothing may change, so the module needs no `moveBlocked`. The record as a
-            -- whole stays open: its other slices keep working.
-            return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil
-        end,
-        beforeClose = function()
-            -- The transactions in flight get a moment to decide. One that does not is left as its
-            -- keys hold it: a release drops a pending state only for the outcome this server
-            -- decided, and the next owner resolves the rest.
-            local services = host.services
-            local waited = 0
-            while state.active > 0 and waited < TransactionFormat.CLOSE_SECONDS do
-                waited += services.tasks.wait(TransactionFormat.CLOSE_POLL_SECONDS)
-            end
-        end,
-    }
+    -- The plug-in of one member, which it reaches through `memberOf`: a member and its plug-in name
+    -- each other.
+    local function pluginOf(memberOf: () -> TransactionTypes.Member): Kura.Plugin
+        return {
+            name = TransactionFormat.PLUGIN_NAME,
+            zones = { TransactionFormat.ZONE },
+            merge = function(_: string, stored: unknown, memory: unknown, _: Kura.SaveContext): unknown
+                return mergeTransaction(stored, memory, state.limits.outcomesKept)
+            end,
+            afterSave = function(
+                session: Kura.Session,
+                outcome: Kura.SaveOutcome,
+                seen: { [string]: unknown },
+                save: Kura.SaveContext
+            )
+                settleSave(state, memberOf(), session, outcome, seen, save)
+            end,
+            resolveOnLoad = function(session: Kura.Session, seen: { [string]: unknown }): boolean
+                return resolveLoad(state, memberOf(), session, seen)
+            end,
+            changeBlocked = function(session: Kura.Session, slice: string): Kura.BlockReason?
+                -- The slices a transaction touches are reserved until its steps are in memory or
+                -- it is aborted (`reserves`): nothing else changes them meanwhile. Value cannot
+                -- leave a slice nothing may change, so the module needs no `moveBlocked`. The
+                -- record as a whole stays open: its other slices keep working.
+                local hold = state.holds[session.sessionId]
+                return if hold ~= nil and hold.member == memberOf() and reserves(hold, slice) then "Busy" else nil
+            end,
+            beforeClose = function()
+                -- The transactions in flight of the whole group get a moment to decide. One that
+                -- does not is left as its keys hold it: a release drops a pending state only for
+                -- the outcome this server decided, and the next owner resolves the rest.
+                local tasks = memberOf().host.services.tasks
+                local waited = 0
+                while state.active > 0 and waited < TransactionFormat.CLOSE_SECONDS do
+                    waited += tasks.wait(TransactionFormat.CLOSE_POLL_SECONDS)
+                end
+            end,
+        }
+    end
+    local members: { TransactionTypes.Member } = {}
+    for index, each in hosts do
+        local member: TransactionTypes.Member
+        local plugin = pluginOf(function(): TransactionTypes.Member
+            return member
+        end)
+        member = { host = each, plugin = plugin, prefix = prefixes[index] }
+        table.insert(members, member)
+    end
     state = {
         host = host,
-        plugin = plugin,
+        plugin = members[1].plugin,
+        members = members,
         decisions = decisions,
         decisionStore = decisionStore,
         raise = host.services.report.fail,
@@ -100,11 +137,16 @@ local function registerTransactions(
         active = 0,
     }
 
-    host.register(plugin)
-    host.ended(function(session: Kura.Session)
-        -- The reservation ends with the session. The key keeps what it holds.
-        state.holds[session.sessionId] = nil
-    end)
+    for _, member in members do
+        member.host.register(member.plugin)
+        member.host.ended(function(session: Kura.Session)
+            -- The reservation ends with the session. The key keeps what it holds.
+            local hold = state.holds[session.sessionId]
+            if hold ~= nil and hold.member == member then
+                state.holds[session.sessionId] = nil
+            end
+        end)
+    end
 
     local transactions: TransactionTypes.Transactions = {
         step = function<A, R, T>(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A): Kura.OperationStep
@@ -117,8 +159,15 @@ local function registerTransactions(
             return outcomeOf(state, id, ids)
         end,
         busy = function(id: Kura.Id, slice: string?): boolean
-            local session = host.sessionOf(host.recordOf(id))
-            return session ~= nil and reserves(state.holds[session.sessionId], slice)
+            for _, member in members do
+                local memberHost = member.host
+                local session = memberHost.sessionOf(memberHost.recordOf(id))
+                local hold = if session ~= nil then state.holds[session.sessionId] else nil
+                if hold ~= nil and hold.member == member and reserves(hold, slice) then
+                    return true
+                end
+            end
+            return false
         end,
     }
     -- The state is returned for specs.

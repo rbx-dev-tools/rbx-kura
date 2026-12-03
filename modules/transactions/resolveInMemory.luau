@@ -7,11 +7,7 @@ local TransactionTypes = require("./TransactionTypes")
 local applyDecision = require("./applyDecision")
 local exhaustiveMatch = Kura.internal.exhaustiveMatch
 
-local function resolveInMemory(
-    state: TransactionTypes.State,
-    hold: TransactionTypes.Hold,
-    decision: TransactionTypes.DecisionState
-): boolean
+local function resolveInMemory(hold: TransactionTypes.Hold, decision: TransactionTypes.DecisionState): boolean
     local phase: TransactionTypes.Phase = hold.phase
     if phase == "asked" or phase == "resolved" then
         return true
@@ -19,9 +15,9 @@ local function resolveInMemory(
         -- Called back from inside its own steps: they are not done yet.
         return false
     elseif phase == "reserved" or phase == "prepared" then
-        return applyDecision(state, hold, decision, true)
+        return applyDecision(hold, decision, true)
     elseif phase == "decided" then
-        return applyDecision(state, hold, decision, false)
+        return applyDecision(hold, decision, false)
     end
     return exhaustiveMatch(phase)
 end

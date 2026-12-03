@@ -30,12 +30,11 @@ local exhaustiveMatch = Kura.internal.exhaustiveMatch
 local safeRun = Kura.internal.safeRun
 
 local function applyDecision(
-    state: TransactionTypes.State,
     hold: TransactionTypes.Hold,
     decision: TransactionTypes.DecisionState,
     first: boolean
 ): boolean
-    local host, prepared = state.host, hold.prepared
+    local host, prepared = hold.member.host, hold.prepared
     hold.decision = decision
     if first then
         host.log("transaction", hold.session, {
@@ -44,21 +43,21 @@ local function applyDecision(
         })
     end
     if decision == "aborted" then
-        askWrite(state, hold.session, nil, { id = prepared.id, outcome = "aborted" })
+        askWrite(host, hold.session, nil, { id = prepared.id, outcome = "aborted" })
         hold.phase = "asked"
         return true
     elseif decision == "committed" then
         local counterpart: string? = nil
         if #prepared.participants == 2 then
             local one, other = prepared.participants[1], prepared.participants[2]
-            counterpart = if one == hold.session.record then other else one
+            counterpart = if one == hold.name then other else one
         end
         local before = host.zone(hold.session, TransactionFormat.ZONE)
-        askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })
+        askWrite(host, hold.session, nil, { id = prepared.id, outcome = "applied" })
         local tried: Kura.Tried? = nil
         hold.phase = "applying"
         local thrown = safeRun(function()
-            tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)
+            tried = host.steps(hold.session, prepared.steps, "decided", counterpart, hold.member.plugin)
         end)
         if tried == nil or not tried.ok then
             -- Nothing was kept and nobody was told: the ask is taken back with no write between.

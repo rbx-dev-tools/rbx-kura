@@ -233,4 +233,22 @@ export type SweepCore = {
     release: (session: KuraTypes.Session) -> KuraTypes.SaveOutcome,
 }
 
+-- The unique items of one record in the specs of trades across instances (`createItemStore`).
+export type Items = { items: { [string]: boolean } }
+
+-- One instance of a server in those specs: a store of unique items, with the operations that put
+-- an item in and take one out.
+export type ItemStore = {
+    store: KuraTypes.Store,
+    slice: KuraTypes.Slice<Items>,
+    put: KuraTypes.Operation<string, nil, Items>,
+    take: KuraTypes.Operation<string, nil, Items>,
+    -- Whether the record of `id` this server holds has `item`; nil when it holds no such record.
+    holds: (id: KuraTypes.Id, item: string) -> boolean?,
+}
+
+-- The calls a server made to its data stores, by store name then by call ("UpdateAsync",
+-- "RemoveAsync"), counted when they are made (`countStoreCalls`).
+export type CallCounts = { [string]: { [string]: number } }
+
 return nil

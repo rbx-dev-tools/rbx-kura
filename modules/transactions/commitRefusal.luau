@@ -1,7 +1,8 @@
 -- Why a coordinator may not ask for the commit now, or nil when it may (design 11.4, step 2):
 -- asked again for every participant just before the decision, which narrows the window of a
--- coordinator that stopped after its prepares. A shutdown, the abort timeout, a session that
--- ended, a lease that is no longer open.
+-- coordinator that stopped after its prepares. A shutdown of the first instance or of an instance
+-- that holds a participant (design 36.8), the abort timeout, a session that ended, a lease that is
+-- no longer open.
 local TransactionTypes = require("./TransactionTypes")
 local isServing = require("./isServing")
 
@@ -13,9 +14,12 @@ local function commitRefusal(state: TransactionTypes.State, run: TransactionType
         return "Timeout"
     end
     for _, hold in run.holds do
-        if not isServing(state, hold.session) then
+        local holder = hold.member.host
+        if holder.closing() then
+            return "Closing"
+        elseif not isServing(holder, hold.session) then
             return "NotLoaded"
-        elseif not host.canMoveValue(hold.session) then
+        elseif not holder.canMoveValue(hold.session) then
             return "NotConfirmed"
         end
     end

@@ -53,6 +53,9 @@ return table.freeze({
     -- The hooks of a plug-in the module cannot keep its guarantees without.
     REQUIRED_HOOKS = REQUIRED_HOOKS,
 
+    -- Between the store name of an instance other than the first and a record name, in the name of
+    -- a participant (design 36.4): "Worlds:world/ww-1". In no store name and no record name.
+    MEMBER_SEPARATOR = ":",
     -- A decision key is "<job id>.<n>": under the 50 characters of a key name.
     ID_SEPARATOR = ".",
 })

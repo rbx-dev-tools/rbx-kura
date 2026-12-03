@@ -19,13 +19,12 @@ local resolveInMemory = require("./resolveInMemory")
 local resolveParticipant = require("./resolveParticipant")
 
 local function runTransaction(state: TransactionTypes.State, run: TransactionTypes.Run)
-    local host = state.host
-    local services = host.services
+    local services = state.host.services
     local startedAt = services.clocks.clock()
     local want: TransactionTypes.DecisionState = "committed"
     local why: string? = nil
     for _, hold in run.holds do
-        if not prepareParticipant(state, hold) then
+        if not prepareParticipant(hold) then
             want, why = "aborted", "PrepareFailed"
             break
         end
@@ -51,20 +50,20 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
             if state.holds[hold.session.sessionId] == hold then
                 state.holds[hold.session.sessionId] = nil
             end
-        elseif isServing(state, hold.session) or host.isHeld(hold.session) then
+        elseif isServing(hold.member.host, hold.session) or hold.member.host.isHeld(hold.session) then
             -- A session whose release began is still resolved in memory while it is acquired:
             -- the release waits for the reservation (`awaitCollectable`), so its write carries
             -- the outcome and no record leaves this server prepared for a decided transaction.
             -- Nothing more is sent for it (`resolveParticipant`); a release that left before
             -- this is answered without writing, and the next owner resolves the record.
-            resolveInMemory(state, hold, decision)
+            resolveInMemory(hold, decision)
         elseif hold.phase == "prepared" then
             -- Its session ended: the next owner of the record resolves it.
             hold.phase, hold.decision = "decided", decision
         end
     end
     for _, hold in run.holds do
-        resolveParticipant(state, hold, decision)
+        resolveParticipant(hold, decision)
     end
     -- Counted once every write was tried, with no wait before the report: a participant whose
     -- own periodic save carried the resolution meanwhile is counted as well.
@@ -73,7 +72,7 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
     for _, hold in run.holds do
         local found = hold.found
         if found ~= nil then
-            table.insert(cleaned, hold.session.record)
+            table.insert(cleaned, hold.name)
         end
         if found == "applied" then
             applied += 1

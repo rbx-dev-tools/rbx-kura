@@ -30,7 +30,11 @@ local function releasing(): (ModuleBenchTypes.TransactionBench, KuraTypes.Sessio
     return bench, session
 end
 
-local function holdOn(session: KuraTypes.Session, phase: TransactionTypes.Phase): TransactionTypes.Hold
+local function holdOn(
+    member: TransactionTypes.Member,
+    session: KuraTypes.Session,
+    phase: TransactionTypes.Phase
+): TransactionTypes.Hold
     local prepared: TransactionTypes.Prepared = {
         id = "t1",
         participants = { session.record },
@@ -39,26 +43,26 @@ local function holdOn(session: KuraTypes.Session, phase: TransactionTypes.Phase)
         by = "a",
         at = 1,
     }
-    return { session = session, prepared = prepared, phase = phase }
+    return { member = member, name = session.record, session = session, prepared = prepared, phase = phase }
 end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a session that is releasing holds its record and no longer serves it", function(expect)
         local bench, session = releasing()
         expect.equal(bench.host.isHeld(session), true)
-        expect.equal(isServing(bench.state, session), false)
+        expect.equal(isServing(bench.state.host, session), false)
         bench.world.advance(5)
         expect.equal(bench.host.isHeld(session), false, "the release was sent again and landed")
-        expect.equal(isServing(bench.state, session), false)
-        expect.equal(isServing(bench.state, bench.load(USER)), true)
+        expect.equal(isServing(bench.state.host, session), false)
+        expect.equal(isServing(bench.state.host, bench.load(USER)), true)
     end)
 
     spec.test("a releasing session is asked for no prepare and no resolve", function(expect)
         local bench, session = releasing()
-        local hold = holdOn(session, "reserved")
+        local hold = holdOn(bench.state.members[1], session, "reserved")
         local prepared: boolean? = nil
         bench.host.services.tasks.spawn(function()
-            prepared = prepareParticipant(bench.state, hold)
+            prepared = prepareParticipant(hold)
         end)
         expect.equal(prepared, false)
         expect.equal(hold.phase, "reserved", "no write was asked for")
@@ -66,7 +70,7 @@ return function(spec: SpecTypes.Spec)
 
         hold.phase = "prepared"
         bench.host.services.tasks.spawn(function()
-            resolveParticipant(bench.state, hold, "aborted")
+            resolveParticipant(hold, "aborted")
         end)
         expect.equal(hold.phase, "prepared")
         expect.equal(readZone(bench.host.zone(session, TransactionFormat.ZONE)).resolve, nil)
@@ -77,7 +81,7 @@ return function(spec: SpecTypes.Spec)
         local run: TransactionTypes.Run = {
             id = "t1",
             participants = { session.record },
-            holds = { holdOn(session, "prepared") },
+            holds = { holdOn(bench.state.members[1], session, "prepared") },
             control = createPending("t1", bench.host.services.tasks.resume, bench.state.raise),
             reported = false,
             finished = false,

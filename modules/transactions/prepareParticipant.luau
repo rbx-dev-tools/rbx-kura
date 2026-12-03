@@ -8,13 +8,13 @@ local askWrite = require("./askWrite")
 local isServing = require("./isServing")
 local readZone = require("./readZone")
 
-local function prepareParticipant(state: TransactionTypes.State, hold: TransactionTypes.Hold): boolean
-    local host, session = state.host, hold.session
-    if not isServing(state, session) then
+local function prepareParticipant(hold: TransactionTypes.Hold): boolean
+    local host, session = hold.member.host, hold.session
+    if not isServing(host, session) then
         return false
     end
     hold.phase = "prepared"
-    askWrite(state, session, hold.prepared, nil)
+    askWrite(host, session, hold.prepared, nil)
     if host.saveAsync(session) ~= "Saved" then
         return false
     end

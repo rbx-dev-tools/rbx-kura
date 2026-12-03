@@ -429,6 +429,7 @@ member shared.Shared.readAsync :: (sharedId: string) -> Result<T>
 member shared.Shared.withPlayer :: <A, R>(operation: Operation<A, R, T>, player: PlayerSide<A>) -> ()
 member transactions.Config.abortSeconds :: number?
 member transactions.Config.decisions :: DecisionStore?
+member transactions.Config.instances :: {Kura.Store}?
 member transactions.Config.maxParticipants :: number?
 member transactions.Config.outcomesKept :: number?
 member transactions.Config.storeName :: string?
@@ -609,7 +610,9 @@ member Kura.Host.apply :: (session: Session, operation: string, args: unknown, c
 member Kura.Host.canMoveValue :: (session: Session) -> boolean
 member Kura.Host.checkTarget :: (id: unknown) -> string?
 member Kura.Host.closing :: () -> boolean
+member Kura.Host.declares :: (operation: string) -> boolean
 member Kura.Host.ended :: (listener: (session: Session) -> ()) -> Cleanup
+member Kura.Host.instanceName :: string
 member Kura.Host.isHeld :: (session: Session) -> boolean
 member Kura.Host.locate :: (record: string) -> NamingTypes.Name?
 member Kura.Host.log :: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> ()
