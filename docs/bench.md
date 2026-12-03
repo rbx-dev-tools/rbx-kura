@@ -996,7 +996,7 @@ completes only if the core wakes that thread through the engine. Everything else
 the simulation runs.
 
 - **No player is needed.** A role drives sessions by record id through the public API of the core
-  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayersAsync` is
+  (`loadAsync`, `update`, `saveAsync`, `releaseAsync`, `canMoveValue`, the signals). `bindPlayers` is
   not exercised.
 - **The tasks share nothing but the data stores and their clocks.** A role leaves a mark in a
   store of the run when a step is done, and the other waits for it with reads without the cache

@@ -55,7 +55,7 @@ return function(Kura: DocsTypes.Library, player: Player, receiptInfo: Receipts.R
     local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
     --- end piece
     --- piece players
-    Kura.bindPlayersAsync(store, { -- load on join, save on leave
+    Kura.bindPlayers(store, { -- load on join, save on leave
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

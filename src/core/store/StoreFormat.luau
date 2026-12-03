@@ -17,10 +17,10 @@ return table.freeze({
     -- The key of a store its host lives under (`attachHost`, `hostOf`): a table, so that no name of
     -- the game collides with it and no completion offers it.
     HOST_KEY = table.freeze({}),
-    -- How often `bindPlayersAsync` looks whether a reload of the library answered, before it loads a
+    -- How often `bindPlayers` looks whether a reload of the library answered, before it loads a
     -- player itself: a reload is one load, a few seconds at most.
     RELOAD_POLL_SECONDS = 1,
-    -- What `bindPlayersAsync` shows a player it sends away, when the game gives no messages.
+    -- What `bindPlayers` shows a player it sends away, when the game gives no messages.
     LOAD_FAILED_MESSAGE = "Your data could not be loaded. Please rejoin.",
     SESSION_LOST_MESSAGE = "You joined another server.",
 })

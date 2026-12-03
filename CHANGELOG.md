@@ -144,8 +144,9 @@ What changes for a game that uses the library. The requirements have their own c
 - **Every function that yields ends with `Async`**, as in Roblox, and no other does. Renamed with
   no alias:
   - core: `store.waitForLoad` and `forPlayer(player).waitForLoad` to `waitForLoadAsync`,
-    `bindPlayers` to `bindPlayersAsync`, `readPages` to `readPagesAsync`, `Pending.await` to
-    `awaitAsync`;
+    `readPages` to `readPagesAsync` (now in `Kura.internal`), `Pending.await` to `awaitAsync`.
+    `bindPlayers` keeps its name: it never yields (it was `bindPlayersAsync` for a while before
+    1.0);
   - for modules: `host.save` to `host.saveAsync`, and the `await` and `awaitFor` of a `Gate` to
     `awaitAsync` and `awaitForAsync`;
   - receipts: `process` and `processBound` to `processAsync` and `processBoundAsync`;
@@ -196,7 +197,7 @@ No alias and no compatibility path: no game ships yet.
   `TooMany` for markers). A grant a player gets once keeps a field of its slice, checked in `run`
   ([Once per player](docs/concepts/operations.md#once-per-player)).
 - **The manifest** (`kura.manifest`, `acknowledgedReset`, `store.checkManifestAsync`):
-  `bindPlayersAsync` no longer writes a fixed store at each start. A rename is a line of your code.
+  `bindPlayers` no longer writes a fixed store at each start. A rename is a line of your code.
   `erasurePatterns(storeNames)` and `generateErasureTemplates(storeNames, chosen?)` take the store
   names of players you used, instead of the manifest and the tester names.
 - **`testers`**, the per-player profile override, and the `.t<tester>` part of keys and stores.

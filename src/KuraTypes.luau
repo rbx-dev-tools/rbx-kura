@@ -296,7 +296,7 @@ export type Store = {
     saveAsync: (id: Id) -> SaveOutcome,
     loadAsync: (id: Id, cancelled: (() -> boolean)?, mode: LoadMode?) -> ResultOf<Session, LoadReason>,
     -- `reason` says why, for `released` and the `beforeSave` hooks (A30): "Released" when omitted,
-    -- "Left" for a player who left (as `bindPlayersAsync` does).
+    -- "Left" for a player who left (as `bindPlayers` does).
     releaseAsync: (session: Session, reason: GameReleaseReason?) -> SaveOutcome,
     -- Reads a record without taking it (A17): one read of the key, never a write, kept
     -- 30 seconds (`ViewFormat.SECONDS`) for every caller of this server. Yields, unless this server holds the record,
@@ -310,12 +310,12 @@ export type Store = {
     -- not happen the reason is a `TeleportRefusal`, and the player keeps a session here: the same
     -- one, or the record loaded again (`loaded` fires, `sessionOf` gives the new session).
     -- `cancelled` says that the player left meanwhile: nothing is loaded again for a player who
-    -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayersAsync` loads the record
+    -- is gone. On `TeleportInitFailed` for a player this call sent, `bindPlayers` loads the record
     -- again; a game that binds its players itself calls `loadAsync` there.
     teleportAsync: (id: Id, send: () -> (), cancelled: (() -> boolean)?) -> ResultOf<nil, TeleportRefusal>,
     -- Yields until this server holds the record of an id, and answers its session (A23), or why
     -- not: the reason its load was refused with, `Left` (its loader gave it up because the player
-    -- left, as `bindPlayersAsync` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
+    -- left, as `bindPlayers` does), `Timeout` once `maxSeconds` passed, `Closing`. Never polls.
     -- Without a time limit, it waits until a load of the id answers.
     waitForLoadAsync: (id: Id, maxSeconds: number?) -> ResultOf<Session, WaitReason>,
     -- The session this server holds for an id, nil when it holds none.

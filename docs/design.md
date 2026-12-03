@@ -296,7 +296,7 @@ export type Services = {
         warn: (message: string) -> (),
         count: (name: string, amount: number) -> (), -- counters for X3
     },
-    -- Only bindPlayersAsync uses it. Nothing in the core is keyed by a Player. Its optional
+    -- Only bindPlayers uses it. Nothing in the core is keyed by a Player. Its optional
     -- `teleportFailed` is TeleportService.TeleportInitFailed (E9).
     players: PlayersPort?,
     -- HttpService:JSONEncode. The size of a value is the length of its text (E7), so the size
@@ -324,7 +324,7 @@ hands the library `game`, `task`, `Instance`, `Enum` and `warn`. With no `servic
 `findRobloxEngine` answers. That file is the only one of `src/` that names a Roblox global, and
 `entryGraph.spec` fails on any other that reads `game`, `Instance`, `Enum`, `workspace` or
 `script` (a scan of the sources with their comments and strings blanked, `findGlobalReads`).
-`bindPlayersAsync(store, messages?)` takes the services of the instance (`Kura.internal.hostOf(store).services`), and
+`bindPlayers(store, messages?)` takes the services of the instance (`Kura.internal.hostOf(store).services`), and
 `sweepOutboxAsync` the engine's unless given others. Injection is kept for everything else: a spec
 passes a memory world's, a game that wants its own sinks passes
 `createRobloxServices({ fail = ..., log = ..., count = ... })`, a spec of the engine port passes a
@@ -1200,7 +1200,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 | `transact(id, steps)` on the store | `transactions.transact(steps)`, id made by the module | Transactions are a module; a game without trades does not load it. A caller-made id invites reuse; the id is on the `Pending` for the audit. |
 | `observe`, `changed`, `beforeSave` | kept, plus `signals`; `changed` and `beforeSave` on the slice's handle | The reviewer's shape had no way to hear `saved` with its outcome, `sessionLost` or `released`, which A5 lists. Signals follow the owner's convention (a signal, never a callback given at creation). |
 | nothing | `canMoveValue(id)` and `canMoveValueChanged` | The interface has to grey a shop out when value cannot move. KeepBlox keeps this confidence internal, which the game then cannot act on. |
-| nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayersAsync` does both for a game that wants the default. |
+| nothing | `loadAsync` returns a session, `releaseAsync` takes it | A release by key lets the handler of an old visit release a new one. `bindPlayers` does both for a game that wants the default. |
 | `Receipts.handle`, `Leaderboards.add`, `Switches.get` | `createReceipts(store, ...)` and so on | Modules are built on an instance, as plug-ins (11.1). The verbs are kept: `receipts.handle`, `switches.get`. |
 | `run: (T, A) -> (T?, R)` | kept as it is | |
 | `saveAsync(key) -> SaveOutcome` | kept | |
@@ -1561,7 +1561,7 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `recordOf(id)`, `locate(record)` | The name of a record between records, `"<kind>/<key>"`, and where it is stored. |
 | `sessionOf(record)` | The handle of the session this server holds on a record, from `loaded` until a release is asked for. |
 | `isHeld(session)` | Whether that very session still holds its record: from `resolveOnLoad` to its end. |
-| `reloading(id)` | Whether the library may be loading that id again by itself after a teleport that did not happen (E9), from the call to teleport until its reload answered: `bindPlayersAsync` waits for that reload instead of starting a second load, and tells it from a load of the game. |
+| `reloading(id)` | Whether the library may be loading that id again by itself after a teleport that did not happen (E9), from the call to teleport until its reload answered: `bindPlayers` waits for that reload instead of starting a second load, and tells it from a load of the game. |
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
 | `within(origin, run, settle)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. Answers the `Failure` of `run` (raised or yielded) and whether it changed the memory of a session, a slice or a zone (`setZone` counts: a gift in the outbox is a change). `settle` gets the same two answers, and no save of the instance takes its snapshot before it returned, even a save `run` started at once (`inbox.send` asks one): the purchase id `settle` records leaves in the same write as the grant (T5). |
@@ -2091,7 +2091,7 @@ parseName: (name: Name, context: Context?) -> (Context, string, Subject?)?
   because neither a new `storeName` (every player) nor `freshOnJoin` (every player of a place)
   isolates one account. `nameRecord` applies the override and `locateRecord` finds the record in
   its store. Not from the switches store: a name read live could change during a session.
-- **N5.** At start (`checkManifestAsync`, which `bindPlayersAsync` calls first) the instance reads the
+- **N5.** At start (`checkManifestAsync`, which `bindPlayers` calls first) the instance reads the
   key `manifest` of the fixed store `kura.manifest`: the store names the game has used, listed
   apart for Studio, the test world and live servers. A reset is a new `storeName`: a name that is
   not listed, when others are, is reported, and on a live server the start fails until
@@ -2330,7 +2330,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | A12 | `callGame`, `noYield` (20.3) | specs `callGame` and `yields` (each kind of game function); `lune run devchecks` for its cost |
 | A13 | one `Result`, the `Reason` union, `safeCall` (21) | to add: analysis of the matching fixture under both solvers; traceback spec |
 | E8 | `restartSessions`, the `restartScheduled` port (23.6) | spec `restartSessions`; `restartAnnounced`, `restartAnnouncedSlowStore`, invariant E8 (`checkRestart`); `serverCrash` for a close with no `BindToClose` |
-| E9 | `teleportAsync` (23.1), `bindPlayersAsync` for `TeleportInitFailed` | specs `teleportSession`, `teleportEdges`, `bindPlayersAsync`, `quickRejoin`; `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`, `quickRejoinEveryStep` |
+| E9 | `teleportAsync` (23.1), `bindPlayers` for `TeleportInitFailed` | specs `teleportSession`, `teleportEdges`, `bindPlayers`, `quickRejoin`; `teleportSaved`, `teleportSaveFailed`, `teleportSaveUnknown`, `teleportInitFailed`, `quickRejoinEveryStep` |
 | E10 | stored form reused at renewal (23.2) | to add: spec of zero serializer calls; `fullServerRenewals` |
 | E11 | `playerText` module (25) | to add: case `filterAbsentAuthor`; module specs |
 | E12 | `createGate` through `tasks.spawn`, `closeSessions` (23.3) | to add: spec on the fake engine; the core suite without `runApart` |
@@ -2948,30 +2948,30 @@ says which step stopped:
    teleport therefore keeps that one profile read-only until the service answers.
 
 The game learns of a record loaded again through `loaded`, and reads the new session with
-`sessionOf(id)`; `bindPlayersAsync` does so for the visit it follows. A release asked for while a
+`sessionOf(id)`; `bindPlayers` does so for the visit it follows. A release asked for while a
 teleport is not settled (the player leaves, a newer load of the same record starts, the server
 closes) takes the record like any release: the answer is `Releasing` or `Closing`, **`send` is
 not called even when the write that released the record was the teleport's own** (it is told
 by `releaseGate`, since both releases end with the same `Saved`), and nothing is loaded again
 after it. Nothing of value goes in `TeleportData`.
 
-Two edges need to know who is present, which only `bindPlayersAsync` does (a game with its own policy
+Two edges need to know who is present, which only `bindPlayers` does (a game with its own policy
 does the same from its own handlers):
 
 - **`TeleportInitFailed`.** The players port has `teleportFailed`, the event of
   `TeleportService` (its listener is given the player and the `TeleportResult`, by name). For a
-  player of a live visit who holds no session and has no load running, `bindPlayersAsync` loads the
+  player of a live visit who holds no session and has no load running, `bindPlayers` loads the
   record again, unless the result is `IsTeleporting`: an earlier teleport of the player is still
   under way, and the record stays released for its destination. A player who still holds a
   session keeps it.
 - **One load at a time.** The core counts the reloads it may run itself, from the call to
-  teleport until its reload answered (`host.reloading`). A load of `bindPlayersAsync` (an arrival, a
+  teleport until its reload answered (`host.reloading`). A load of `bindPlayers` (an arrival, a
   TeleportInitFailed) waits for such a reload and takes its session, so the two never cancel each
-  other, and a load of `bindPlayersAsync` that still answers `Cancelled` (another load took over)
+  other, and a load of `bindPlayers` that still answers `Cancelled` (another load took over)
   kicks nobody.
 - **A reload nobody waits for.** A player who leaves while the library loads their record again
   (after `SendFailed`, or after an unknown write that had landed) has no session to release yet,
-  and a game that gave no `cancelled` cannot stop that load. `bindPlayersAsync` remembers a visit that
+  and a game that gave no `cancelled` cannot stop that load. `bindPlayers` remembers a visit that
   ended with its session already over, for `LOAD_TIMEOUT_SECONDS`, and releases at once the
   session `loaded` announces for it when that load is the library's reload: a load the game
   makes itself meanwhile is left alone. Without this the record was renewed until the shutdown.
@@ -3656,7 +3656,7 @@ of what its record is: a slot or a member record goes through `loadSession`, the
 section 6 and the protocol of section 7 unchanged, with `userIds = { userId }` in its key info.
 What changes:
 
-- **Choosing at load.** `bindPlayersAsync` loads the profile, as today. The game then calls
+- **Choosing at load.** `bindPlayers` loads the profile, as today. The game then calls
   `loadAsync(idOf({ kind = "slot", userId, slot }))` when the player has chosen, and
   `releaseAsync` when the player leaves that slot. `loadAsync` of a slot or member record
   answers `NotLoaded` when this server does not hold the profile of its player, and `NotListed`
@@ -3880,7 +3880,7 @@ keys.
 
 `prepareLoad` already runs before write 1 on the value read by `refuseAcquire`, which is where an
 unknown migration refuses (10): the new refusal sits beside it, with the reason `UnknownKeys` and
-a `detail` that names the slice. Nothing is written, not even a release request. `bindPlayersAsync`
+a `detail` that names the slice. Nothing is written, not even a release request. `bindPlayers`
 sends the player away with its message for a failed load; the breaker of I4 counts it. A view
 (29.1) runs the same check.
 
@@ -4345,7 +4345,7 @@ slice declared after the seal raises, as a total declared after a load does toda
 **Where a failure surfaces.** In Studio and in tests, the seal raises, naming the step and the
 place it was declared (`site`, A15). On a live server the instance instead logs the error once
 and refuses every load and view with `MigrationFailed` before any read, so no record is read, no
-player gets a partial migration, and the breaker counts the refusals (I4); `bindPlayersAsync` reports
+player gets a partial migration, and the breaker counts the refusals (I4); `bindPlayers` reports
 it at the start. A game whose specs call `checkDeclarations` never reaches that point.
 
 The reasons of a load do not change: `NewerData`, `MigrationFailed`, `Corrupt`, `Yielded`.
@@ -4866,7 +4866,7 @@ before answering, so it never cancels the thread it runs on.
 
 **`Left`, and the loads that answer nothing.** A load that answers `Cancelled` was either given up
 by its caller, whose `cancelled()` answered true, or replaced by a newer load of the same record.
-The first is the player leaving: `bindPlayersAsync` gives up the load of a visit that ended, and
+The first is the player leaving: `bindPlayers` gives up the load of a visit that ended, and
 `loadAsync` documents `cancelled` as the player leaving, so the callers get `Left`, a new reason
 of the union (games that end their match with `exhaustiveMatch` add a case). The second answers
 nothing: the newer load will. `Held` answers nothing either: only the quiet load of a tool gets it,
@@ -4874,11 +4874,11 @@ and the player's own load may follow.
 
 **Why not watch the players port.** The port knows departures directly, and an earlier draft
 subscribed to it. The port is a single observer in the testing entry and is meant for
-`bindPlayersAsync` alone (`ServiceTypes.PlayersPort`), and a departure before the load starts is the
+`bindPlayers` alone (`ServiceTypes.PlayersPort`), and a departure before the load starts is the
 only case it would add. Without a time limit, a caller for a player who never comes waits until
 a load of that id answers; the documentation shows the call with a limit.
 
-**What it does not do.** It never starts a load: the game's loader (`bindPlayersAsync` or its own
+**What it does not do.** It never starts a load: the game's loader (`bindPlayers` or its own
 `loadAsync`) does. It does not follow a session after it answered: a session lost later is
 `sessionLost`.
 
@@ -5101,7 +5101,7 @@ The spec of the entry writes a counting store with them alone.
 
 ### 31.12 Players in the memory world (A8)
 
-The memory world gave services with no players port, so `bindPlayersAsync` raised there, and games
+The memory world gave services with no players port, so `bindPlayers` raised there, and games
 tested their loader by swapping modules at require time. The port the library's own specs
 drive, `createPlayersPort`, now comes with every server: `world.server(jobId)` carries it as
 `players`, and `world.players(jobId)` answers the stage that drives it: `join(userId)` and
@@ -5112,31 +5112,31 @@ thread of its own, as on the engine, so a release that waits never holds the spe
 player leave.
 
 **One stage per job id.** Specs call `server(jobId)` more than once for one server (the services
-of an instance, then the same server's services for `bindPlayersAsync`); each call gives the same
+of an instance, then the same server's services for `bindPlayers`); each call gives the same
 port, so the players of a server are one set whatever the number of calls, and
 `players(jobId)` raises for a job id the world never made. A spec that sets its own port on the
-services keeps it: nothing reads the world's port but `bindPlayersAsync`. The guide shows a game's
+services keeps it: nothing reads the world's port but `bindPlayers`. The guide shows a game's
 loader tested across two servers (`studio/players`).
 
 ### 31.13 A slice declared too late (A15)
 
 The seal of part 2 (30.6) already refused a slice declared after the first load or check, with a
-message that named neither what came first nor where. A slice declared after `bindPlayersAsync` was
+message that named neither what came first nor where. A slice declared after `bindPlayers` was
 worse: it passed while no player had come, and raised in the first server where one had, so
 the same build failed or not with the order of arrivals.
 
 **What seals.** The seal keeps what made it, `sealedBy`: the first load ("the first load, of
-1234567890 at Main.server.luau:30"), the first view, `bindPlayersAsync`, or `checkMigrations`, with
+1234567890 at Main.server.luau:30"), the first view, `bindPlayers`, or `checkMigrations`, with
 the game's line that called it (`callerSite`, looked up once, when nothing sealed them yet).
-`bindPlayersAsync` now seals first, through `host.sealDeclarations(what)`, before its manifest check
+`bindPlayers` now seals first, through `host.sealDeclarations(what)`, before its manifest check
 yields: a slice declared after it raises at once, whether or not a player came. A slice declared
-after the seal raises `late slice: "pets" at Pets.luau:4 is declared after bindPlayersAsync at
+after the seal raises `late slice: "pets" at Pets.luau:4 is declared after bindPlayers at
 Main.server.luau:12: declare every slice before it, since the moves between slices are checked
 then`. Nothing else changes: the seal was already the one place that refused it, and a game
-whose declarations cannot work together now fails at `bindPlayersAsync` in Studio, where it failed at
+whose declarations cannot work together now fails at `bindPlayers` in Studio, where it failed at
 the first arrival.
 
-**Why on the host.** `bindPlayersAsync` is built on the instance's public calls and its host, as a
+**Why on the host.** `bindPlayers` is built on the instance's public calls and its host, as a
 module is; a seal on the instance would be one more public call that only the loader needs.
 Totals and uniques declared late keep their own message, which already names the slice.
 
@@ -5176,7 +5176,7 @@ for `saveAsync`, so the guide annotates the local.
 not tell a player who left from a server that closed, and the last call of a `beforeSave` hook
 (31.8) had no reason at all, where ProfileStore's `OnLastSave` has one. The reason is now an
 `EndReason`, set on the session when its release is asked for, by the code that asks: `Left`
-(`bindPlayersAsync`, or the game), `Released` (the game, the default of `releaseAsync`, and the release
+(`bindPlayers`, or the game), `Released` (the game, the default of `releaseAsync`, and the release
 of a reset), `Shutdown` (`closeSessions`), `Teleported` (the write of `teleportSession`, before
 its state changes), `Requested` (a save that saw another server's request), `Replaced` (a newer
 load of the same record here), `Erased` (`eraseRecord`, for `eraseAsync` and the deletion of a
@@ -5414,7 +5414,7 @@ value. An isolated tester (N4) gets the copies of their override. A copy whose k
 
 **The signal.** `signals.corrupt` fires `(id, detail)` once per refused load, after the copy, for
 the game's monitoring: an alert on a rate, not a kick (the load already answered `Corrupt`, and
-`bindPlayersAsync` sends the player away as for any refusal). Counted as `records.corrupt`.
+`bindPlayers` sends the player away as for any refusal). Counted as `records.corrupt`.
 
 **The repair.** Three calls of the instance, in the recipe "Repair a corrupt record":
 `readQuarantineAsync(id)` reads the copy fresh (nil when there is none, `ReadFailed` when the read
@@ -6222,7 +6222,7 @@ The library holds any data, players, worlds, regions, indexes, not only players:
 A game requires the module `Kura` and builds a store with `Kura.createStore(config)`, which
 replaces `createPlayerData`; the public type is `Kura.Store`, beside `Kura.Slice<T>`,
 `Kura.Result<T>` and the others, and the docs name the instance `store`. Words about players stay
-where they are about players (`bindPlayersAsync`, `forPlayer`, user ids). Internal names follow
+where they are about players (`bindPlayers`, `forPlayer`, user ids). Internal names follow
 (`KuraTypes.luau`, `createStore.luau`, the bench adapters `kura*`, the log prefix `[kura]`). The
 site and the README are titled KuraStore. The repository name and its URLs are left for the
 coordinator, who renames the repository later.

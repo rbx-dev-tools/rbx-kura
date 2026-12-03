@@ -18,7 +18,7 @@ return function(spec: SpecTypes.Spec)
         -- Build 1: the slice before the rename.
         local old = Kura.createStore({ services = world.server("old"), storeName = "mygame" })
         local gold = old.slice<<Gold>>({ key = "inventory", default = { gold = 0 } })
-        Kura.bindPlayersAsync(old, MESSAGES)
+        Kura.bindPlayers(old, MESSAGES)
         local oldPlayers = world.players("old")
         oldPlayers.join(USER)
         gold.update(USER, function(data)
@@ -28,7 +28,7 @@ return function(spec: SpecTypes.Spec)
 
         -- Build 2 loads the player, runs the step, and saves the new format at once.
         local new = atOnceGame(world.server("new"))
-        Kura.bindPlayersAsync(new.store, MESSAGES)
+        Kura.bindPlayers(new.store, MESSAGES)
         local newPlayers = world.players("new")
         newPlayers.join(USER)
         expect.equal(new.store.read(USER, new.inventory), { coins = 7 })

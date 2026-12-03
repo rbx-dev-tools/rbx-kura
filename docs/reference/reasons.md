@@ -128,7 +128,7 @@ end
 | Reason | When | What the game does |
 |---|---|---|
 | `Cancelled` | The load was given up: its caller cancelled it (the player left), or a newer load of the record replaced it. | Ignore. |
-| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. From `waitForLoadAsync`: also its `maxSeconds` passed, and the load may still come. | Tell the player to rejoin; `bindPlayersAsync` does, with `loadFailed`. |
+| `Timeout` | The record was not obtained within 90 seconds: the data stores fail, or Studio has no access to them. From `waitForLoadAsync`: also its `maxSeconds` passed, and the load may still come. | Tell the player to rejoin; `bindPlayers` does, with `loadFailed`. |
 | `Corrupt` | The record, or a slice of it, cannot be read: a record of an older format, a stored form a data store refuses, one that does not decode, or one its validator refuses. The warning names the slice. | Operator: nothing was reset. |
 | `MissingField` | A stored slice lacks a field that its default has inside a nested table (`settings.audio.sfx`), the slice has no `reconcile`, and no migration step ran on it. Nothing is wrong with the record: nothing is written, no copy goes to quarantine and `signals.corrupt` does not fire. `detail` names the slice and the path (`settings: audio.sfx is missing`), and the warning gives the two fixes; in Studio and tests the same text is also raised once ([Migrations](../guides/migrations.md#a-field-inside-a-nested-table-reconcile)). | Fix: add `reconcile = true` to the slice, or a migration step that sets the field. |
 | `NewerData` | The record holds a slice at a serializer version or a migration version above the lists this build declares: a newer build wrote it. | Tell the player to rejoin, to land on an up-to-date server. |
@@ -149,7 +149,7 @@ end
 | `SaveUnknown` | That write may have landed. The data is read-only until the next write tells. | Ignore: the library settles it, then the session goes on or the record is loaded again. |
 | `NotOwned` | Another server took the record meanwhile. The session is over. | Ignore: the player is on that server, or `sessionLost` sends them away. |
 | `SendFailed` | Saved and released, then your `send` function raised (`detail` is its error). The record was loaded again here. | Tell the player the teleport failed. |
-| `ReloadFailed` | The same, and the record could not be loaded again: `sessionLost` fired. | Ignore: `bindPlayersAsync` sends the player away. |
+| `ReloadFailed` | The same, and the record could not be loaded again: `sessionLost` fired. | Ignore: `bindPlayers` sends the player away. |
 
 A teleport also answers `NotLoaded`, `Releasing`, `Closing` and `Busy`.
 

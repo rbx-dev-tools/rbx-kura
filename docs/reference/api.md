@@ -14,7 +14,7 @@ How to read the entries:
 | Call | Yields | What it is for |
 |---|---|---|
 | [`Kura.createStore(config)`](#kuracreatestore) | no | Create the store, once per game |
-| [`Kura.bindPlayersAsync(store, messages?)`](#kurabindplayersasync) | yes | Load players on join, save them on leave |
+| [`Kura.bindPlayers(store, messages?)`](#kurabindplayersasync) | yes | Load players on join, save them on leave |
 | [`store.slice(definition)`](#storeslice) | no | Declare a part of every player's data |
 | [`coins.operation(definition)`](#sliceoperation), [`coins.action(definition)`](#sliceaction) | no | Declare a named change |
 | [`store.retiredSlice(definition)`](#storeretiredslice) | no | Keep a removed slice readable by a migration |
@@ -73,17 +73,17 @@ local store = Kura.createStore({ storeName = "mygame" }) -- one per game, in a s
 - An unknown name in the config raises, with the names that exist, so a typo never keeps a default silently.
 - On Roblox the store finds the engine itself. In a Lune spec, pass the services of a memory world (see [Testing](#testing)).
 
-### `Kura.bindPlayersAsync`
+### `Kura.bindPlayers`
 
 ```lua
-Kura.bindPlayersAsync(store: Kura.Store, messages: { loadFailed: string?, sessionLost: string? }?)
+Kura.bindPlayers(store: Kura.Store, messages: { loadFailed: string?, sessionLost: string? }?)
 ```
 
 Loads each player who joins, saves and releases them when they leave, and kicks a player whose load failed or whose session was lost, with your message (a default text when absent).
 
 <!-- example: reference/apiKura.bindPlayers -->
 ```luau
-Kura.bindPlayersAsync(store, { -- load on join, save and release on leave
+Kura.bindPlayers(store, { -- load on join, save and release on leave
     loadFailed = "Your data could not be loaded. Please rejoin.", -- the kick messages
     sessionLost = "You joined another server.",
 })
@@ -304,11 +304,11 @@ Only for a [format change rolled out in two steps](../guides/deploying-a-format-
 store.loadAsync(id: Kura.Id, cancelled: (() -> boolean)?, mode: Kura.LoadMode?): Kura.ResultOf<Kura.Session, Kura.LoadReason>
 ```
 
-Loads a record and holds it for this server: its session. [`bindPlayersAsync`](#kurabindplayersasync) calls it for each player who joins.
+Loads a record and holds it for this server: its session. [`bindPlayers`](#kurabindplayersasync) calls it for each player who joins.
 
 <!-- example: reference/apiUse.loadAsync -->
 ```luau
-local loaded = store.loadAsync(userId) -- what bindPlayersAsync does when a player joins
+local loaded = store.loadAsync(userId) -- what bindPlayers does when a player joins
 if not loaded.ok then
     print("not loaded:", loaded.reason) -- "Held", "NewerData", "Corrupt"...
 end
@@ -427,7 +427,7 @@ What each outcome means: [Saves](../concepts/sessions.md#saves).
 store.releaseAsync(session: Kura.Session, reason: ("Left" | "Released")?): Kura.SaveOutcome
 ```
 
-Saves and lets go of a session, so another server can load the record. [`bindPlayersAsync`](#kurabindplayersasync) calls it when a player leaves.
+Saves and lets go of a session, so another server can load the record. [`bindPlayers`](#kurabindplayersasync) calls it when a player leaves.
 
 <!-- example: reference/apiUse.releaseAsync -->
 ```luau
@@ -1247,7 +1247,7 @@ world.failNext("UpdateAsync", store.nameOf(userId).key, "after") -- the next sav
 local outcome = store.saveAsync(userId) -- "Unknown"
 ```
 
-A world gives `server(jobId)`, `players(jobId)` (players who join and leave, for `bindPlayersAsync`), `advance(seconds)`, `failNext(op, key, when)`, `setOutage`, `stop`, `freeze`, `thaw`, `close`, `announceRestart`, `put`, `stored`, and what the servers reported: `warnings`, `failures`, `counts`, `logs`.
+A world gives `server(jobId)`, `players(jobId)` (players who join and leave, for `bindPlayers`), `advance(seconds)`, `failNext(op, key, when)`, `setOutage`, `stop`, `freeze`, `thaw`, `close`, `announceRestart`, `put`, `stored`, and what the servers reported: `warnings`, `failures`, `counts`, `logs`.
 
 ### `Testing.checkDeclarations`
 

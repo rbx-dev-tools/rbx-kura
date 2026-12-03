@@ -59,7 +59,7 @@ negative ids, accepted in the `studio` environment only
 
 | Part | What it gives | Proof |
 |---|---|---|
-| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayersAsync`, `teleportAsync`, signals, the options and the closed set of reasons; game code that yields is refused and its thread closed | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter kura`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
+| Core, session mode | slices, named operations, `read` / `update` / `apply` / `applyAll`, sessions with the handover between servers, `bindPlayers`, `teleportAsync`, signals, the options and the closed set of reasons; game code that yields is refused and its thread closed | specs next to each file; the fault-injection bench (`lune run bench -- sweep --adapter kura`, [`docs/bench.md`](docs/bench.md)); the core suite on live servers through Open Cloud |
 | Typed API | `data` typed with no annotation and completion on every value, under both Luau solvers | `lune run completion` (luau-lsp as a language server) |
 | Receipts | developer products: a purchase never lost, never granted twice; a grant that yields or raises is refused | specs and seeded stories on the core |
 | Gifts (the inbox) | value from one record to another, delivered exactly once | specs and scenarios on the core ([`docs/transfers.md`](docs/transfers.md)) |

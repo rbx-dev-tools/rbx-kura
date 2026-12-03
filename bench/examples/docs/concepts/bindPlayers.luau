@@ -10,7 +10,7 @@ return function(Kura: TutorialTypes.Library)
 
     -- A player joins: their data is loaded and this server holds it.
     -- A player leaves: their data is saved one last time and let go.
-    Kura.bindPlayersAsync(store, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.", -- shown if the load fails
         sessionLost = "You joined another server.", -- shown if another server takes the player
     })

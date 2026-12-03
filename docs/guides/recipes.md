@@ -540,7 +540,7 @@ if not result.ok then
 end
 ```
 
-The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayersAsync` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
+The record is saved and released in one write, and your function runs only once that write is confirmed. When the teleport does not happen the player keeps a session here: the same one, or the record loaded again (`bindPlayers` follows it, and loads the record again on `TeleportService.TeleportInitFailed`). `Busy` means a transaction of the player (a trade) was still undecided after a few seconds: nothing was written, try again. Nothing of value goes in `TeleportData`.
 
 **A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.
 

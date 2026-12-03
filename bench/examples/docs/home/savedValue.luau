@@ -17,7 +17,7 @@ return function(Kura: TutorialTypes.Library, player: { UserId: number })
         end,
     })
 
-    store.loadAsync(player.UserId) -- in a game, `bindPlayersAsync` loads each player who joins
+    store.loadAsync(player.UserId) -- in a game, `bindPlayers` loads each player who joins
     local result = store.apply(player.UserId, earn, 10) -- { ok = true, data = { balance = 10 } }
     --- end
     return store, coins, result

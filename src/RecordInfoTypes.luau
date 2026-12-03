@@ -20,7 +20,7 @@ export type RecordState = "None" | "Loading" | "Held" | "Teleporting" | "Releasi
 -- is taken, while the plug-ins resolve it before `loaded`.
 export type LoadPhase = "Reading" | "Waiting" | "Resolving"
 -- Why a session ends on this server (A30, design 32.1), told by `released` and by the last call
--- of the `beforeSave` hooks: "Left", the player left (`bindPlayersAsync`, or a game's
+-- of the `beforeSave` hooks: "Left", the player left (`bindPlayers`, or a game's
 -- `releaseAsync(session, "Left")`); "Released", the game released it; "Shutdown"; "Teleported",
 -- the write of a teleport released it; "Requested", another server asked for it; "Replaced", a
 -- newer load of the same record on this server; "Erased", by `eraseAsync` or the deletion of a

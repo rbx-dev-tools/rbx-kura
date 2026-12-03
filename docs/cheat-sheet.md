@@ -20,7 +20,7 @@ local add = coins.operation({
     end,
 })
 
-Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+Kura.bindPlayers(store) -- loads each player who joins, saves when they leave
 coins.observe(function(userId, balance) -- each loaded player, then each change
     local player = Players:GetPlayerByUserId(userId)
     local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
@@ -100,7 +100,7 @@ local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = 
 
 <!-- example: cheatsheet/calls.players -->
 ```luau
-Kura.bindPlayersAsync(store, { -- load on join, save on leave
+Kura.bindPlayers(store, { -- load on join, save on leave
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })

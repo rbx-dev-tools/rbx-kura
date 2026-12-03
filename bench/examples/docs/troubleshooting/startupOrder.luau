@@ -13,7 +13,7 @@ return function(services: Kura.Services)
     local shared = declareCoins(store)
     -- 2. Only then load players. Without this line (or your own `loadAsync`), every call answers
     --    "NotLoaded" and `read` answers nil.
-    Kura.bindPlayersAsync(store, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

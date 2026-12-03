@@ -112,7 +112,7 @@ Two facts hold everywhere on this page:
 
 ### 1. A player joins
 
-With `bindPlayersAsync`, the library loads each player who arrives. A game with its own policy calls `loadAsync(userId)` itself; the steps are the same.
+With `bindPlayers`, the library loads each player who arrives. A game with its own policy calls `loadAsync(userId)` itself; the steps are the same.
 
 ```mermaid
 %%{init: {"sequence": {"wrap": true, "messageAlign": "left", "width": 180, "actorMargin": 110, "noteMargin": 14, "messageMargin": 40}}}%%
@@ -137,7 +137,7 @@ sequenceDiagram
 
 **What happens.** The library reads the key without the cache, then sends write 1. Write 1 only changes the header of the record (who owns it, and since which session); the migrated, filled and validated data stays in memory and reaches the key with the first save, so a load can never put a default over existing data. When another server holds the record, write 1 writes a release request instead, and the library polls the key until the record is free, or until the holder stayed still long enough to be taken over ([Changing server](sessions.md#changing-server)). A load gives up after 90 seconds.
 
-The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default`, already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayersAsync` sends the player away with your `loadFailed` message.
+The migrations and the validators run inside the transform, and the transform may run more than once for one load: that is why they must be pure. A slice the record never had starts from its `default`, already at the last version of its lists. A slice the record never had but that receives a move starts just before that move instead, so it still gets what moves into it. A slice that does not decode, does not validate, or whose migration fails refuses the whole load (`Corrupt`, `MigrationFailed`, `NewerData`, `Erased`, `Yielded`): nothing is reset, and `bindPlayers` sends the player away with your `loadFailed` message.
 
 Then the values are deep-frozen, the session's periodic save is armed, and each module resolves the load (a gift waiting in the inbox, a trade left undecided). Only after all of that does your game see the session: `read` answers, `loaded` fires, `canMoveValueChanged` says value can move, and your `observe` binders run, in that order.
 
@@ -224,7 +224,7 @@ A session sends one write at a time: a save asked while another is on its way is
 
 **What happens.** The hooks of `store.beforeSave(hook)` run first, `hook(id, last)` for the record about to be saved, while its session is held: what one changes goes through `apply`, `update` or `applyAll` like any change, fires `changed`, and is in this save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), where the hooks run once, when the release is asked for, before the data becomes read-only. Then the `beforeSave` collectors of the slices run, so a feature that keeps state outside the slice (ammunition on an instance) hands it over; a value a collector returns is checked like any write and fires `changed`, with no operation. The snapshot is taken when the call leaves: every change made before that goes out in this save. The transform is pure and the service may run it several times. It writes only if this session still owns the record and if this revision is newer than the last one stored, so a late copy of an old save never puts older data back. Zones of modules this server does not run are carried through unchanged ([Modules](modules.md)).
 
-`NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayersAsync` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
+`NotOwned` means another server took the record: the session ends and `sessionLost` fires (`bindPlayers` sends the player away). `Failed` and `Unknown` keep the session, retry with back-off, and stop value moving until a save lands; a later write settles an `Unknown` and fires `saveResolved`. A save that finds a release request from another server stops value moving and releases the record (section 4, with the reason `Requested`).
 
 | | Your game code may | Your game code may not |
 |---|---|---|
@@ -356,7 +356,7 @@ When the teleport does not happen, the answer says why. In most cases the player
 - `Releasing`: the player left meanwhile, or another release took the record. The player is not sent.
 - `NotOwned`, `ReloadFailed`: another server took the record, or the record could not be loaded again after `send` raised. The session is over, and `sessionLost` tells it.
 
-`bindPlayersAsync` also listens to `TeleportInitFailed`: a player who was sent but never left gets their record loaded again.
+`bindPlayers` also listens to `TeleportInitFailed`: a player who was sent but never left gets their record loaded again.
 
 | | Your game code may | Your game code may not |
 |---|---|---|

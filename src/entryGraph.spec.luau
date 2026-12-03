@@ -73,7 +73,7 @@ return function(spec: SpecTypes.Spec)
         local given: { [string]: unknown } = {
             createStore = Kura.createStore,
             createRobloxServices = Kura.createRobloxServices,
-            bindPlayersAsync = Kura.bindPlayersAsync,
+            bindPlayers = Kura.bindPlayers,
             perItem = Kura.perItem,
             containsBuffer = Kura.containsBuffer,
             erasurePatterns = Kura.erasurePatterns,

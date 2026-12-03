@@ -1,5 +1,5 @@
 -- The small game the Studio scenarios play: one instance of the library over the ports of the
--- real engine, bound to the players with the library's own `bindPlayersAsync`, with a coins slice of
+-- real engine, bound to the players with the library's own `bindPlayers`, with a coins slice of
 -- value and a profile slice that holds a server-only secret. Coins are shown to every client in
 -- the leaderstats, the profile never is.
 --
@@ -11,7 +11,7 @@ local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local StudioFormat = require("./StudioFormat")
 local StudioTypes = require("./StudioTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
-local bindPlayersAsync = require("../../src/core/store/bindPlayers")
+local bindPlayers = require("../../src/core/store/bindPlayers")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createStore = require("../../src/core/store/createStore")
 
@@ -147,7 +147,7 @@ local function createTestGame(engine: StudioTypes.Engine, runId: string): Studio
             engine.publish(id, "Coins", new.balance)
         end
     end)
-    bindPlayersAsync(store, {
+    bindPlayers(store, {
         loadFailed = "Your data could not be loaded.",
         sessionLost = "You joined another server.",
     })

@@ -21,7 +21,7 @@ return function(store: Kura.Store, player: Player, otherId: number, TeleportServ
     local answers: { [string]: unknown } = {}
     --- page
     --- piece loadAsync
-    local loaded = store.loadAsync(userId) -- what bindPlayersAsync does when a player joins
+    local loaded = store.loadAsync(userId) -- what bindPlayers does when a player joins
     if not loaded.ok then
         print("not loaded:", loaded.reason) -- "Held", "NewerData", "Corrupt"...
     end

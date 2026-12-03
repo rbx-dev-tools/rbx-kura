@@ -295,7 +295,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 end,
             },
             json = json,
-            -- Players a spec makes join and leave (`players(jobId)`), for `bindPlayersAsync`.
+            -- Players a spec makes join and leave (`players(jobId)`), for `bindPlayers`.
             players = stage.port,
         }
     end

@@ -41,7 +41,7 @@ return function(Kura: DocsTypes.Library)
     })
     --- end piece
     --- piece bindPlayers
-    Kura.bindPlayersAsync(store, { -- load on join, save and release on leave
+    Kura.bindPlayers(store, { -- load on join, save and release on leave
         loadFailed = "Your data could not be loaded. Please rejoin.", -- the kick messages
         sessionLost = "You joined another server.",
     })

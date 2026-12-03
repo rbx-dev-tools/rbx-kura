@@ -4,7 +4,7 @@ local SpecTypes = require("../../../bench/spec/SpecTypes")
 local StoreTypes = require("./StoreTypes")
 local TestingTypes = require("../../testing/TestingTypes")
 local asTable = require("../../libraries/asTable")
-local bindPlayersAsync = require("./bindPlayers")
+local bindPlayers = require("./bindPlayers")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createPlayersPort = require("../../testing/createPlayersPort")
@@ -27,10 +27,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player who arrives is loaded, and released when they leave", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         players.join(USER_ID)
         expect.equal(game.balance(USER_ID), 0, "loaded")
@@ -42,30 +42,28 @@ return function(spec: SpecTypes.Spec)
         expect.equal(players.kicks, {})
     end)
 
-    spec.test("a slice declared after bindPlayersAsync raises as late, naming bindPlayersAsync", function(expect)
+    spec.test("a slice declared after bindPlayers raises as late, naming bindPlayers", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         services.players = createPlayersPort(services.tasks.spawn).port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
         local message = expect.fails(function()
             game.store.slice({ key = "late", default = { level = 1 } })
         end, "no player came yet, and the slice is late all the same")
         -- The line is the game's first frame outside the library: here, the spec runner's.
-        local found = string.find(
-            message,
-            '^late slice: "late" at .+ is declared after bindPlayersAsync at .+: declare every slice'
-        )
+        local found =
+            string.find(message, '^late slice: "late" at .+ is declared after bindPlayers at .+: declare every slice')
         expect.truthy(found ~= nil, message)
     end)
 
     spec.test("a visit follows the session loaded again after a teleport that did not happen", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         players.join(USER_ID)
         game.store.apply(USER_ID, game.earn, 5)
@@ -98,10 +96,10 @@ return function(spec: SpecTypes.Spec)
                 end
             end)
             local game = createCoinsGame(world, "job-a")
-            local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+            local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
             local players = createPlayersPort(services.tasks.spawn)
             services.players = players.port
-            bindPlayersAsync(game.store, MESSAGES)
+            bindPlayers(game.store, MESSAGES)
             leave = function()
                 players.leave(USER_ID)
             end
@@ -132,10 +130,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a session the game loads for an absent player is left alone", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         expect.truthy(game.store.loadAsync(USER_ID).ok)
         world.advance(30)
@@ -146,10 +144,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("TeleportInitFailed loads the record again for the visit of a player who was sent", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
         local loads = 0
         game.store.signals.loaded.connect(function()
             loads += 1
@@ -181,10 +179,10 @@ return function(spec: SpecTypes.Spec)
     spec.test("a player whose load fails is sent away, and nothing is written", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "job-a")
-        local services = hostOf(game.store).services -- the instance's: what bindPlayersAsync reads
+        local services = hostOf(game.store).services -- the instance's: what bindPlayers reads
         local players = createPlayersPort(services.tasks.spawn)
         services.players = players.port
-        bindPlayersAsync(game.store, MESSAGES)
+        bindPlayers(game.store, MESSAGES)
 
         world.put("spec", "u1234567890", { format = 99 })
         players.join(USER_ID)

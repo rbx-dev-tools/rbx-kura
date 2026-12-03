@@ -20,7 +20,7 @@ local NamingTypes = require("@self/core/naming/NamingTypes")
 local RecordTypes = require("@self/core/record/RecordTypes")
 local ServiceTypes = require("@self/core/services/ServiceTypes")
 local TestingTypes = require("@self/testing/TestingTypes")
-local bindPlayersAsync = require("@self/core/store/bindPlayers")
+local bindPlayers = require("@self/core/store/bindPlayers")
 local buildName = require("@self/core/naming/buildName")
 local callGame = require("@self/libraries/callGame")
 local containsBuffer = require("@self/libraries/containsBuffer")
@@ -159,7 +159,7 @@ return {
     -- The services over the engine with the game's own sinks, for `services` in the options:
     -- `createRobloxServices({ count = ..., fail = ..., log = ... })`.
     createRobloxServices = createRobloxServices,
-    bindPlayersAsync = bindPlayersAsync,
+    bindPlayers = bindPlayers,
     buildName = buildName,
     parseName = parseName,
     -- The key patterns to declare for Roblox's automatic erasure, from the store names used (N6).

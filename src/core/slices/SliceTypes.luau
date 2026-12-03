@@ -141,7 +141,7 @@ export type Registry = {
     -- Set once, at the first load or check (`sealDeclarations`); no slice is declared after it.
     seal: Seal?,
     -- What sealed the declarations, for the error of a slice declared later (A15): "the first
-    -- load, of 1234567890 at Main.server:12", "bindPlayersAsync at Main.server:9", "checkMigrations".
+    -- load, of 1234567890 at Main.server:12", "bindPlayers at Main.server:9", "checkMigrations".
     sealedBy: string?,
     -- The kind of each valuable name any slice declares (design 35.7): a name adds up across
     -- slices, so it has one kind in the whole registry. Nil until a slice declares one.

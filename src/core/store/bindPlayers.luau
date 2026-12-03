@@ -36,19 +36,19 @@ local teleportKeepsPlayer = require("./teleportKeepsPlayer")
 
 type Visit = StoreTypes.Visit
 
-local function bindPlayersAsync(store: KuraTypes.Store, given: StoreTypes.PlayerMessages?): KuraTypes.Cleanup
+local function bindPlayers(store: KuraTypes.Store, given: StoreTypes.PlayerMessages?): KuraTypes.Cleanup
     -- The services the instance was made with (`createStore`).
     local services: ServiceTypes.Services = hostOf(store).services
     local messages: StoreTypes.PlayerMessages = given
         or { loadFailed = StoreFormat.LOAD_FAILED_MESSAGE, sessionLost = StoreFormat.SESSION_LOST_MESSAGE }
     local players = services.players
     if players == nil then
-        error("bindPlayersAsync needs the players port of the services", 0)
+        error("bindPlayers needs the players port of the services", 0)
     end
     local host = hostOf(store)
     -- From here every slice is declared: one declared later raises, naming this call (A15), whether
     -- or not a player came yet. A game whose declarations cannot work together fails here in Studio.
-    host.sealDeclarations("bindPlayersAsync")
+    host.sealDeclarations("bindPlayers")
     local stopLost = store.signals.sessionLost.connect(function(id: KuraTypes.Id)
         if type(id) == "number" then
             players.kick(id, messages.sessionLost)
@@ -188,4 +188,4 @@ local function bindPlayersAsync(store: KuraTypes.Store, given: StoreTypes.Player
     end
 end
 
-return bindPlayersAsync
+return bindPlayers

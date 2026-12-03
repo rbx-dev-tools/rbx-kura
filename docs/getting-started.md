@@ -37,7 +37,7 @@ local earn = coins.operation({
     end,
 })
 
-Kura.bindPlayersAsync(store, {
+Kura.bindPlayers(store, {
     loadFailed = "Your data could not be loaded. Please rejoin.",
     sessionLost = "You joined another server.",
 })
@@ -86,13 +86,13 @@ Each minute, `store.apply(player.UserId, earn, 10)` answers `{ ok = true, data =
 - **`createStore`** creates the store of your game. `storeName` is the name of its data store, used as is. A new name starts every player from empty data: that is how you reset everything before release.
 - **A slice** is one part of a player's data, owned by one feature: here the coins. It has a key and a default. A new player starts with the default, `{ balance = 0 }`. A slice holds numbers, strings, booleans and tables of them; for a `Vector3` or another Roblox type, see [Saving Roblox types](guides/roblox-serializers.md).
 - **An operation** is a named change of a slice. Its `run` function gets a copy of the current data, changes it and returns it. Change that table, never build a new one: a field you add to the default later would be missing from it, and the call would answer `Invalid`. It must not wait, and it must not read anything but its arguments: the library may run it twice to check it. `store.apply(player.UserId, earn, 10)` runs it on one player, at once, in memory; the library saves a few seconds later. [Slices and operations](concepts/operations.md) shows both in detail.
-- **`bindPlayersAsync`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, no other server can change it. If the data cannot be loaded, or another server takes the player over, the player is sent away with the message you gave.
+- **`bindPlayers`** loads the data of each player who joins and saves it when they leave. While a server holds a player's data, no other server can change it. If the data cannot be loaded, or another server takes the player over, the player is sent away with the message you gave.
 - **`coins.observe`** calls your function with the coins of every player loaded, at once, then after every change. The leaderboard is built the first time and updated after that; Roblox removes it with the `Player`.
 - **When the server shuts down**, the library saves every player. There is nothing to write.
 
 ## 3. An inventory and a shop
 
-Add an inventory and two operations after `earn`, before `bindPlayersAsync`. Every slice and every operation must exist before the first player is loaded.
+Add an inventory and two operations after `earn`, before `bindPlayers`. Every slice and every operation must exist before the first player is loaded.
 
 <!-- example: tutorial/shop.shop -->
 ```luau
@@ -178,7 +178,7 @@ Create a developer product in the Creator Hub and note its id. The **receipts** 
 local receipts = Receipts.create(store)
 ```
 
-Tell it which operation a product runs, and with what. With the other declarations, before `bindPlayersAsync`:
+Tell it which operation a product runs, and with what. With the other declarations, before `bindPlayers`:
 
 <!-- example: tutorial/robux.product -->
 ```luau
@@ -188,7 +188,7 @@ receipts.handle(COINS_PRODUCT, earn, function()
 end)
 ```
 
-Give Roblox the function that processes purchases. Add `local MarketplaceService = game:GetService("MarketplaceService")` at the top, and this after `bindPlayersAsync`:
+Give Roblox the function that processes purchases. Add `local MarketplaceService = game:GetService("MarketplaceService")` at the top, and this after `bindPlayers`:
 
 <!-- example: tutorial/robux.process -->
 ```luau
@@ -256,7 +256,7 @@ The **inbox** module carries the gift. Add `local Inbox = require(ServerStorage.
 local inbox = Inbox.create(store)
 ```
 
-A gift is two operations: one takes the coins from the sender, the other gives them to the receiver, and both get the same arguments. You have them already: `spend` takes, `earn` gives. Add this before `bindPlayersAsync`:
+A gift is two operations: one takes the coins from the sender, the other gives them to the receiver, and both get the same arguments. You have them already: `spend` takes, `earn` gives. Add this before `bindPlayers`:
 
 <!-- example: tutorial/gifts.transfer -->
 ```luau
@@ -370,7 +370,7 @@ Every reason is listed with what to do in [Reasons](reference/reasons.md).
 
 ## 7. A setting
 
-Not everything is value. A setting, such as music on or off, has no `valuables` and is changed with a plain `update` instead of an operation. Add the slice with the others, before `bindPlayersAsync`:
+Not everything is value. A setting, such as music on or off, has no `valuables` and is changed with a plain `update` instead of an operation. Add the slice with the others, before `bindPlayers`:
 
 <!-- example: tutorial/settings.slice -->
 ```luau
@@ -473,7 +473,7 @@ Every step put together, as the tests of the library run it:
 
     local settings = store.slice({ key = "settings", default = { music = true } })
 
-    Kura.bindPlayersAsync(store, {
+    Kura.bindPlayers(store, {
         loadFailed = "Your data could not be loaded. Please rejoin.",
         sessionLost = "You joined another server.",
     })

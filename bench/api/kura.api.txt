@@ -589,7 +589,7 @@ type transactions.Outcome :: "applied" | "aborted"
 type transactions.SweepReport :: table
 type transactions.SweepResult :: "removed" | "left" | "absent"
 type transactions.Transactions :: table
-value Kura.bindPlayersAsync :: bindPlayersAsync
+value Kura.bindPlayers :: bindPlayers
 value Kura.buildName :: buildName
 value Kura.callGame :: callGame
 value Kura.containsBuffer :: containsBuffer

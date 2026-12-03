@@ -84,7 +84,7 @@ export type Server = {
     restartScheduled: ((announced: (restartAt: number) -> ()) -> ())?,
 }
 
--- Only bindPlayersAsync uses it. Nothing in the core is keyed by a Player.
+-- Only bindPlayers uses it. Nothing in the core is keyed by a Player.
 export type PlayersPort = {
     -- Calls `joined` for each player present and each arrival. `left` registers what to call when
     -- that visit ends. Returns the function that stops observing.
