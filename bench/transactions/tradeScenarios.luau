@@ -1,6 +1,9 @@
 -- Every transaction scenario, in the order the sweep runs them and the documentation lists them.
 local TradeTypes = require("./TradeTypes")
 local absentParticipant = require("./stories/absentParticipant")
+local createChestStory = require("./stories/createChestStory")
+local createCreationStory = require("./stories/createCreationStory")
+local createGroundStory = require("./stories/createGroundStory")
 local creditDuringPending = require("./stories/creditDuringPending")
 local decisionStoreDown = require("./stories/decisionStoreDown")
 local frozenCoordinator = require("./stories/frozenCoordinator")
@@ -22,6 +25,12 @@ local tradeScenarios: { TradeTypes.Scenario } = {
     creditDuringPending,
     decisionStoreDown,
     tradeSoup,
+    createCreationStory(false),
+    createCreationStory(true),
+    createChestStory(false),
+    createChestStory(true),
+    createGroundStory(false),
+    createGroundStory(true),
 }
 
 return tradeScenarios

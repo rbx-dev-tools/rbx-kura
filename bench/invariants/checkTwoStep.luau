@@ -12,6 +12,10 @@
 --   the newest pair off leaves the servers one poll of the rollout key to see it: writes within
 --   `ROLLOUT_BOUND_SECONDS` of it are not judged. After that bound, a record a server of the newer
 --   build writes again is readable by the older build.
+-- - A write that leaves the record's pair and data as the write before it left them stores no pair:
+--   the lock write of a load never changes the data (design 6.1), so a record left in the newer pair
+--   across a rollback is written back as it was until the first save encodes it again
+--   (`twoStepRollout` seed 2 on kura-renew20, a player away from before the rollback to after it).
 --
 -- That a record the older build refused stays as it was is judged for every refusal by
 -- `checkRefusedLoads` (no write of that server changes it) and `checkSchema` (no server writes over
@@ -47,6 +51,8 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
     -- went down (a rollback).
     local rose = false
     local loweredAt: number? = nil
+    -- The pair and the data each key held after its last write.
+    local held: { [string]: { pair: Pair?, dataText: string } } = {}
 
     local function violate(rule: string, t: number, server: string?, user: number?, detail: string)
         table.insert(
@@ -94,9 +100,15 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
         local commit = facts.commitAt[event.seq]
         local limit = newest
         local stored = if commit ~= nil then commit.stored.pair else nil
+        local before = if commit ~= nil then held[commit.key] else nil
         if commit ~= nil and limit ~= nil and stored ~= nil and commit.server ~= SimFormat.TOOLS_OWNER then
             local settled = loweredAt == nil or commit.t >= loweredAt + InvariantFormat.ROLLOUT_BOUND_SECONDS
-            if settled and above(stored, limit) then
+            local kept = before ~= nil
+                and before.dataText == commit.dataText
+                and before.pair ~= nil
+                and before.pair.serializer == stored.serializer
+                and before.pair.version == stored.version
+            if settled and not kept and above(stored, limit) then
                 violate(
                     "a save wrote a pair above the newest one switched on",
                     commit.t,
@@ -105,6 +117,9 @@ local checkTwoStep: InvariantTypes.Check = function(facts, report)
                     `stored serializer{stored.serializer}.v{stored.version}, newest on serializer{limit.serializer}.v{limit.version}`
                 )
             end
+        end
+        if commit ~= nil then
+            held[commit.key] = { pair = stored, dataText = commit.dataText }
         end
     end
 end

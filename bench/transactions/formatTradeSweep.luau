@@ -48,14 +48,14 @@ local function formatTradeSweep(summaries: { TradeTypes.Summary }, host: string)
         end
     end
     table.insert(lines, "")
-    table.insert(lines, "Counters of the module, over all seeds of the runs with `ours`:")
+    table.insert(lines, "Counters of the module and worlds created, over all seeds of the runs with `ours`:")
     table.insert(lines, "")
     local counters: { [string]: number } = {}
     local refused: { [string]: number } = {}
     for _, summary in summaries do
         if summary.library == "ours" then
             for name, amount in summary.counters do
-                if string.sub(name, 1, 13) == "transactions." then
+                if string.sub(name, 1, 13) == "transactions." or string.sub(name, 1, 7) == "worlds." then
                     counters[name] = (counters[name] or 0) + amount
                 end
             end

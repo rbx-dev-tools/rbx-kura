@@ -30,4 +30,22 @@ export type GiftArgs = { id: string, amount: number }
 export type ItemArgs = { id: string }
 export type LetterArgs = { from: string, to: string, n: number }
 
+-- Worlds, in one slice declared once for both kinds of record (a cost of one store for players and
+-- worlds). On a player, `worlds` is the index: world id -> "creating" while the world is being
+-- made, "ready" once it is; `next` numbers the worlds the player asked for, and names the next one.
+-- On a world, `founded` counts the times it was created (more than one is a world created twice)
+-- and `owner` is the player it was created for. A world whose `founded` is 0 is no world to the
+-- game: a record its load wrote and no creation filled.
+export type WorldState = "creating" | "ready"
+
+export type Realm = {
+    worlds: { [string]: WorldState },
+    next: number,
+    owner: number,
+    founded: number,
+}
+
+export type WorldArgs = { world: string }
+export type FoundArgs = { owner: number }
+
 return nil

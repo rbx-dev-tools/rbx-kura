@@ -11,7 +11,7 @@ local createPending = require("../../src/libraries/createPending")
 local groupSteps = require("../../modules/transactions/groupSteps")
 
 -- The operation that sets a slice to a whole value, by slice.
-local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt" }
+local ADOPT: { [string]: string } = { coins = "Coins.adopt", bag = "Bag.adopt", realm = "Realm.adopt" }
 
 type Leg = { session: KuraTypes.Session, future: { KuraTypes.NamedStep } }
 

@@ -558,6 +558,8 @@ end
 
 To read one slice of a world no server holds here, `viewAsync` then the slice: the same one request whatever slice is read, never a write.
 
+**Moving value between a player and a world** (a chest, an item left on the ground, the creation of a world in its owner's list) is in [Players and worlds](../transactions.md#players-and-worlds). In short: a transaction works only when one instance holds both records, and the inbox crosses two instances only when they name the world's key the same, so a game that wants to move value between its two stores gives both the same `storeName` (the worlds then live in `<storeName>.world`) rather than the separate `"worlds"` above.
+
 ## Moving players
 
 ### Teleport a player

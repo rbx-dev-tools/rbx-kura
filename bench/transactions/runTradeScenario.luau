@@ -37,9 +37,16 @@ local function runTradeScenario(
     end)
     world.scheduler.run()
     local counters: { [string]: number } = {}
-    for _, node in stage.nodes do
-        for name, amount in node.base.core.counters do
+    local function add(from: { [string]: number })
+        for name, amount in from do
             counters[name] = (counters[name] or 0) + amount
+        end
+    end
+    for _, node in stage.nodes do
+        add(node.base.core.counters)
+        local split = node.split
+        if split ~= nil then
+            add(split.core.counters)
         end
     end
     return {
@@ -48,6 +55,7 @@ local function runTradeScenario(
         seed = seed,
         world = world,
         trades = stage.trades,
+        creations = stage.creations,
         late = late,
         violations = stage.violations,
         ownerBreaches = ownerBreaches,

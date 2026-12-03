@@ -14,6 +14,18 @@ return table.freeze({
     GAME = GAME,
     PLAYER_STORE = buildName(CONTEXT, NamingFormat.PLAYER_KIND, nil, false).store,
     WORLD_STORE = buildName(CONTEXT, NamingFormat.WORLD_KIND, nil, false).store,
+    -- The stores of the records, with the prefix of their record names ("player/u1001",
+    -- "world/ww1001-1"): players and worlds of one game, which the checkers read alike.
+    RECORD_STORES = table.freeze({
+        table.freeze({
+            store = buildName(CONTEXT, NamingFormat.PLAYER_KIND, nil, false).store,
+            prefix = NamingFormat.PLAYER_KIND .. NamingFormat.RECORD_SEPARATOR,
+        }),
+        table.freeze({
+            store = buildName(CONTEXT, NamingFormat.WORLD_KIND, nil, false).store,
+            prefix = NamingFormat.WORLD_KIND .. NamingFormat.RECORD_SEPARATOR,
+        }),
+    }),
     -- A load that took this long found a holder and waited for it: counted for the summaries.
     LOAD_WAITED_SECONDS = 5,
     COINS_SAMPLE = COINS_SAMPLE,
