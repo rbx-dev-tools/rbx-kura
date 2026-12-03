@@ -1,5 +1,6 @@
 -- Builds one instance of the library over the services of its options (design 3, 9): its registry
--- of slices and operations, its sessions, its signals. Two instances share nothing, and no module
+-- of slices and operations, its sessions, its signals. Two instances share nothing but what the
+-- server has once (its write window and its memory stores, `serverShareOf`), and no other module
 -- has state at require time. Everything comes in as a port: the services given, or, when none is,
 -- the ones `createRobloxServices` builds over the engine the script runs on (design 3.1).
 --

@@ -186,6 +186,9 @@ export type BudgetPort = {
 -- the server's, not an instance's. `createBudget` makes it on first use.
 export type WriteWindow = { sent: { [number]: number }, pausedUntil: number }
 
+-- What the instances over one engine share when each builds its own services (`serverShareOf`).
+export type ServerShare = { writes: WriteWindow, memoryStores: DataStores }
+
 -- Where the records of an instance live (A18, design 29.2): Roblox's data stores; memory stores,
 -- which last as long as the server; or the records of Roblox's data stores read once each and
 -- never written, whose changes last in memory as long as the server (`readOnly`, design 35.3).
@@ -215,7 +218,8 @@ export type Services = {
         time: () -> number,
     },
     tasks: Tasks,
-    -- Shared by the instances of the server (`createBudget`); nil until the first one is made.
+    -- Shared by the instances of the server (`createBudget`): one per engine from
+    -- `createRobloxServices` (`serverShareOf`); elsewhere nil until the first instance is made.
     writes: WriteWindow?,
     -- The memory stores of the server once an instance chose them (A18), shared by every instance
     -- made over these services, as `writes` is: one server never keeps two copies of a record.

@@ -1191,7 +1191,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 
 | Reviewer's shape | Here | Why |
 |---|---|---|
-| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share nothing, and no module has state at require time. On the handle, `run` gets the type of its data with no annotation (9.4). |
+| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share no registry, and no module has state at require time but one: the write window and memory stores of the server, kept per engine (`serverShareOf`, 23.4). On the handle, `run` gets the type of its data with no annotation (9.4). |
 | first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game gives a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
@@ -3056,8 +3056,9 @@ experience.
 
 - *The experience.* Its budget cannot be read from a server, so the library counts its own
   writes over the last minute (`createBudget`, one count per server: every instance made over
-  the same services adds to it, so a session instance and an unlocked one do not each take
-  the whole allowance) against what the players of this server bring,
+  the same services adds to it, and `createRobloxServices` hands every call over one engine the
+  same window and pause (`serverShareOf`), so a store of players and a store of worlds made with
+  no `services` option do not each take the whole allowance) against what the players of this server bring,
   20 a minute each, less the reserve. If every full server keeps to that, their sum keeps to it
   for the experience. The 300 a minute every experience has are never added to what the players
   bring: all its servers and every Open Cloud tool share them. They are the least a server
@@ -3582,7 +3583,9 @@ above, and why:
   `studioWithoutAccess` runs.
 - **The memory stores belong to the server.** The first instance that chooses memory puts them in
   `services.memoryStores`, which every later instance over the same services uses, as
-  `services.writes` is shared for the budget.
+  `services.writes` is shared for the budget. Over the real engine both are made once per engine
+  (`serverShareOf`, keyed weakly by the DataModel), so instances that each built their services
+  still share them: the one table of the library kept across calls.
 - **"Live" is the environment of `readEnvironment`.** `memory` raises only on a live server; the
   test world (the memory world, the bench) may ask for it. `auto` probes only where
   `server.isStudio` is true, the fake engine of the Studio layer included, where the read answers
