@@ -35,7 +35,7 @@ local function createPlayerHandle(store: KuraTypes.Store, userId: number): KuraT
             end
             return store.applyAll(steps)
         end,
-        waitForLoadAsync = function(maxSeconds: number?): KuraTypes.Result<KuraTypes.Session>
+        waitForLoadAsync = function(maxSeconds: number?): KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.WaitReason>
             return store.waitForLoadAsync(userId, maxSeconds)
         end,
     }

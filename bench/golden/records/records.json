@@ -1,0 +1,222 @@
+{
+  "about": "a profile with a slot, and a world with the player's member record, all released",
+  "keys": [
+    {
+      "key": "u1234567890",
+      "store": "golden",
+      "value": {
+        "data": {
+          "bag": {
+            "items": {},
+            "owned": {
+              "starter": true
+            }
+          },
+          "coins": {
+            "balance": 0
+          },
+          "level": {
+            "level": 1
+          },
+          "packed": {
+            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
+          },
+          "settings": {
+            "music": true,
+            "volume": 5
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#1",
+              "since": 1800000000
+            },
+            "ownerWrite": 1800000000,
+            "sessions": 1
+          },
+          "index": {
+            "s1": {
+              "order": 1,
+              "state": "ready"
+            },
+            "wplot-17": {
+              "order": 2,
+              "state": "ready"
+            }
+          },
+          "lastSession": {
+            "revision": 3,
+            "session": "job-a#1"
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 3
+          },
+          "serializers": {
+            "packed": 1
+          },
+          "versions": {
+            "level": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    },
+    {
+      "key": "s1",
+      "store": "golden.own.u1234567890",
+      "value": {
+        "data": {
+          "build": {
+            "blocks": 12
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#3",
+              "since": 1800000000
+            },
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 1,
+            "session": "job-a#3"
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    },
+    {
+      "key": "wplot-17",
+      "store": "golden.world",
+      "value": {
+        "data": {
+          "bag": {
+            "items": {},
+            "owned": {
+              "starter": true
+            }
+          },
+          "coins": {
+            "balance": 0
+          },
+          "level": {
+            "level": 1
+          },
+          "packed": {
+            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
+          },
+          "settings": {
+            "music": true,
+            "volume": 5
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#2",
+              "since": 1800000000
+            },
+            "ownerWrite": 1800000000,
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 2,
+            "session": "job-a#2"
+          },
+          "members": {
+            "1234567890": {
+              "since": 1800000000,
+              "state": "ready"
+            }
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 2
+          },
+          "serializers": {
+            "packed": 1
+          },
+          "versions": {
+            "level": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    },
+    {
+      "key": "wplot-17",
+      "store": "golden.own.u1234567890",
+      "value": {
+        "data": {
+          "plot": {
+            "score": 30
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#4",
+              "since": 1800000000
+            },
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 1,
+            "session": "job-a#4"
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    }
+  ],
+  "listed": [
+    "slot/u1234567890.s1"
+  ],
+  "members": [
+    1234567890
+  ],
+  "name": "records",
+  "reads": [
+    {
+      "id": "slot/u1234567890.s1",
+      "slice": "build",
+      "value": {
+        "blocks": 12
+      }
+    },
+    {
+      "id": "member/u1234567890.wplot-17",
+      "slice": "plot",
+      "value": {
+        "score": 30
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 -- The pure parts of `lune run release`, and the one version of the manifests of the repository.
 local ReleaseTypes = require("./ReleaseTypes")
 local SpecTypes = require("../spec/SpecTypes")
+local checkApiChange = require("./checkApiChange")
 local checkVersions = require("./checkVersions")
 local isNewer = require("./isNewer")
 local listManifests = require("./listManifests")
@@ -53,5 +54,17 @@ return function(spec: SpecTypes.Spec)
         local manifests = listManifests(".")
         expect.equal(#manifests, 14)
         expect.equal(checkVersions(manifests, nil), {})
+    end)
+
+    spec.test("a removed or renamed public name needs a major version, a stale snapshot is refused", function(expect)
+        local old = "member Kura.Store.loadAsync :: () -> ()\nvalue Kura.createStore :: createStore\n"
+        local renamed = "member Kura.Store.loadAsync :: () -> ()\nvalue Kura.makeStore :: createStore\n"
+        local added = old .. "value Kura.idOf :: idOf\n"
+        expect.equal(checkApiChange(old, added, added, "1.2.0", "1.3.0"), nil, "an addition in a minor version")
+        local problem = checkApiChange(old, renamed, renamed, "1.2.0", "1.3.0") or ""
+        expect.truthy(string.find(problem, "value Kura.createStore", 1, true) ~= nil, problem)
+        expect.equal(checkApiChange(old, renamed, renamed, "1.2.0", "2.0.0"), nil, "a major version may")
+        expect.truthy(checkApiChange(old, old, added, "1.2.0", "1.2.1") ~= nil, "the file is not the code")
+        expect.equal(checkApiChange(nil, old, old, "0.1.0", "0.1.1"), nil, "a last release with no snapshot")
     end)
 end

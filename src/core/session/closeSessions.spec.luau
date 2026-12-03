@@ -116,7 +116,7 @@ return function(spec: SpecTypes.Spec)
         local holder = watch(world, "job-a")
         local taker = watch(world, "job-b")
         expect.truthy(holder.store.loadAsync(USER_ID).ok)
-        local result: KuraTypes.Result<KuraTypes.Session>? = nil
+        local result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         local waiter = coroutine.create(function()
             result = taker.store.loadAsync(USER_ID)
         end)

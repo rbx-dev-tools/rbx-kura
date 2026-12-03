@@ -190,7 +190,7 @@ return function(spec: SpecTypes.Spec)
             bench.store.host.register({
                 name = "spec-broken",
                 zones = {},
-                changeBlocked = function(_: KuraTypes.Session, _: string): KuraTypes.Reason?
+                changeBlocked = function(_: KuraTypes.Session, _: string): KuraTypes.BlockReason?
                     if broken then
                         error("boom", 0)
                     end
@@ -231,7 +231,7 @@ return function(spec: SpecTypes.Spec)
         runOnTradeStage(32, function(stage)
             local a = stage.node("A")
             local c = stage.node("C", {
-                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.Reason?
+                moveBlocked = function(_: KuraTypes.Session, _: string?): KuraTypes.BlockReason?
                     return "Closed"
                 end,
             })

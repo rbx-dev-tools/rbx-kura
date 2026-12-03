@@ -3,6 +3,7 @@
 -- every rule of a plain update, mixed with operations in one all or nothing change.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
@@ -58,8 +59,8 @@ local function declareProfile(store: KuraTypes.Store)
     return { coins = coins, inventory = inventory, bank = bank, settings = settings }
 end
 
-local function reasonOf(result: KuraTypes.Result<{ unknown }>): string
-    return if result.ok then "ok" else result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "none")
 end
 
 return function(spec: SpecTypes.Spec)
@@ -107,7 +108,7 @@ return function(spec: SpecTypes.Spec)
         profile.inventory.changed(count)
         profile.settings.changed(count)
         store.loadAsync(USER)
-        local function editProfile(volume: number): KuraTypes.Result<{ unknown }>
+        local function editProfile(volume: number): KuraTypes.StepsResult
             return store.applyAll({
                 store.edit(USER, profile.coins, function(data: Coins): Coins?
                     return { balance = data.balance + 10 }
@@ -201,7 +202,7 @@ return function(spec: SpecTypes.Spec)
                 return { balance = 50 }
             end),
         })
-        local function spendByEdit(): KuraTypes.Result<{ unknown }>
+        local function spendByEdit(): KuraTypes.StepsResult
             return live.store.applyAll({
                 live.store.edit(USER, liveProfile.coins, function(data: Coins): Coins?
                     return { balance = data.balance - 20 }
@@ -252,12 +253,12 @@ return function(spec: SpecTypes.Spec)
         local store = game.store
         local asked: { KuraTypes.Request } = {}
         local refusing = true
-        store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+        store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
             table.insert(asked, request)
             return if refusing then "Limited" else nil
         end)
         store.loadAsync(USER)
-        local function grant(): KuraTypes.Result<{ unknown }>
+        local function grant(): KuraTypes.StepsResult
             return store.applyAll({
                 store.edit(USER, game.coins, function(data: Coins): Coins?
                     return { balance = data.balance + 3 }

@@ -287,7 +287,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createReceiptBench()
         local a = bench.sellCoins("a")
         local asked = 0
-        a.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+        a.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
             asked += if request.mandatory then 1 else 100
             return "Closed"
         end)

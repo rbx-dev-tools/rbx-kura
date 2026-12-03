@@ -88,7 +88,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("a refused read ends the load at once, with its cause, and writes nothing", function(expect)
         local world = createMemoryWorld()
         local store, calls = studio(world, READ, WRITE)
-        local answer: KuraTypes.Result<KuraTypes.Session>? = nil
+        local answer: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         store.host.services.tasks.spawn(function()
             answer = store.loadAsync(USER)
         end)
@@ -131,7 +131,7 @@ return function(spec: SpecTypes.Spec)
     spec.test("an outage is retried as before", function(expect)
         local world = createMemoryWorld()
         local store, calls = studio(world, OUTAGE, nil)
-        local answer: KuraTypes.Result<KuraTypes.Session>? = nil
+        local answer: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         store.host.services.tasks.spawn(function()
             answer = store.loadAsync(USER)
         end)

@@ -131,7 +131,7 @@ return function(spec: SpecTypes.Spec)
         first.store.signals.released.connect(function(_, how: string)
             table.insert(released, how)
         end)
-        local answer: { result: KuraTypes.Result<KuraTypes.Session>? } = {}
+        local answer: { result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
         tool.store.host.services.tasks.spawn(function()
             answer.result = tool.store.loadAsync(USER_ID, nil, "quiet")
         end)
@@ -156,7 +156,7 @@ return function(spec: SpecTypes.Spec)
         first.store.apply(USER_ID, first.earn, 7)
         first.store.saveAsync(USER_ID)
         world.stop("job-a")
-        local answer: { result: KuraTypes.Result<KuraTypes.Session>? } = {}
+        local answer: { result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
         tool.store.host.services.tasks.spawn(function()
             answer.result = tool.store.loadAsync(USER_ID, nil, "quiet")
         end)

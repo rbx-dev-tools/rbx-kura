@@ -21,8 +21,8 @@ export type Pending = KuraTypes.Pending<nil>
 -- (`allow`) or the moves of value (`moveBlocked`) as the switches do, the members of the host the
 -- module is given (`host` replaces them in place), and the limits of the module.
 export type NodeOptions = {
-    allow: ((session: KuraTypes.Session, channel: string) -> KuraTypes.Reason?)?,
-    moveBlocked: ((session: KuraTypes.Session, slice: string?) -> KuraTypes.Reason?)?,
+    allow: ((session: KuraTypes.Session, channel: string) -> KuraTypes.BlockReason?)?,
+    moveBlocked: ((session: KuraTypes.Session, slice: string?) -> KuraTypes.BlockReason?)?,
     host: ((host: KuraTypes.Host) -> ())?,
     maxParticipants: number?,
     abortSeconds: number?,

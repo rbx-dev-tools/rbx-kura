@@ -3,6 +3,7 @@
 -- `edit` raises, and the calls answer "ok" or the core's reason.
 local GameTypes = require("../game/GameTypes")
 local KuraTypes = require("../../src/KuraTypes")
+local answerReason = require("../libraries/answerReason")
 
 -- The one slice of a slot and of a member record.
 type Counter = { count: number }
@@ -19,11 +20,8 @@ local function createCoreRecords(
         return store.idOf({ kind = "member", userId = userId, world = name })
     end
 
-    local function answer<R>(result: KuraTypes.Result<R>): string
-        if result.ok then
-            return "ok"
-        end
-        return result.reason
+    local function answer(result: unknown): string
+        return answerReason(result, "none")
     end
 
     return {

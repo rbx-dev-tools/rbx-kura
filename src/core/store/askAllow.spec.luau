@@ -15,7 +15,7 @@ return function(spec: SpecTypes.Spec)
         game.store.loadAsync(USER)
         game.store.apply(USER, game.earn, 10)
         local asked: { KuraTypes.Request } = {}
-        local stop = game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+        local stop = game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
             table.insert(asked, request)
             return "Limited"
         end)
@@ -56,11 +56,11 @@ return function(spec: SpecTypes.Spec)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")
         game.store.loadAsync(USER)
-        game.store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
+        game.store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
             error("the anti-cheat is broken", 0)
         end)
         local heard = 0
-        game.store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
+        game.store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
             heard += 1
             return nil
         end)
@@ -79,7 +79,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(events, event)
         end)
         local counterparts: { string } = {}
-        game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+        game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
             if request.counterpart ~= nil then
                 table.insert(counterparts, request.counterpart)
             end
@@ -131,7 +131,7 @@ return function(spec: SpecTypes.Spec)
             end
             local host = game.store.host
             local origins: { string } = {}
-            game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+            game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
                 table.insert(origins, `{request.origin}{if request.mandatory then "!" else ""}`)
                 return "Closed"
             end)

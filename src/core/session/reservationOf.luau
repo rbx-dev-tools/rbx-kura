@@ -12,6 +12,7 @@
 -- by the next saved write, a broken plug-in is not, so whoever is refused must not wait for it as
 -- for something that passes.
 local KuraTypes = require("../../KuraTypes")
+local ReasonFormat = require("../store/ReasonFormat")
 local SessionTypes = require("./SessionTypes")
 local askHook = require("./askHook")
 
@@ -37,7 +38,8 @@ local function reservationOf(
             `changeBlocked of the plug-in "{plugin.name}"`,
             function(): KuraTypes.Reason?
                 return blocked(session.handle, name)
-            end
+            end,
+            ReasonFormat.BLOCK
         )
         if answer.raised then
             context.services.report.count("plugin.changeBlockedFailed", 1)

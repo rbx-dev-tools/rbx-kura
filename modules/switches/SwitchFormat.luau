@@ -3,7 +3,7 @@
 local Kura = require("./roblox_packages/Kura")
 
 -- The reason a move of value is refused with while a switch closes it (design 9.1).
-local CLOSED_REASON: Kura.Reason = "Closed"
+local CLOSED_REASON: Kura.BlockReason = "Closed"
 
 return table.freeze({
     PLUGIN_NAME = "switches",

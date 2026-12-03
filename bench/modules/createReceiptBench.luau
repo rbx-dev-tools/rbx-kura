@@ -107,7 +107,7 @@ local function createReceiptBench(): Bench
             plugin = plugins[1],
             grantCoins = grantCoins,
             load = function(id: number): boolean
-                local answer: { result: KuraTypes.Result<KuraTypes.Session>? } = {}
+                local answer: { result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? } = {}
                 services.tasks.spawn(function()
                     answer.result = store.loadAsync(id)
                 end)

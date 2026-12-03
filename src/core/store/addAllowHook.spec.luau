@@ -2,6 +2,7 @@
 -- one list of allow hooks of the instance, so every hook is asked in the order it was added.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local anyHasText = require("../../../bench/libraries/anyHasText")
 local createCoinsGame = require("../../testing/createCoinsGame")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
@@ -11,8 +12,8 @@ type Notes = { text: string }
 
 local USER = 1234567890
 
-local function reasonOf<R>(result: KuraTypes.Result<R>): string
-    return if result.ok then "ok" else result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "none")
 end
 
 return function(spec: SpecTypes.Spec)
@@ -77,13 +78,13 @@ return function(spec: SpecTypes.Spec)
         local game = createCoinsGame(world, "a")
         game.store.loadAsync(USER)
         local order: { string } = {}
-        local sliceAnswer: KuraTypes.Reason? = "Closed"
-        local instanceAnswer: KuraTypes.Reason? = "Limited"
+        local sliceAnswer: KuraTypes.AllowReason? = "Closed"
+        local instanceAnswer: KuraTypes.AllowReason? = "Limited"
         local stopSlice = game.coins.allow(function(_)
             table.insert(order, "slice")
             return sliceAnswer
         end)
-        game.store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
+        game.store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
             table.insert(order, "instance")
             return instanceAnswer
         end)
@@ -109,7 +110,7 @@ return function(spec: SpecTypes.Spec)
         game.store.host.register({
             name = "spec-reservation",
             zones = {},
-            changeBlocked = function(_: KuraTypes.Session, _slice: string): KuraTypes.Reason?
+            changeBlocked = function(_: KuraTypes.Session, _slice: string): KuraTypes.BlockReason?
                 return "Busy"
             end,
         })

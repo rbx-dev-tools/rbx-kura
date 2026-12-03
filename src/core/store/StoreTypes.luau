@@ -105,4 +105,50 @@ export type AdminApi = {
     repairCorruptAsync: (id: KuraTypes.Id, record: unknown) -> KuraTypes.Result<nil>,
 }
 
+-- The calls of the records of a player beyond the profile, as `createRecordsApi` answers them,
+-- with any `Reason` (N7).
+export type RecordsCalls = {
+    createRecordAsync: (id: KuraTypes.Id) -> KuraTypes.Result<KuraTypes.Session>,
+    deleteRecordAsync: (id: KuraTypes.Id) -> KuraTypes.Result<nil>,
+}
+
+-- The calls of the store that yield and can be refused, each with the reasons of that call
+-- (`createCheckedCalls`, A13): what the public table of `createStore` gives.
+export type CheckedCalls = {
+    loadAsync: (
+        id: KuraTypes.Id,
+        cancelled: (() -> boolean)?,
+        mode: KuraTypes.LoadMode?
+    ) -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>,
+    viewAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<KuraTypes.View, KuraTypes.ViewReason>,
+    teleportAsync: (
+        id: KuraTypes.Id,
+        send: () -> (),
+        cancelled: (() -> boolean)?
+    ) -> KuraTypes.ResultOf<nil, KuraTypes.TeleportRefusal>,
+    waitForLoadAsync: (
+        id: KuraTypes.Id,
+        maxSeconds: number?
+    ) -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.WaitReason>,
+    createRecordAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.CreateRecordReason>,
+    deleteRecordAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<nil, KuraTypes.DeleteRecordReason>,
+    resetAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<KuraTypes.SaveOutcome, KuraTypes.ResetReason>,
+    eraseAsync: (id: KuraTypes.Id) -> KuraTypes.ResultOf<nil, KuraTypes.EraseReason>,
+    readQuarantineAsync: (
+        id: KuraTypes.Id
+    ) -> KuraTypes.ResultOf<KuraTypes.QuarantineCopy?, KuraTypes.QuarantineReason>,
+    repairCorruptAsync: (id: KuraTypes.Id, record: unknown) -> KuraTypes.ResultOf<nil, KuraTypes.RepairReason>,
+    exportAsync: (userId: number) -> KuraTypes.ResultOf<KuraTypes.PlayerExport, KuraTypes.ExportReason>,
+    listVersionsAsync: (
+        id: KuraTypes.Id,
+        fromMs: number?,
+        toMs: number?
+    ) -> KuraTypes.ResultOf<{ KuraTypes.RecordVersion }, KuraTypes.VersionsReason>,
+    restoreAsync: (
+        id: KuraTypes.Id,
+        atMs: number,
+        options: KuraTypes.RestoreOptions?
+    ) -> KuraTypes.ResultOf<KuraTypes.SaveOutcome, KuraTypes.RestoreReason>,
+}
+
 return nil

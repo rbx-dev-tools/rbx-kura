@@ -26,7 +26,7 @@ return function(spec: SpecTypes.Spec)
         a.store.host.register({
             name = "spec-switches",
             zones = {},
-            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.Reason?
+            allow = function(_: KuraTypes.Session, channel: string): KuraTypes.BlockReason?
                 return if channel == "shop" and not open then "Closed" else nil
             end,
         })

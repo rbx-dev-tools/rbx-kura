@@ -1,0 +1,67 @@
+{
+  "about": "written by the build before the migration of level, which stored it as a bare number",
+  "keys": [
+    {
+      "key": "u1234567890",
+      "store": "golden",
+      "value": {
+        "data": {
+          "bag": {
+            "items": {},
+            "owned": {
+              "starter": true
+            }
+          },
+          "coins": {
+            "balance": 0
+          },
+          "level": 7,
+          "packed": {
+            "$buffer": "AQgCCnN0YXJzCgp0aXRsZQYA"
+          },
+          "settings": {
+            "music": true,
+            "volume": 5
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#1",
+              "since": 1800000000
+            },
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 1,
+            "session": "job-a#1"
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 1
+          },
+          "serializers": {
+            "packed": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    }
+  ],
+  "listed": {},
+  "members": {},
+  "name": "migration",
+  "reads": [
+    {
+      "id": "1234567890",
+      "slice": "level",
+      "value": {
+        "level": 7
+      }
+    }
+  ]
+}

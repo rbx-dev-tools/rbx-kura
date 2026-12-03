@@ -81,6 +81,43 @@ After the next save, a few seconds later, the player's data store key holds:
 
 The [getting started](getting-started.md) page builds a whole game from here, one step at a time, after [Installation](installation.md). The [cheat sheet](cheat-sheet.md) lists the calls a game uses most.
 
+## The smallest complete game
+
+A server Script: each player is loaded when they join, sees their coins on the leaderboard, earns 10 a minute, and spends 50 at the shop's prompt, refused when they have too few. A spec runs it, and fails if it grows.
+
+<!-- example: home/smallestGame -->
+```luau
+local Players = game:GetService("Players")
+local Kura = require(game.ServerStorage.Packages.Kura)
+
+local store = Kura.createStore({ storeName = "mygame" })
+local coins = store.slice({ key = "coins", default = 0 })
+local add = coins.operation({
+    name = "Coins.add",
+    run = function(balance, amount: number) -- nil refuses: nothing changes
+        return if balance + amount >= 0 then balance + amount else nil, nil
+    end,
+})
+
+Kura.bindPlayersAsync(store) -- loads each player who joins, saves when they leave
+coins.observe(function(userId, balance) -- each loaded player, then each change
+    local player = Players:GetPlayerByUserId(userId)
+    local stats = player:FindFirstChild("leaderstats") or Instance.new("Folder")
+    stats.Name, stats.Parent = "leaderstats", player
+    local shown = stats:FindFirstChild("Coins") or Instance.new("IntValue")
+    shown.Name, shown.Value, shown.Parent = "Coins", balance, stats
+end)
+
+workspace.Shop.ProximityPrompt.Triggered:Connect(function(player)
+    store.apply(player.UserId, add, -50) -- refused while the player has less than 50
+end)
+while task.wait(60) do
+    for _, player in Players:GetPlayers() do
+        store.apply(player.UserId, add, 10)
+    end
+end
+```
+
 **Status:** version {{ kura.version }}, before 1.0. The API is the one these pages show; no game with live players runs on it yet, so start with a game in development.
 
 </div>

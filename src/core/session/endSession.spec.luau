@@ -104,7 +104,7 @@ return function(spec: SpecTypes.Spec)
 
         local services = world.server("job-d")
         local taker = createCoinsGame(world, "job-d")
-        local taken: KuraTypes.Result<KuraTypes.Session>? = nil
+        local taken: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         services.tasks.spawn(function()
             taken = taker.store.loadAsync(USER_ID)
         end)

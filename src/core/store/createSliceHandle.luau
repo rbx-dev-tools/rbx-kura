@@ -10,6 +10,7 @@
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local OperationTypes = require("../operations/OperationTypes")
+local ReasonFormat = require("./ReasonFormat")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StoreTypes = require("./StoreTypes")
@@ -20,7 +21,9 @@ local carryData = require("../../libraries/carryData")
 local carryTypes = require("../../libraries/carryTypes")
 local checkNames = require("../control/checkNames")
 local declareOperation = require("../operations/declareOperation")
+local narrowReason = require("../../libraries/narrowReason")
 local observeSlice = require("./observeSlice")
+local unexpectedReason = require("./unexpectedReason")
 local update = require("./update")
 
 type Id = KuraTypes.Id
@@ -72,14 +75,22 @@ local function createSliceHandle<T>(
         return handle
     end
 
-    local function updateSlice(id: Id, edit: (data: T) -> T?): Result<T>
+    local unexpected = unexpectedReason(context)
+
+    local function updateSlice(id: Id, edit: (data: T) -> T?): KuraTypes.ResultOf<T, KuraTypes.UpdateReason>
         -- `edit` is given the value of its own slice, which is a T.
         local outcome = update(context, id, key, (edit :: unknown) :: StoreTypes.Edit)
         if outcome.ok then
             -- What `edit` returned, checked against the slice.
             return { ok = true, value = (outcome.value :: unknown) :: T }
         end
-        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
+        local reason: KuraTypes.UpdateReason = narrowReason<<KuraTypes.UpdateReason>>(
+            outcome.reason or "Refused",
+            ReasonFormat.UPDATE,
+            "slice.update",
+            unexpected
+        )
+        return { ok = false, reason = reason, detail = outcome.detail }
     end
 
     return {
@@ -96,7 +107,7 @@ local function createSliceHandle<T>(
         allow = function(hook: KuraTypes.AllowHook): Cleanup
             -- `store.allow` filtered on this slice, as `changed` is `applied` filtered on it:
             -- the same request and answers, among the other hooks in the order they were added.
-            return addAllowHook(context, function(request: KuraTypes.Request): KuraTypes.Reason?
+            return addAllowHook(context, function(request: KuraTypes.Request): KuraTypes.AllowReason?
                 if request.slice ~= key then
                     return nil
                 end

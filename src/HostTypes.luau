@@ -9,6 +9,7 @@ local ServiceTypes = require("./core/services/ServiceTypes")
 type Id = RecordInfoTypes.Id
 type Session = RecordInfoTypes.Session
 type Reason = ResultTypes.Reason
+type BlockReason = ResultTypes.BlockReason
 type Result<R> = ResultTypes.Result<R>
 type SaveOutcome = ResultTypes.SaveOutcome
 type Failure = ResultTypes.Failure
@@ -106,14 +107,14 @@ export type Plugin = {
     -- yield. False fails the load: the record is released as it was.
     resolveOnLoad: ((session: Session, seen: { [string]: unknown }) -> boolean)?,
     -- A reason to refuse moves of value, for the whole record (`slice` nil) or for one slice.
-    moveBlocked: ((session: Session, slice: string?) -> Reason?)?,
+    moveBlocked: ((session: Session, slice: string?) -> BlockReason?)?,
     -- A reason to refuse every change of one slice, whether or not value leaves: a reservation.
     -- Asked by every update, every operation and every `beforeSave` collector. A release waits
     -- a few seconds for a reserved slice that has collectors, so a reservation must end by
     -- itself. One that throws or yields refuses the change with "PluginFailed".
-    changeBlocked: ((session: Session, slice: string) -> Reason?)?,
+    changeBlocked: ((session: Session, slice: string) -> BlockReason?)?,
     -- A reason to refuse what goes through a channel now: a closed switch, a rate limit.
-    allow: ((session: Session, channel: string) -> Reason?)?,
+    allow: ((session: Session, channel: string) -> BlockReason?)?,
     -- Before the releases of a shutdown. May yield, within a few seconds.
     beforeClose: (() -> ())?,
     -- Whether a switch is on, nil while the switches cannot be read: given by the switches
@@ -201,7 +202,7 @@ export type Host = {
     -- Yields. The outcome of a save whose snapshot is taken after the call.
     saveAsync: (session: Session) -> SaveOutcome,
     -- The first reason a plug-in gives to refuse what goes through a channel now, or nil.
-    allow: (session: Session, channel: string) -> Reason?,
+    allow: (session: Session, channel: string) -> BlockReason?,
     -- True once the shutdown began.
     closing: () -> boolean,
     -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a

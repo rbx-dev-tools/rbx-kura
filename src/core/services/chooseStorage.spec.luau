@@ -84,7 +84,7 @@ return function(spec: SpecTypes.Spec)
         local store = start(studio, "roblox")
         expect.equal(studio.calls, 0, "no probe")
         expect.equal(store.storage(), "roblox")
-        local result: KuraTypes.Result<KuraTypes.Session>? = nil
+        local result: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         studio.services.tasks.spawn(function()
             result = store.loadAsync(USER)
         end)

@@ -2,9 +2,9 @@
 -- (the world's members, the profile's index, the key), the checks of `loadAsync`, the bound, the
 -- kinds, and a crash after each step followed by a new load that leaves index, members and keys
 -- in agreement.
-local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local TestingTypes = require("../../testing/TestingTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local asTable = require("../../libraries/asTable")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createRecordsGame = require("../../testing/createRecordsGame")
@@ -24,13 +24,8 @@ local function repairs(world: TestingTypes.MemoryWorld): { string }
     return outcomes
 end
 
-local function reasonOf<R>(result: KuraTypes.Result<R>?): string
-    if result == nil then
-        return "running"
-    elseif result.ok then
-        return "ok"
-    end
-    return result.reason
+local function reasonOf(result: unknown): string
+    return answerReason(result, "running")
 end
 
 -- The state of one entry of a zone as stored, "absent" when it holds none.

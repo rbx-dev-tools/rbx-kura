@@ -58,7 +58,7 @@ return function(spec: SpecTypes.Spec)
                 "a buffer, refused before the debit"
             )
             local allow = a.core.host.allow
-            a.core.host.allow = function(_, channel: string): KuraTypes.Reason?
+            a.core.host.allow = function(_, channel: string): KuraTypes.BlockReason?
                 return if channel == "gifts" then "Closed" else nil
             end
             expect.equal(reason(stage.gift(a, 1001, 1002, 5)), "Closed", "the switch of the channel")

@@ -20,7 +20,7 @@ return function(spec: SpecTypes.Spec)
         store.host.register({
             name = "spec-reservation",
             zones = {},
-            changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
+            changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
                 table.insert(asked, slice)
                 return if slice == reserved then "Busy" else nil
             end,
@@ -72,7 +72,7 @@ return function(spec: SpecTypes.Spec)
             host.register({
                 name = "spec-broken",
                 zones = {},
-                changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
+                changeBlocked = function(_: Session, _: string): KuraTypes.BlockReason?
                     error("boom", 0)
                 end,
             })

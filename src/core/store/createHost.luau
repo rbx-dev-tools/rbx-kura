@@ -8,6 +8,7 @@
 local KuraTypes = require("../../KuraTypes")
 local LibraryTypes = require("../../libraries/LibraryTypes")
 local NamingTypes = require("../naming/NamingTypes")
+local ReasonFormat = require("./ReasonFormat")
 local RecordFormat = require("../record/RecordFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
@@ -206,22 +207,26 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             -- The lane takes the snapshot when the call it starts or queues leaves: after this.
             return lane.ask("save").awaitAsync().outcome
         end,
-        allow = function(handle: Handle, channel: string): KuraTypes.Reason?
+        allow = function(handle: Handle, channel: string): KuraTypes.BlockReason?
             for _, plugin in context.plugins do
                 local allow = plugin.allow
                 if allow ~= nil then
                     -- A hook that throws or yields is reported and refuses nothing it did not decide
                     -- (A12, A14).
+                    local given: KuraTypes.BlockReason? = nil
                     local answer = askHook(
                         context.detectYields,
                         context.raise,
                         `allow of the plug-in "{plugin.name}"`,
                         function(): KuraTypes.Reason?
-                            return allow(handle, channel)
-                        end
+                            given = allow(handle, channel)
+                            return given
+                        end,
+                        ReasonFormat.BLOCK
                     )
                     if answer.reason ~= nil then
-                        return answer.reason
+                        -- What the hook gave, which `askHook` found among its reasons.
+                        return given
                     end
                 end
             end

@@ -12,7 +12,7 @@ local createMemoryWorld = require("../../testing/createMemoryWorld")
 local USER_ID = 1234567890
 local STORE, KEY = "spec", "u1234567890"
 
-type Result = KuraTypes.Result<nil>
+type Result = KuraTypes.ResultOf<nil, KuraTypes.TeleportRefusal>
 
 -- The session id that owns the key, nil when the record is free, and the balance it holds.
 local function storedOwner(world: TestingTypes.MemoryWorld): (string?, number?)

@@ -6,6 +6,7 @@
 -- `task.wait` does to the thread that calls it.
 local KuraTypes = require("../../KuraTypes")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
+local answerReason = require("../../../bench/libraries/answerReason")
 local anyHasText = require("../../../bench/libraries/anyHasText")
 local createMemoryWorld = require("../../testing/createMemoryWorld")
 local createStore = require("./createStore")
@@ -16,8 +17,9 @@ type Wallet = { balance: number }
 local USER = 1234567890
 local EMPTY: Wallet = { balance = 0 }
 
-local function reasonOf<R>(result: KuraTypes.Result<R>): KuraTypes.Reason?
-    return if result.ok then nil else result.reason
+local function reasonOf(result: unknown): string?
+    local reason = answerReason(result, "none")
+    return if reason == "ok" then nil else reason
 end
 
 -- A slice whose game functions yield once `armed.on` is set: the declaration checks the default
@@ -158,7 +160,7 @@ return function(spec: SpecTypes.Spec)
         store.signals.applied.connect(function(_: KuraTypes.Applied)
             coroutine.yield()
         end)
-        store.allow(function(_: KuraTypes.Request): KuraTypes.Reason?
+        store.allow(function(_: KuraTypes.Request): KuraTypes.AllowReason?
             coroutine.yield()
             return "Limited"
         end)

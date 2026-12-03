@@ -22,7 +22,7 @@ return function(spec: SpecTypes.Spec)
         local store = game.store
         expect.equal(describe(store.state(USER_ID)), "None", "never loaded here")
         local services = world.server("job-a")
-        local loaded: KuraTypes.Result<KuraTypes.Session>? = nil
+        local loaded: KuraTypes.ResultOf<KuraTypes.Session, KuraTypes.LoadReason>? = nil
         services.tasks.spawn(function()
             loaded = store.loadAsync(USER_ID)
         end)

@@ -61,7 +61,7 @@ return function(store: Kura.Store, earn: Kura.Operation<number, number>)
             return { lastDay = today }, nil
         end,
     })
-    return function(userId: number): Kura.Result<{ unknown }>
+    return function(userId: number): Kura.StepsResult
         -- "Now" is a stamp of the data store service, never `os.time()`: the stamp of this load.
         local info = store.info(userId)
         local now = if info ~= nil then info.loaded or info.updated else nil

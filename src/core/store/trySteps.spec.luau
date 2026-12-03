@@ -82,14 +82,14 @@ return function(spec: SpecTypes.Spec)
             game.store.host.register({
                 name = "spec-switches",
                 zones = {},
-                moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
+                moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
                     return if readOnly then "Closed" else nil
                 end,
             })
             local owner: KuraTypes.Plugin = {
                 name = "spec-owner",
                 zones = {},
-                changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
+                changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
                     return if readOnly and slice == "coins" then "Busy" else nil
                 end,
             }
@@ -127,7 +127,7 @@ return function(spec: SpecTypes.Spec)
         local switches: KuraTypes.Plugin = {
             name = "spec-switches",
             zones = {},
-            moveBlocked = function(_: Session, _: string?): KuraTypes.Reason?
+            moveBlocked = function(_: Session, _: string?): KuraTypes.BlockReason?
                 return if closed then "Closed" else nil
             end,
         }
@@ -135,15 +135,15 @@ return function(spec: SpecTypes.Spec)
         local owner: KuraTypes.Plugin = {
             name = "spec-owner",
             zones = {},
-            changeBlocked = function(_: Session, slice: string): KuraTypes.Reason?
+            changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
                 return if mine and slice == "coins" then "Busy" else nil
             end,
         }
         local other: KuraTypes.Plugin = {
             name = "spec-other",
             zones = {},
-            changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
-                return if theirs then "Held" else nil
+            changeBlocked = function(_: Session, _: string): KuraTypes.BlockReason?
+                return if theirs then "Closed" else nil
             end,
         }
         host.register(switches)
@@ -167,7 +167,7 @@ return function(spec: SpecTypes.Spec)
         local stranger: KuraTypes.Plugin = {
             name = "spec-owner",
             zones = {},
-            changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
+            changeBlocked = function(_: Session, _: string): KuraTypes.BlockReason?
                 return "Busy"
             end,
         }
@@ -176,7 +176,7 @@ return function(spec: SpecTypes.Spec)
 
         -- The reservation of another plug-in still stands against them.
         theirs = true
-        expect.equal(decided(owner).reason, "Held")
+        expect.equal(decided(owner).reason, "Closed")
         theirs = false
         expect.equal(decided(owner).ok, true, "the plug-in's own reservation lets its steps through")
         expect.equal(game.balance(USER), 6)
@@ -193,7 +193,7 @@ return function(spec: SpecTypes.Spec)
             local owner: KuraTypes.Plugin = {
                 name = "spec-owner",
                 zones = {},
-                changeBlocked = function(_: Session, _: string): KuraTypes.Reason?
+                changeBlocked = function(_: Session, _: string): KuraTypes.BlockReason?
                     return if reserved then "Busy" else nil
                 end,
             }
@@ -201,7 +201,7 @@ return function(spec: SpecTypes.Spec)
             host.register(owner)
             local origins: { KuraTypes.Origin } = {}
             local refuses = false
-            game.store.allow(function(request: KuraTypes.Request): KuraTypes.Reason?
+            game.store.allow(function(request: KuraTypes.Request): KuraTypes.AllowReason?
                 table.insert(origins, request.origin)
                 return if refuses then "Limited" else nil
             end)

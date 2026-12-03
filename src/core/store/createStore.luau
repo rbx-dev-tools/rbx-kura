@@ -11,21 +11,21 @@
 local ControlTypes = require("../control/ControlTypes")
 local KuraTypes = require("../../KuraTypes")
 local LibraryFormat = require("../../libraries/LibraryFormat")
+local ReasonFormat = require("./ReasonFormat")
 local ServiceTypes = require("../services/ServiceTypes")
 local SessionTypes = require("../session/SessionTypes")
 local SliceTypes = require("../slices/SliceTypes")
 local StorageFormat = require("../services/StorageFormat")
 local addAllowHook = require("./addAllowHook")
 local addRemovable = require("../../libraries/addRemovable")
-local answerLoadRefused = require("../session/answerLoadRefused")
 local applyAll = require("./applyAll")
 local callerSite = require("../../libraries/callerSite")
 local checkDerivedNames = require("../naming/checkDerivedNames")
 local checkNames = require("../control/checkNames")
 local checkSliceKind = require("./checkSliceKind")
 local closeSessions = require("../session/closeSessions")
-local createAdminApi = require("./createAdminApi")
 local createBudget = require("../budget/createBudget")
+local createCheckedCalls = require("./createCheckedCalls")
 local createHealth = require("../health/createHealth")
 local createHost = require("./createHost")
 local createNoAccessCheck = require("../services/createNoAccessCheck")
@@ -36,17 +36,14 @@ local createRobloxServices = require("../services/createRobloxServices")
 local createSignals = require("./createSignals")
 local createSliceHandle = require("./createSliceHandle")
 local createStoragePort = require("../services/createStoragePort")
-local createToolsApi = require("../tools/createToolsApi")
-local createViews = require("../view/createViews")
 local declareRetired = require("../slices/declareRetired")
 local declareSlice = require("../slices/declareSlice")
 local findReconcileTrap = require("../slices/findReconcileTrap")
 local forcedSaveRefused = require("../session/forcedSaveRefused")
-local loadRefusal = require("../records/loadRefusal")
-local loadSession = require("../session/loadSession")
 local modeTransforms = require("../session/modeTransforms")
 local moveRefusal = require("../session/moveRefusal")
 local nameRecord = require("../naming/nameRecord")
+local narrowReason = require("../../libraries/narrowReason")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
 local recordState = require("../session/recordState")
@@ -60,14 +57,12 @@ local schemaOf = require("../slices/schemaOf")
 local sessionInfo = require("../session/sessionInfo")
 local sessionTimes = require("../session/sessionTimes")
 local startRelease = require("../session/startRelease")
-local teleportSession = require("../session/teleportSession")
+local unexpectedReason = require("./unexpectedReason")
 local userIdOf = require("./userIdOf")
-local waitForLoadAsync = require("../session/waitForLoad")
 
 type Id = KuraTypes.Id
 type Slice<T> = KuraTypes.Slice<T>
 type Operation<A, R> = KuraTypes.Operation<A, R>
-type Result<R> = KuraTypes.Result<R>
 
 local function createStore(config: KuraTypes.Config): KuraTypes.Store
     checkNames("instance", config, "createStore")
@@ -183,6 +178,9 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         return handle.key
     end
 
+    -- Every refusal the store answers is checked against the reasons of its call (A13).
+    local unexpected = unexpectedReason(context)
+
     local function slice<T>(definition: KuraTypes.SliceDefinition<T>): Slice<T>
         local label = `the slice "{tostring(definition.key)}"`
         checkNames("slice", definition, label)
@@ -247,7 +245,9 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             -- its slice, checked against the declaration the handle came from, a T (A22).
             return { ok = true, value = (results[1] :: unknown) :: R, data = (data[1] :: unknown) :: T }
         end
-        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail }
+        local reason: KuraTypes.ApplyReason =
+            narrowReason<<KuraTypes.ApplyReason>>(outcome.reason or "Refused", ReasonFormat.APPLY, "apply", unexpected)
+        return { ok = false, reason = reason, detail = outcome.detail }
     end
 
     local function step<A, R>(id: Id, handle: Operation<A, R>, args: A): KuraTypes.Step
@@ -265,7 +265,13 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         if outcome.ok then
             return { ok = true, value = results, data = data }
         end
-        return { ok = false, reason = outcome.reason or "Refused", detail = outcome.detail, step = outcome.step }
+        local reason: KuraTypes.StepsReason = narrowReason<<KuraTypes.StepsReason>>(
+            outcome.reason or "Refused",
+            ReasonFormat.STEPS,
+            "applyAll",
+            unexpected
+        )
+        return { ok = false, reason = reason, detail = outcome.detail, step = outcome.step }
     end
 
     local function saveAsync(id: Id): KuraTypes.SaveOutcome
@@ -279,20 +285,6 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             return "Failed"
         end
         return lane.ask("save").awaitAsync().outcome
-    end
-
-    local function loadAsync(id: Id, cancelled: (() -> boolean)?, mode: KuraTypes.LoadMode?): Result<KuraTypes.Session>
-        local refused: KuraTypes.Reason? = loadRefusal(context, id, mode or "ask")
-        if refused ~= nil then
-            answerLoadRefused(context, id, refused, false)
-            return { ok = false, reason = refused }
-        end
-        local session, reason: KuraTypes.Reason?, detail: string? = loadSession(context, id, cancelled, mode or "ask")
-        if session == nil then
-            answerLoadRefused(context, id, reason or "Cancelled", cancelled ~= nil and cancelled(), detail)
-            return { ok = false, reason = reason or "Cancelled", detail = detail }
-        end
-        return { ok = true, value = session.handle }
     end
 
     local function releaseAsync(handle: KuraTypes.Session, given: KuraTypes.GameReleaseReason?): KuraTypes.SaveOutcome
@@ -321,8 +313,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         return release.awaitAsync().outcome
     end
 
-    local admin = createAdminApi(context, saveAsync)
-    local tools = createToolsApi(context)
+    local checked = createCheckedCalls(context, saveAsync, records)
 
     local instance: KuraTypes.Store
     instance = {
@@ -350,24 +341,11 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
             return context.closing
         end,
         saveAsync = saveAsync,
-        loadAsync = loadAsync,
+        loadAsync = checked.loadAsync,
         releaseAsync = releaseAsync,
-        viewAsync = createViews(context),
-        teleportAsync = function(id: Id, send: () -> (), cancelled: (() -> boolean)?): Result<nil>
-            if
-                context.kinds ~= nil
-                and type(id) == "number"
-                and context.held[id] ~= nil
-                and not releaseOwned(context, id, "Teleported")
-            then
-                -- A slot or a member record of the player did not save: nobody is sent (N7).
-                return { ok = false, reason = "SaveFailed" }
-            end
-            return teleportSession(context, id, send, cancelled)
-        end,
-        waitForLoadAsync = function(id: Id, maxSeconds: number?): Result<KuraTypes.Session>
-            return waitForLoadAsync(context, id, maxSeconds)
-        end,
+        viewAsync = checked.viewAsync,
+        teleportAsync = checked.teleportAsync,
+        waitForLoadAsync = checked.waitForLoadAsync,
         sessionOf = function(id: Id): KuraTypes.Session?
             local session = context.held[id]
             return if session ~= nil then session.handle else nil
@@ -405,15 +383,15 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         saveInfo = function(id: Id): KuraTypes.SaveInfo?
             return saveInfoOf(context, id)
         end,
-        createRecordAsync = records.createRecordAsync,
-        deleteRecordAsync = records.deleteRecordAsync,
-        resetAsync = admin.resetAsync,
-        eraseAsync = admin.eraseAsync,
-        readQuarantineAsync = admin.readQuarantineAsync,
-        repairCorruptAsync = admin.repairCorruptAsync,
-        exportAsync = tools.exportAsync,
-        listVersionsAsync = tools.listVersionsAsync,
-        restoreAsync = tools.restoreAsync,
+        createRecordAsync = checked.createRecordAsync,
+        deleteRecordAsync = checked.deleteRecordAsync,
+        resetAsync = checked.resetAsync,
+        eraseAsync = checked.eraseAsync,
+        readQuarantineAsync = checked.readQuarantineAsync,
+        repairCorruptAsync = checked.repairCorruptAsync,
+        exportAsync = checked.exportAsync,
+        listVersionsAsync = checked.listVersionsAsync,
+        restoreAsync = checked.restoreAsync,
         listRecords = records.listRecords,
         listMembers = records.listMembers,
         idOf = records.idOf,
