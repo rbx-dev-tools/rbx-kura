@@ -98,7 +98,7 @@ return function(spec: SpecTypes.Spec)
             { unknownSlices = "drop" },
             { budgetReserve = 1 },
             { renewSeconds = 9 },
-            { renewSeconds = 31 },
+            { renewSeconds = 61 },
             { renewSeconds = "10" },
         }
         for _, instance in wrong do
@@ -107,6 +107,18 @@ return function(spec: SpecTypes.Spec)
                 resolve(instance, nil, "live")
             end)
             expect.truthy(string.find(message, `"{name}"`, 1, true) ~= nil, message)
+        end
+    end)
+
+    spec.test("the renewal period is taken from 10 to 60 s and refused past either end", function(expect)
+        for _, period in { 10, 30, 45, 60 } do
+            expect.equal(resolve({ renewSeconds = period }, nil, "live").renewSeconds, period, `{period} s`)
+        end
+        for _, period in { 9.5, 60.5, 120 } do
+            local message = expect.fails(function()
+                resolve({ renewSeconds = period }, nil, "live")
+            end)
+            expect.truthy(string.find(message, "from 10 to 60", 1, true) ~= nil, message)
         end
     end)
 
