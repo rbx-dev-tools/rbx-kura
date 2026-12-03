@@ -3,14 +3,17 @@
 --
 --   lune run mining -- replay <seed> [--library ours|naive]
 --   lune run mining -- sweep [--seeds <count>] [--from <seed>] [--library ours|naive|both]
+--   lune run mining -- cost
 --
 -- `replay` runs one seed and prints the violations and the counts. `sweep` runs the seeds (40 by
 -- default, from seed 1), prints the summary, one line a seed on the way, and writes it to
 -- `bench-out/`. With `ours`, the default, it exits with 1 on a breach; with `naive` it exits
--- with 1 when the scenario did NOT catch the naive pattern.
+-- with 1 when the scenario did NOT catch the naive pattern. `cost` prints the writes a minute of
+-- the pattern by store, for one and three players mining a region, with commits every 10 or 30 s.
 local MiningTypes = require("../bench/mining/MiningTypes")
 local formatMiningSweep = require("../bench/mining/formatMiningSweep")
 local fs = require("@lune/fs")
+local measureMiningCost = require("../bench/mining/measureMiningCost")
 local process = require("@lune/process")
 local runMiningScenario = require("../bench/mining/runMiningScenario")
 local stdio = require("@lune/stdio")
@@ -107,9 +110,27 @@ elseif command == "sweep" then
     fs.writeFile(path, text)
     stdio.write(`\n{text}\nwritten to {path}\n`)
     process.exit(if bad then 1 else 0)
+elseif command == "cost" then
+    stdio.write("| Players | Commit every | players | players.decisions | regions.world | worlds.world | Total |\n")
+    stdio.write("|---|---|---|---|---|---|---|\n")
+    for _, players in { 1, 3 } do
+        for _, commitSeconds in { 0, 10, 30 } do
+            local perMinute = measureMiningCost(players, commitSeconds)
+            local cells: { string } = {}
+            local total = 0
+            for _, store in { "players", "players.decisions", "regions.world", "worlds.world" } do
+                local writes = perMinute[store] or 0
+                total += writes
+                table.insert(cells, string.format("%.1f", writes))
+            end
+            local every = if commitSeconds > 0 then `{commitSeconds} s` else "nobody mines"
+            stdio.write(`| {players} | {every} | {table.concat(cells, " | ")} | {string.format("%.1f", total)} |\n`)
+        end
+    end
+    process.exit(0)
 else
     fail(
-        "usage: lune run mining -- replay <seed> [--library ours|naive] | "
+        "usage: lune run mining -- replay <seed> [--library ours|naive] | cost | "
             .. "sweep [--seeds <count>] [--from <seed>] [--library ours|naive|both]"
     )
 end
