@@ -267,7 +267,7 @@ end
 
 ## The calls
 
-`Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `storeName` (the name of the built-in store, `<storeName>.decisions`), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults.
+`Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `storeName` (the name of the built-in store, `<storeName>.decisions`), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults. `instances` lists the other stores of the same server a trade may include (a store of worlds, of chests, any number): one module, one decision store (the first store's), each step routed to the store that declares its operation ([players and worlds](../transactions.md#players-and-worlds)).
 
 | Call | Yields | What it does |
 |---|---|---|
@@ -276,7 +276,7 @@ end
 | `outcomeAsync(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
 | `busy(id, slice?)` | no | Whether a trade reserves a slice of a held record now. |
 
-What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed feature (`Closed`, from your `allow` hook), no participant or too many (`Invalid`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
+What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed feature (`Closed`, from your `allow` hook), no participant or too many (`Invalid`), a step two stores both declare and hold (`Invalid`, `Ambiguous`), an operation no store declares (`UnknownOperation`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
 
 ## What is guaranteed
 
@@ -291,7 +291,7 @@ The result is reported from what the participants hold, never from the decision 
 
 ## Limits
 
-- Every participant must be a record **held by the server that runs the trade**, with its value free to move. Value that must cross servers goes through [transfers](transfers.md).
+- Every participant must be a record **held by the server that runs the trade**, in its store or in one of `instances`, with its value free to move. Value that must cross servers goes through [transfers](transfers.md).
 - One trade at a time per record, up to four participants.
 - While a trade is pending, every change of a slice it reserves is refused with `Busy`, a gain included: game code that earns coins into a reserved slice must take that answer and try again a second later. A gift that arrives meanwhile waits in the inbox and is credited afterwards.
 - A `beforeSave` collector of a reserved slice is not called until the trade is resolved.

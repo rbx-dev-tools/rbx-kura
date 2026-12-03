@@ -141,7 +141,7 @@ return function(spec: SpecTypes.Spec)
         bench.coins.changed(function(id: KuraTypes.Id, _: Coins, _: Coins, _: string?)
             local hold = if payer ~= nil then bench.state.holds[payer.sessionId] else nil
             if trading and id == SELLER and hold ~= nil then
-                table.insert(answers, resolveInMemory(bench.state, hold, "committed"))
+                table.insert(answers, resolveInMemory(hold, "committed"))
             end
         end)
         local session = bench.load(SELLER)

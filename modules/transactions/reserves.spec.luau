@@ -14,7 +14,11 @@ local PAYEE_KEY, PAYER_KEY = "u1002", "u1001"
 
 local SESSION: KuraTypes.Session = { id = PAYER, sessionId = "a#1", record = "player/u1001" }
 
-local function holdIn(phase: TransactionTypes.Phase, decision: TransactionTypes.DecisionState?): TransactionTypes.Hold
+local function holdIn(
+    member: TransactionTypes.Member,
+    phase: TransactionTypes.Phase,
+    decision: TransactionTypes.DecisionState?
+): TransactionTypes.Hold
     local prepared: TransactionTypes.Prepared = {
         id = "t1",
         participants = { SESSION.record },
@@ -23,7 +27,14 @@ local function holdIn(phase: TransactionTypes.Phase, decision: TransactionTypes.
         by = "a",
         at = 1,
     }
-    return { session = SESSION, prepared = prepared, phase = phase, decision = decision }
+    return {
+        member = member,
+        name = SESSION.record,
+        session = SESSION,
+        prepared = prepared,
+        phase = phase,
+        decision = decision,
+    }
 end
 
 type Leaving = {
@@ -98,21 +109,26 @@ end
 
 return function(spec: SpecTypes.Spec)
     spec.test("a hold reserves its slices until its steps are in memory or it is aborted", function(expect)
+        local member = createTransactionBench().state.members[1]
         expect.equal(reserves(nil, "coins"), false, "no hold")
         -- The phase comes in as a typed argument: one solver widens the items of a list to strings.
         local function reserving(phase: TransactionTypes.Phase, label: string)
-            expect.equal(reserves(holdIn(phase, nil), "coins"), true, label)
-            expect.equal(reserves(holdIn(phase, "committed"), "coins"), true, `{label}, committed`)
-            expect.equal(reserves(holdIn(phase, "aborted"), "coins"), false, `{label}, aborted: nothing will apply`)
-            expect.equal(reserves(holdIn(phase, nil), "bag"), false, "the other slices keep working")
-            expect.equal(reserves(holdIn(phase, nil), nil), true, "the record has a reservation")
+            expect.equal(reserves(holdIn(member, phase, nil), "coins"), true, label)
+            expect.equal(reserves(holdIn(member, phase, "committed"), "coins"), true, `{label}, committed`)
+            expect.equal(
+                reserves(holdIn(member, phase, "aborted"), "coins"),
+                false,
+                `{label}, aborted: nothing will apply`
+            )
+            expect.equal(reserves(holdIn(member, phase, nil), "bag"), false, "the other slices keep working")
+            expect.equal(reserves(holdIn(member, phase, nil), nil), true, "the record has a reservation")
         end
         reserving("reserved", "reserved")
         reserving("prepared", "prepared")
         reserving("decided", "decided")
         reserving("applying", "applying")
         local function free(phase: TransactionTypes.Phase, label: string)
-            local hold = holdIn(phase, "committed")
+            local hold = holdIn(member, phase, "committed")
             expect.equal(reserves(hold, "coins"), false, `{label}: nothing is left to apply`)
             expect.equal(reserves(hold, nil), false, label)
         end

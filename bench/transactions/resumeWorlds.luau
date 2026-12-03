@@ -30,8 +30,9 @@ local function resumeWorlds(node: TradeTypes.Node, userId: number)
         end
     end
     table.sort(creating)
-    local worlds = worldSide(node)
+
     for _, worldId in creating do
+        local worlds = worldSide(node, worldId)
         local world = holdWorld(node, worldId)
         if world == nil or not worlds.apply(worldId, "Realm.found", { owner = userId }).ok then
             continue

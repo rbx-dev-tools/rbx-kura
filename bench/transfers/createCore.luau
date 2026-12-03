@@ -7,6 +7,7 @@
 -- back are: a slice is declared with `unknown` as its type and each operation narrows what it is
 -- given.
 local KuraTypes = require("../../src/KuraTypes")
+local ServiceTypes = require("../../src/core/services/ServiceTypes")
 local TransferFormat = require("./TransferFormat")
 local TransferTypes = require("./TransferTypes")
 local WorldTypes = require("../sim/WorldTypes")
@@ -20,14 +21,24 @@ type Session = KuraTypes.Session
 local function createCore(
     server: WorldTypes.Server,
     world: WorldTypes.World,
+    storeName: string?,
+    -- The write window of another instance of the same server, which this one shares as two
+    -- instances of a live server do (`serverShareOf`): their writes, and the count of loads that
+    -- numbers their session ids.
+    writes: ServiceTypes.WriteWindow?,
+    -- True for an instance that reads its request budget (`TransferTypes.NodeOptions`).
     budget: boolean?
 ): (TransferTypes.Core, KuraTypes.Store)
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
     local services = createNodeServices(server, world, counters, warnings, budget)
+    -- Kept when no window is given: the one a budget gives, shared by every instance of the server.
+    if writes ~= nil then
+        services.writes = writes
+    end
     local store = createStore({
         services = services,
-        storeName = TransferFormat.GAME,
+        storeName = storeName or TransferFormat.GAME,
         freezeValues = true,
         strictUpdates = true,
     })

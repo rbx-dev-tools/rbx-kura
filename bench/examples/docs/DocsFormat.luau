@@ -31,6 +31,7 @@ local PAGES: { string } = {
     "docs/guides/migrations.md",
     "docs/guides/reading-data.md",
     "docs/guides/reacting-to-changes.md",
+    "docs/transactions.md",
 }
 table.freeze(PAGES)
 

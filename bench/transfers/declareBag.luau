@@ -76,6 +76,9 @@ local function declareBag(core: TransferTypes.Core, inbox: InboxTypes.Inbox, dro
     local give = core.operation({ name = "Bag.give", slice = "bag", run = turn("held", nil, true) })
     local take = core.operation({ name = "Bag.take", slice = "bag", run = turn("ground", nil, true) })
     local receiveItem = core.operation({ name = "Bag.receive", slice = "bag", run = receive })
+    -- A despawn: the item stays among the unique items of the record, marked as destroyed, so that
+    -- a destruction is declared and counted, never a silent loss.
+    core.operation({ name = "Bag.despawn", slice = "bag", run = turn("held", "despawned", false) })
     local markDropped = core.operation({ name = "Bag.drop", slice = "bag", run = turn("held", "ground", false) })
     local unmark = core.operation({ name = "Bag.restore", slice = "bag", run = turn("ground", "held", false) })
     return {

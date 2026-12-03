@@ -1196,7 +1196,7 @@ Calls: `operation`, `withPlayer`, `applyFor`, `read`, `readAsync`, `forget`, `fo
 Transactions.create(store: Kura.Store, config: Transactions.Config?): Transactions.Transactions
 ```
 
-Trades between records this server holds: every step or none.
+Trades between records this server holds: every step or none. `config.instances` adds the other stores of the server a trade may include (worlds, chests, any number), one module and one decision store over all of them ([players and worlds](../transactions.md#players-and-worlds)).
 
 <!-- example: reference/apiModules.transactions -->
 ```luau

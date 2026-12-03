@@ -3,12 +3,14 @@
 --   lune run transactions -- list
 --   lune run transactions -- replay <scenario> <seed> [--library ours|naive]
 --   lune run transactions -- sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]
+--   lune run transactions -- cost
 --   lune run transactions -- capacity [--seeds <count>]
 --
 -- `replay` runs one scenario for one seed and prints the violations and the counts. `sweep` runs
 -- the seeds of every scenario, or of the one given (20 by default, from seed 1), prints the
 -- summary and writes it to `bench-out/`. With `ours`, the default, it exits with 1 on a breach;
 -- with `naive` it exits with 1 when a scenario did NOT catch the naive transaction.
+-- `cost` prints the writes of one trade by number of instances and of items (design 36.9).
 -- `capacity` runs the short shutdown with no injected fault over a grid of records and players
 -- (3 seeds each by default) and writes the table to `bench-out/capacity.md`.
 --
@@ -17,6 +19,7 @@ local TradeTypes = require("../bench/transactions/TradeTypes")
 local checkTrades = require("../bench/transactions/checkTrades")
 local formatTradeSweep = require("../bench/transactions/formatTradeSweep")
 local fs = require("@lune/fs")
+local measureTradeCost = require("../bench/transactions/measureTradeCost")
 local measureCapacity = require("../bench/transactions/measureCapacity")
 local process = require("@lune/process")
 local runTradeScenario = require("../bench/transactions/runTradeScenario")
@@ -159,9 +162,24 @@ elseif command == "sweep" then
     fs.writeFile(path, text)
     stdio.write(`\n{text}\nwritten to {path}\n`)
     process.exit(if bad then 1 else 0)
+elseif command == "cost" then
+    -- The writes of one trade by instances and items (design 36.9), on the memory world.
+    stdio.write("| Instances | Items | Record writes | Decision calls | Total |\n|---|---|---|---|---|\n")
+    for instances = 2, 4 do
+        for _, items in { 1, 10, 40 } do
+            local counts, total = measureTradeCost(instances, items)
+            local calls = 0
+            local decision: { [string]: number } = counts["Players.decisions"] or {}
+            for _, count in decision do
+                calls += count
+            end
+            stdio.write(`| {instances} | {items} | {total - calls} | {calls} | {total} |\n`)
+        end
+    end
 else
     fail(
-        "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | capacity | "
+        "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | "
+            .. "capacity | cost | "
             .. "sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]"
     )
 end

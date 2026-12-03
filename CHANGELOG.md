@@ -82,9 +82,18 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Added
 
+- Trades across the stores of one server: `Transactions.create(players, { instances = { worlds,
+  chests } })` makes one module over any number of stores (players, worlds, chests, loot tables),
+  one call, the same outcomes, one decision store, the first store's. Each step goes to the store
+  that declares its operation; a step two stores both declare and both hold is refused with
+  `Invalid` (`Ambiguous`), an operation no store declares with `UnknownOperation`. A trade costs
+  two writes per participant and two calls on the decision store, whatever its number of items
+  ([what a trade costs](docs/transactions.md#what-a-trade-costs), with the patterns that keep a
+  game within the write budget). `Kura.Host` gains `instanceName` and `declares(operation)`, for
+  modules.
 - [Players and worlds](docs/transactions.md#players-and-worlds): what moves value between a player
-  and a world today (a transaction on one instance; the inbox across two instances that share
-  the store name), what one store for both costs, and the pattern that creates a world and its
+  and a world (a transaction in one store or across two; the inbox across two instances only
+  when they share the store name), what one store for both costs, and the pattern that creates a world and its
   index without an index pointing to no world or a world created twice.
 
 - [Support from an Open Cloud task](docs/guides/support-tools.md#from-an-open-cloud-task): what

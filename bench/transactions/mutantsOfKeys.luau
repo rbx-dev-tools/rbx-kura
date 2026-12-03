@@ -133,15 +133,19 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "askWrite", old = "pending = held.pending,", new = "pending = nil," },
     { file = "askWrite", old = "prepare = prepare,", new = "prepare = held.prepare or prepare," },
 
-    -- isServing, outcomeOf, groupSteps
-    { file = "isServing", old = "state.host.sessionOf(session.record) == session", new = "state.host.isHeld(session)" },
-    { file = "outcomeOf", old = "return recorded.outcome", new = 'return "applied"' },
+    -- isServing, outcomeOf, routeSteps
+    { file = "isServing", old = "host.sessionOf(session.record) == session", new = "host.isHeld(session)" },
+    {
+        file = "outcomeOf",
+        old = "if recorded ~= nil then recorded.outcome else nil",
+        new = 'if recorded ~= nil then "applied" else nil',
+    },
     { file = "outcomeOf", old = "if session ~= nil then", new = "if false then" },
     { file = "outcomeOf", old = "if place ~= nil then", new = "if false then" },
     {
-        file = "groupSteps",
-        old = "table.sort(participants)",
-        new = "table.sort(participants, function(a, b) return a > b end)",
+        file = "routeSteps",
+        old = "table.sort(routed.participants)",
+        new = "table.sort(routed.participants, function(a, b) return a > b end)",
     },
 
     -- sweepTransaction

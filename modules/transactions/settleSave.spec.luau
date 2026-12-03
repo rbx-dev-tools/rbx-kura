@@ -27,8 +27,14 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local session = bench.load(USER)
         local future = prepared(session.record)
-        local hold: TransactionTypes.Hold =
-            { session = session, prepared = future, phase = "asked", decision = "aborted" }
+        local hold: TransactionTypes.Hold = {
+            member = bench.state.members[1],
+            name = session.record,
+            session = session,
+            prepared = future,
+            phase = "asked",
+            decision = "aborted",
+        }
         bench.state.holds[session.sessionId] = hold
         local asked = { resolved = {}, count = 0, resolve = { id = "t1", outcome = "aborted" } }
         bench.host.setZone(session, ZONE, asked)
@@ -38,7 +44,7 @@ return function(spec: SpecTypes.Spec)
         end
 
         -- The key already held a release of this session, or this revision: nothing was merged.
-        settleSave(bench.state, session, "Saved", { [ZONE] = inKey }, save(false))
+        settleSave(bench.state, bench.state.members[1], session, "Saved", { [ZONE] = inKey }, save(false))
         expect.equal(hold.found, nil, "the outcome it asked for is in no key")
         expect.equal(hold.phase, "asked")
         expect.equal(bench.state.holds[session.sessionId], hold, "the slices stay reserved")
@@ -47,7 +53,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(memory.resolve, { id = "t1", outcome = "aborted" }, "and the ask stays for the next write")
 
         -- The same answer from a call that wrote: the snapshot was merged into what it saw.
-        settleSave(bench.state, session, "Saved", { [ZONE] = inKey }, save(true))
+        settleSave(bench.state, bench.state.members[1], session, "Saved", { [ZONE] = inKey }, save(true))
         expect.equal(hold.found, "aborted")
         expect.equal(hold.phase, "resolved")
         expect.equal(bench.state.holds[session.sessionId], nil)
@@ -62,7 +68,7 @@ return function(spec: SpecTypes.Spec)
         bench.host.setZone(session, ZONE, asked)
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = true }
-        settleSave(bench.state, session, "Saved", {}, save)
+        settleSave(bench.state, bench.state.members[1], session, "Saved", {}, save)
         local memory = readZone(bench.host.zone(session, ZONE))
         expect.equal(memory.pending, future, "the key holds the future state")
         expect.equal(memory.prepare, nil, "so the next write is not asked to store it again")
@@ -71,13 +77,18 @@ return function(spec: SpecTypes.Spec)
     spec.test("an outcome the key already holds is believed, written or not", function(expect)
         local bench = createTransactionBench()
         local session = bench.load(USER)
-        local hold: TransactionTypes.Hold =
-            { session = session, prepared = prepared(session.record), phase = "prepared" }
+        local hold: TransactionTypes.Hold = {
+            member = bench.state.members[1],
+            name = session.record,
+            session = session,
+            prepared = prepared(session.record),
+            phase = "prepared",
+        }
         bench.state.holds[session.sessionId] = hold
         local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = false }
-        settleSave(bench.state, session, "Saved", { [ZONE] = inKey }, save)
+        settleSave(bench.state, bench.state.members[1], session, "Saved", { [ZONE] = inKey }, save)
         expect.equal(hold.found, "applied")
         expect.equal(bench.state.holds[session.sessionId], nil)
         expect.equal(#bench.world.failures, 0)
@@ -86,15 +97,21 @@ return function(spec: SpecTypes.Spec)
     spec.test("steps applied under an outcome the key holds as aborted are reported", function(expect)
         local bench = createTransactionBench()
         local session = bench.load(USER)
-        local hold: TransactionTypes.Hold =
-            { session = session, prepared = prepared(session.record), phase = "asked", decision = "committed" }
+        local hold: TransactionTypes.Hold = {
+            member = bench.state.members[1],
+            name = session.record,
+            session = session,
+            prepared = prepared(session.record),
+            phase = "asked",
+            decision = "committed",
+        }
         bench.state.holds[session.sessionId] = hold
         local inKey = { resolved = { t1 = { outcome = "aborted", n = 1 } }, count = 1 }
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = true }
-        settleSave(bench.state, session, "Failed", { [ZONE] = inKey }, save)
+        settleSave(bench.state, bench.state.members[1], session, "Failed", { [ZONE] = inKey }, save)
         expect.equal(hold.found, nil, "a save that was not saved says nothing")
-        settleSave(bench.state, session, "Saved", { [ZONE] = inKey }, save)
+        settleSave(bench.state, bench.state.members[1], session, "Saved", { [ZONE] = inKey }, save)
         expect.equal(hold.found, "aborted", "the key is still what is reported")
         expect.equal(bench.world.counts["transactions.conflict"], 1)
         expect.equal(

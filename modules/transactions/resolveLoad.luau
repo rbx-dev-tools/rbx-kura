@@ -22,8 +22,13 @@ local finishDecision = require("./finishDecision")
 local readZone = require("./readZone")
 local resolveInMemory = require("./resolveInMemory")
 
-local function resolveLoad(state: TransactionTypes.State, session: Kura.Session, seen: { [string]: unknown }): boolean
-    local host = state.host
+local function resolveLoad(
+    state: TransactionTypes.State,
+    member: TransactionTypes.Member,
+    session: Kura.Session,
+    seen: { [string]: unknown }
+): boolean
+    local host = member.host
     local services = host.services
     local stored = readZone(seen[TransactionFormat.ZONE])
     local prepared = stored.pending
@@ -34,22 +39,36 @@ local function resolveLoad(state: TransactionTypes.State, session: Kura.Session,
     elseif prepared == nil then
         return true
     end
+    -- The record's name as a participant of this group (design 36.4). A pending state that does
+    -- not list it was written by another group, or before this instance joined or left one: its
+    -- decision is in a store this group may not reach, and asking this group's store for the abort
+    -- could lift one side of a committed trade (design 36.6). It stays as the key holds it.
+    local name = member.prefix .. session.record
+    if table.find(prepared.participants, name) == nil then
+        services.report.count("transactions.loadForeign", 1)
+        services.report.warn(
+            `transactions: {session.record} holds the pending transaction {prepared.id} of another group of instances`
+        )
+        return false
+    end
     local decision: TransactionTypes.DecisionState? = decide(state, prepared.id, "aborted", prepared.participants)
     if decision == nil then
         services.report.count("transactions.loadUndecided", 1)
         return false
     end
     local hold: TransactionTypes.Hold = {
+        member = member,
+        name = name,
         session = session,
         prepared = prepared,
         phase = "prepared",
     }
     state.holds[session.sessionId] = hold
-    local resolved = resolveInMemory(state, hold, decision)
+    local resolved = resolveInMemory(hold, decision)
     if not resolved and host.saveAsync(session) == "Saved" and host.isHeld(session) then
         -- An acquisition adopted from an earlier try has no lease until its first saved write.
         -- That save may have answered without this session holding the record any more.
-        resolved = resolveInMemory(state, hold, decision)
+        resolved = resolveInMemory(hold, decision)
     end
     local outcome: Kura.SaveOutcome = if resolved then host.saveAsync(session) else "Failed"
     if state.holds[session.sessionId] == hold then
@@ -61,7 +80,7 @@ local function resolveLoad(state: TransactionTypes.State, session: Kura.Session,
     end
     services.report.count("transactions.loadResolved", 1)
     services.tasks.spawn(function()
-        finishDecision(state, prepared.id, { session.record }, false)
+        finishDecision(state, prepared.id, { name }, false)
     end)
     return true
 end

@@ -4,15 +4,18 @@ local absentParticipant = require("./stories/absentParticipant")
 local createBudgetStory = require("./stories/createBudgetStory")
 local createChestStory = require("./stories/createChestStory")
 local createCreationStory = require("./stories/createCreationStory")
+local createFrenzyStory = require("./stories/createFrenzyStory")
 local createGroundStory = require("./stories/createGroundStory")
 local createSaveFailStory = require("./stories/createSaveFailStory")
 local creditDuringPending = require("./stories/creditDuringPending")
+local deathDrop = require("./stories/deathDrop")
 local decisionStoreDown = require("./stories/decisionStoreDown")
 local frozenCoordinator = require("./stories/frozenCoordinator")
 local latePrepare = require("./stories/latePrepare")
 local orphanSweep = require("./stories/orphanSweep")
 local prepareFails = require("./stories/prepareFails")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
+local storeSpan = require("./stories/storeSpan")
 local tradeSoup = require("./stories/tradeSoup")
 local transactionInterleaved = require("./stories/transactionInterleaved")
 
@@ -33,6 +36,10 @@ local tradeScenarios: { TradeTypes.Scenario } = {
     createChestStory(true),
     createGroundStory(false),
     createGroundStory(true),
+    createFrenzyStory(false),
+    createFrenzyStory(true),
+    deathDrop,
+    storeSpan,
     createSaveFailStory(),
     createBudgetStory(20, 0),
     createBudgetStory(20, 1),

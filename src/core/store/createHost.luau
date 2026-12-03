@@ -121,6 +121,10 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
         storeName = function(kind: string, chosen: string?): string
             return claimStoreName(context.naming, claimed, kind, chosen, isStudio)
         end,
+        instanceName = context.naming.storeName,
+        declares = function(operation: string): boolean
+            return context.operations[operation] ~= nil
+        end,
         sessionOf = sessionOf,
         reloading = function(id: KuraTypes.Id): boolean
             return context.reloads[id] ~= nil

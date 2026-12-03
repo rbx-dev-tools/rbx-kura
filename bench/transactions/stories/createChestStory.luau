@@ -5,9 +5,8 @@
 -- last player leaves with a move in flight (the server then holds only the world), the server
 -- shuts down, and the next server takes the world and finishes or undoes what was pending.
 --
--- `split` keeps players and worlds in two instances of each server, and moves go through the
--- inbox (the only module that crosses instances); otherwise one instance holds both, and each
--- move is one transaction. Checked: every coin and item across all records of players and worlds,
+-- `split` keeps players and worlds in two instances of each server, one group of the transactions
+-- module (design 36); otherwise one instance holds both. Either way each move is one transaction. Checked: every coin and item across all records of players and worlds,
 -- with what is still on its way, no copy and no loss (checkCoins, checkItems), and nothing
 -- pending at rest.
 local TradeTypes = require("../TradeTypes")
@@ -23,7 +22,7 @@ local function createChestStory(split: boolean): TradeTypes.Scenario
         summary = "Players put items and coins into the chest of a world a server holds with no "
             .. "player, and take some out, "
             .. (if split
-                then "through the inbox between two instances of the server"
+                then "each move one transaction across two instances of the server"
                 else "each move one transaction on one instance")
             .. "; crash at a random write, Unknown answers, a player and then the last player "
             .. "leaving with a move in flight, a shutdown; the next server takes the world.",
@@ -57,11 +56,7 @@ local function createChestStory(split: boolean): TradeTypes.Scenario
 
             local function move(node: TradeTypes.Node, from: number | string, to: number | string, item: string?)
                 local amount = random.integer(1, 15)
-                if split then
-                    stage.send(node, from, to, item, amount)
-                else
-                    stage.move(node, from, to, item, amount)
-                end
+                stage.move(node, from, to, item, amount)
             end
             -- One move between a player and the chest, either way.
             local function act(node: TradeTypes.Node, userId: number)

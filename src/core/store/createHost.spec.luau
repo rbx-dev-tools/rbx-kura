@@ -153,6 +153,15 @@ return function(spec: SpecTypes.Spec)
         expect.equal(host.sessionOf("player/u1234567890"), nil, "nothing is loaded")
     end)
 
+    spec.test("a host names its instance and says which operations it declares", function(expect)
+        -- What a module over several instances routes a step with (design 36.3, 36.4).
+        local world = createMemoryWorld()
+        local host = hostOf(createCoinsGame(world, "a").store)
+        expect.equal(host.instanceName, "spec", "the store name the game gave, as is")
+        expect.equal(host.declares("Coins.earn"), true)
+        expect.equal(host.declares("Coins.unknown"), false)
+    end)
+
     spec.test("a plug-in registers once, before any load, on zones that are free", function(expect)
         local world = createMemoryWorld()
         local game = createCoinsGame(world, "a")

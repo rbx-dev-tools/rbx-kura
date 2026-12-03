@@ -18,9 +18,13 @@ local CAUGHT: { [string]: { number } } = {
     worldCreation = { 1, 7 },
     worldCreationSplit = { 1, 4 },
     worldChest = { 1, 2 },
-    worldChestSplit = { 1, 2 },
+    worldChestSplit = { 2, 3 },
     groundDrop = { 1, 2 },
     groundDropSplit = { 2, 7 },
+    chestFrenzy = { 1, 2 },
+    chestFrenzyBatched = { 1, 2 },
+    deathDrop = { 2, 3 },
+    storeSpan = { 2, 4 },
     tradeSaveFails = { 1, 2 },
 }
 

@@ -7,8 +7,8 @@
 local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
-local groupSteps = require("./groupSteps")
 local readZone = require("./readZone")
+local routeSteps = require("./routeSteps")
 local runTransaction = require("./runTransaction")
 local createPending = Kura.internal.createPending
 
@@ -43,25 +43,35 @@ local function startTransaction(state: TransactionTypes.State, steps: { Kura.Ope
             return refuse("Invalid", badTarget)
         end
     end
-    local grouped = groupSteps(host.recordOf, steps)
-    if #grouped.participants == 0 or #grouped.participants > state.limits.maxParticipants then
+    local routed: TransactionTypes.Routed?, refusal: Kura.Reason?, detail: unknown = routeSteps(state, steps)
+    if routed == nil then
+        local reason: Kura.Reason = refusal or "Invalid"
+        return refuse(reason, detail)
+    end
+    if #routed.participants == 0 or #routed.participants > state.limits.maxParticipants then
         return refuse("Invalid")
     end
     local sessions: { Kura.Session } = {}
     local slices: { { string } } = {}
-    for index, record in grouped.participants do
-        local session = host.sessionOf(record)
-        if session == nil then
-            return refuse("NotLoaded", record)
+    for index, name in routed.participants do
+        local place = routed.places[name]
+        local placeHost = place.member.host
+        if placeHost.closing() then
+            -- Another instance of the group began to close (design 36.8).
+            return refuse("Closing")
         end
-        local stored = readZone(host.zone(session, TransactionFormat.ZONE))
-        if not host.canMoveValue(session) then
-            return refuse("NotConfirmed", record)
+        local session = placeHost.sessionOf(place.record)
+        if session == nil then
+            return refuse("NotLoaded", name)
+        end
+        local stored = readZone(placeHost.zone(session, TransactionFormat.ZONE))
+        if not placeHost.canMoveValue(session) then
+            return refuse("NotConfirmed", name)
         elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then
             -- One transaction at a time per record.
-            return refuse("Busy", record)
+            return refuse("Busy", name)
         end
-        local tried = host.steps(session, grouped.steps[record], "trial", nil)
+        local tried = placeHost.steps(session, routed.steps[name], "trial", nil)
         if not tried.ok then
             local why: Kura.Reason = tried.reason or "Refused"
             return refuse(why, tried.detail)
@@ -72,21 +82,23 @@ local function startTransaction(state: TransactionTypes.State, steps: { Kura.Ope
 
     local run: TransactionTypes.Run = {
         id = id,
-        participants = grouped.participants,
+        participants = routed.participants,
         holds = {},
         control = control,
         reported = false,
         finished = false,
     }
     local at = services.clocks.time()
-    for index, record in grouped.participants do
+    for index, name in routed.participants do
         local session = sessions[index]
         local hold: TransactionTypes.Hold = {
+            member = routed.places[name].member,
+            name = name,
             session = session,
             prepared = {
                 id = id,
-                participants = grouped.participants,
-                steps = grouped.steps[record],
+                participants = routed.participants,
+                steps = routed.steps[name],
                 slices = slices[index],
                 by = services.server.jobId,
                 at = at,

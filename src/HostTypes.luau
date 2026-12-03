@@ -147,6 +147,12 @@ export type Host = {
     -- on a chosen name another store of the instance already has. Reached through
     -- `services.dataStores`, it follows the storage the instance chose (A18).
     storeName: (kind: string, chosen: string?) -> string,
+    -- The store name the game gave this instance (`storeName`), used as is: what tells the
+    -- instances of one server apart (a module over several of them, design 36.4).
+    instanceName: string,
+    -- Whether this instance declares the operation of that name: operations are declared per
+    -- instance, so this is how a module over several instances routes a step (design 36.3).
+    declares: (operation: string) -> boolean,
     -- The session this server holds on a record, from `loaded` until a release is asked for.
     sessionOf: (record: string) -> Session?,
     -- Whether that very session still holds its record: from `resolveOnLoad` until its end.

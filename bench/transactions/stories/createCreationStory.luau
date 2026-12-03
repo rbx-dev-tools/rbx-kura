@@ -3,9 +3,10 @@
 -- crashes at a random write (any step of a creation, over the seeds), writes fail or land with an
 -- Unknown answer, players leave in the middle of a creation, and the next server finishes what
 -- was pending when the players load there. `split` puts players and worlds in two instances of
--- each server (the intent first), otherwise in one (one transaction). At rest every "ready" entry
--- points to a world created for its owner, every created world is listed once, and no entry is
--- left "creating" (checkRealms).
+-- each server, one group of the transactions module (design 36), otherwise in one: either way one
+-- transaction for the index and the world; the naive form of `split` writes the index, then the
+-- world. At rest every "ready" entry points to a world created for its owner, every created world
+-- is listed once, and no entry is left "creating" (checkRealms).
 local SimFormat = require("../../sim/SimFormat")
 local TradeTypes = require("../TradeTypes")
 local crashAtWrite = require("../crashAtWrite")
@@ -18,9 +19,9 @@ local function createCreationStory(split: boolean): TradeTypes.Scenario
         name = if split then "worldCreationSplit" else "worldCreation",
         summary = if split
             then "Players create worlds on servers that keep players and worlds in two instances "
-                .. "(the intent first, then the world, then the entry ready); the server crashes at "
-                .. "a random write, writes fail or land with an Unknown answer, players leave "
-                .. "mid-creation; the next server finishes the pending entries."
+                .. "of one group (one transaction across them for the index and the world); the server "
+                .. "crashes at a random write, writes fail or land with an Unknown answer, players leave "
+                .. "mid-creation; the next server resolves what was pending."
             else "Players create worlds on servers that keep players and worlds in one instance "
                 .. "(one transaction for the index and the world); the server crashes at a random "
                 .. "write, writes fail or land with an Unknown answer, players leave mid-creation.",

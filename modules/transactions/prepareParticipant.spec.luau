@@ -36,13 +36,19 @@ return function(spec: SpecTypes.Spec)
         local prepared = future("t1", session.record)
         -- Memory already shows the pending state: only a saved write may be believed.
         bench.host.setZone(session, ZONE, { pending = prepared, resolved = {}, count = 0 })
-        local hold: TransactionTypes.Hold = { session = session, prepared = prepared, phase = "reserved" }
-        expect.equal(prepareParticipant(bench.state, hold), false, "its outcome is unknown")
+        local hold: TransactionTypes.Hold = {
+            member = bench.state.members[1],
+            name = session.record,
+            session = session,
+            prepared = prepared,
+            phase = "reserved",
+        }
+        expect.equal(prepareParticipant(hold), false, "its outcome is unknown")
         expect.equal(hold.phase, "prepared", "the prepare may have landed: it needs a resolve write")
         answer = "Failed"
-        expect.equal(prepareParticipant(bench.state, hold), false)
+        expect.equal(prepareParticipant(hold), false)
         answer = "Saved"
-        expect.equal(prepareParticipant(bench.state, hold), true)
+        expect.equal(prepareParticipant(hold), true)
     end)
 
     spec.test("a saved write that did not store the prepare prepares nothing", function(expect)
@@ -52,12 +58,17 @@ return function(spec: SpecTypes.Spec)
             end
         end)
         local session = bench.load(USER)
-        local hold: TransactionTypes.Hold =
-            { session = session, prepared = future("t1", session.record), phase = "reserved" }
+        local hold: TransactionTypes.Hold = {
+            member = bench.state.members[1],
+            name = session.record,
+            session = session,
+            prepared = future("t1", session.record),
+            phase = "reserved",
+        }
         -- The merge refused it: the key already holds an outcome for this transaction.
-        expect.equal(prepareParticipant(bench.state, hold), false, "the key holds no pending state")
+        expect.equal(prepareParticipant(hold), false, "the key holds no pending state")
         bench.host.setZone(session, ZONE, { pending = future("t2", session.record), resolved = {}, count = 0 })
-        expect.equal(prepareParticipant(bench.state, hold), false, "nor does the one of another transaction count")
+        expect.equal(prepareParticipant(hold), false, "nor does the one of another transaction count")
     end)
 
     spec.test("an ask keeps what memory knows of the key and replaces the ask before it", function(expect)
@@ -66,14 +77,14 @@ return function(spec: SpecTypes.Spec)
         local inKey = future("t1", session.record)
         local outcomes = { t0 = { outcome = "applied", n = 3 } }
         bench.host.setZone(session, ZONE, { pending = inKey, resolved = outcomes, count = 3 })
-        askWrite(bench.state, session, future("t2", session.record), nil)
-        askWrite(bench.state, session, future("t3", session.record), nil)
+        askWrite(bench.state.host, session, future("t2", session.record), nil)
+        askWrite(bench.state.host, session, future("t3", session.record), nil)
         local memory = readZone(bench.host.zone(session, ZONE))
         expect.equal(memory.pending, inKey)
         expect.equal(memory.resolved, outcomes)
         expect.equal(memory.count, 3)
         expect.equal(memory.prepare and memory.prepare.id, "t3", "the last ask is the one the next write carries")
-        askWrite(bench.state, session, nil, { id = "t1", outcome = "aborted" })
+        askWrite(bench.state.host, session, nil, { id = "t1", outcome = "aborted" })
         memory = readZone(bench.host.zone(session, ZONE))
         expect.equal(memory.prepare, nil)
         expect.equal(memory.resolve, { id = "t1", outcome = "aborted" })

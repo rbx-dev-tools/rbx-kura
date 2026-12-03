@@ -66,6 +66,7 @@ return function(store: Kura.Store, inbox: Inbox.Inbox)
     return {
         bag = bag,
         add = add,
+        --- piece calls
         -- The item id first, then the arguments the four operations are given.
         drop = function(userId: number, swordId: string): Kura.Result<nil>
             return drops.drop(userId, sword, swordId, { id = swordId })
@@ -73,6 +74,7 @@ return function(store: Kura.Store, inbox: Inbox.Inbox)
         pickUp = function(pickerId: number, swordId: string): Kura.Pending<nil>
             return drops.pickUp(pickerId, swordId)
         end,
+        --- end piece
         takeBack = drops.takeBack,
         onGround = drops.onGround,
     }

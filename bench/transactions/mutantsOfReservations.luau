@@ -28,13 +28,13 @@ local mutants: { TradeTypes.Mutant } = {
     -- Decided steps asked for by nobody: the core refuses them.
     {
         file = "applyDecision",
-        old = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)',
+        old = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, hold.member.plugin)',
         new = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, nil)',
     },
     -- The resolution is not in memory when the steps tell their listeners.
     {
         file = "applyDecision",
-        old = '        askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })\n        local tried',
+        old = '        askWrite(host, hold.session, nil, { id = prepared.id, outcome = "applied" })\n        local tried',
         new = "        local tried",
     },
     -- Steps that were refused leave their resolution asked for: the next write records `applied`
@@ -62,7 +62,7 @@ local mutants: { TradeTypes.Mutant } = {
     {
         file = "resolveInMemory",
         old = 'elseif phase == "applying" then\n        -- Called back from inside its own steps: they are not done yet.\n        return false',
-        new = 'elseif phase == "applying" then\n        return applyDecision(state, hold, decision, false)',
+        new = 'elseif phase == "applying" then\n        return applyDecision(hold, decision, false)',
     },
 
     -- runTransaction: the decision of a participant that is leaving

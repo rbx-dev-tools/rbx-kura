@@ -10,7 +10,8 @@ export type Coins = {
     received: { [string]: number },
 }
 
--- Unique items. An item is "held" or on the "ground"; either way it is in the record.
+-- Unique items. An item is "held", on the "ground", or "despawned" (destroyed by a declared
+-- operation of the game); in every state it is in the record.
 -- `minted` keeps every id this record created, `gave` and `got` count the hand-overs of each id.
 export type Bag = {
     items: { [string]: string },

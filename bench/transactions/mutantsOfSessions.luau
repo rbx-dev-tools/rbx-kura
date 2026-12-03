@@ -2,7 +2,7 @@
 -- coordinator, the resolution in memory, what a saved write tells, the load. See `mutants.luau`.
 local TradeTypes = require("./TradeTypes")
 
-local STEPS = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, state.plugin)'
+local STEPS = 'tried = host.steps(hold.session, prepared.steps, "decided", counterpart, hold.member.plugin)'
 local BUSY = "elseif state.holds[session.sessionId] ~= nil or stored.pending ~= nil or stored.foreign ~= nil then"
 
 local mutants: { TradeTypes.Mutant } = {
@@ -10,14 +10,14 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "resolveInMemory", old = 'if phase == "asked" or phase == "resolved" then', new = "if false then" },
     {
         file = "resolveInMemory",
-        old = "return applyDecision(state, hold, decision, false)",
-        new = "return applyDecision(state, hold, decision, true)",
+        old = "return applyDecision(hold, decision, false)",
+        new = "return applyDecision(hold, decision, true)",
     },
     { file = "applyDecision", old = 'if decision == "aborted" then', new = 'if decision == "committed" then' },
     {
         file = "applyDecision",
-        old = 'askWrite(state, hold.session, nil, { id = prepared.id, outcome = "aborted" })',
-        new = 'askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })',
+        old = 'askWrite(host, hold.session, nil, { id = prepared.id, outcome = "aborted" })',
+        new = 'askWrite(host, hold.session, nil, { id = prepared.id, outcome = "applied" })',
     },
     { file = "applyDecision", old = 'hold.phase = "applying"', new = 'hold.phase = "decided"' },
     -- Steps that throw kill the coordinator, or leave the hold applying.
@@ -35,13 +35,13 @@ local mutants: { TradeTypes.Mutant } = {
     {
         file = "applyDecision",
         old = STEPS,
-        new = 'tried = host.steps(hold.session, prepared.steps, "trial", counterpart, state.plugin)',
+        new = 'tried = host.steps(hold.session, prepared.steps, "trial", counterpart, hold.member.plugin)',
     },
     { file = "applyDecision", old = "if tried == nil or not tried.ok then", new = "if false then" },
     {
         file = "applyDecision",
-        old = 'askWrite(state, hold.session, nil, { id = prepared.id, outcome = "applied" })',
-        new = 'askWrite(state, hold.session, nil, { id = prepared.id, outcome = "aborted" })',
+        old = 'askWrite(host, hold.session, nil, { id = prepared.id, outcome = "applied" })',
+        new = 'askWrite(host, hold.session, nil, { id = prepared.id, outcome = "aborted" })',
     },
     {
         file = "applyDecision",
@@ -88,7 +88,7 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "settleSave", old = "if run ~= nil and run.finished then", new = "if false then" },
     {
         file = "settleSave",
-        old = 'elseif run ~= nil and hold.phase == "decided" and isServing(state, session) then',
+        old = 'elseif run ~= nil and hold.phase == "decided" and isServing(host, session) then',
         new = "elseif false then",
     },
     {
@@ -109,10 +109,10 @@ local mutants: { TradeTypes.Mutant } = {
         new = "return true",
     },
     { file = "prepareParticipant", old = 'hold.phase = "prepared"', new = 'hold.phase = "reserved"' },
-    { file = "prepareParticipant", old = "if not isServing(state, session) then", new = "if false then" },
+    { file = "prepareParticipant", old = "if not isServing(host, session) then", new = "if false then" },
     {
         file = "resolveParticipant",
-        old = 'if hold.phase == "resolved" or not isServing(state, hold.session) then',
+        old = 'if hold.phase == "resolved" or not isServing(hold.member.host, hold.session) then',
         new = 'if hold.phase == "resolved" then',
     },
 
@@ -123,8 +123,8 @@ local mutants: { TradeTypes.Mutant } = {
         old = "elseif host.services.clocks.clock() - startedAt >= state.limits.abortSeconds then",
         new = "elseif false then",
     },
-    { file = "commitRefusal", old = "if not isServing(state, hold.session) then", new = "if false then" },
-    { file = "commitRefusal", old = "elseif not host.canMoveValue(hold.session) then", new = "elseif false then" },
+    { file = "commitRefusal", old = "elseif not isServing(holder, hold.session) then", new = "elseif false then" },
+    { file = "commitRefusal", old = "elseif not holder.canMoveValue(hold.session) then", new = "elseif false then" },
     { file = "commitRefusal", old = "if closed ~= nil then", new = "if false then" },
     { file = "awaitDecision", old = "if not run.reported then", new = "if false then" },
     { file = "awaitDecision", old = "if not held then", new = "if false then" },
@@ -152,7 +152,7 @@ local mutants: { TradeTypes.Mutant } = {
         old = 'if hold.phase == "reserved" and decision == "aborted" then',
         new = 'if decision == "aborted" then',
     },
-    { file = "runTransaction", old = "elseif isServing(state, hold.session) then", new = "elseif false then" },
+    { file = "runTransaction", old = "elseif isServing(hold.member.host, hold.session) or", new = "elseif false or" },
     { file = "runTransaction", old = "if applied == #run.holds then", new = "if applied > 0 then" },
     { file = "runTransaction", old = "elseif aborted == #run.holds then", new = "elseif aborted > 0 then" },
     {
@@ -174,11 +174,11 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "startTransaction", old = "if host.closing() then", new = "if false then" },
     {
         file = "startTransaction",
-        old = "#grouped.participants > state.limits.maxParticipants then",
+        old = "#routed.participants > state.limits.maxParticipants then",
         new = "false then",
     },
     { file = "startTransaction", old = "if closed ~= nil then", new = "if false then" },
-    { file = "startTransaction", old = "elseif not host.canMoveValue(session) then", new = "elseif false then" },
+    { file = "startTransaction", old = "if not placeHost.canMoveValue(session) then", new = "if false then" },
     { file = "startTransaction", old = BUSY, new = "elseif stored.pending ~= nil or stored.foreign ~= nil then" },
     {
         file = "startTransaction",
@@ -193,8 +193,8 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "startTransaction", old = "if not tried.ok then", new = "if false then" },
     {
         file = "startTransaction",
-        old = 'host.steps(session, grouped.steps[record], "trial", nil)',
-        new = 'host.steps(session, grouped.steps[record], "decided", nil)',
+        old = 'placeHost.steps(session, routed.steps[name], "trial", nil)',
+        new = 'placeHost.steps(session, routed.steps[name], "decided", nil)',
     },
     {
         file = "startTransaction",
@@ -236,8 +236,8 @@ local mutants: { TradeTypes.Mutant } = {
     { file = "resolveLoad", old = 'if outcome ~= "Saved" or hold.found == nil then', new = "if false then" },
     {
         file = "resolveLoad",
-        old = "finishDecision(state, prepared.id, { session.record }, false)",
-        new = "finishDecision(state, prepared.id, { session.record }, true)",
+        old = "finishDecision(state, prepared.id, { name }, false)",
+        new = "finishDecision(state, prepared.id, { name }, true)",
         model = "RemoveBeforeAcks",
     },
     {
@@ -247,17 +247,17 @@ local mutants: { TradeTypes.Mutant } = {
     },
 
     -- registerTransactions
-    { file = "registerTransactions", old = "if not host.supports(hook) then", new = "if false then" },
+    { file = "registerTransactions", old = "if not each.supports(hook) then", new = "if false then" },
     -- Ordinary game code changes a reserved slice, and a committed step then refuses.
     {
         file = "registerTransactions",
-        old = 'return if reserves(state.holds[session.sessionId], slice) then "Busy" else nil',
+        old = 'return if hold ~= nil and hold.member == memberOf() and reserves(hold, slice) then "Busy" else nil',
         new = "return nil",
     },
     {
         file = "registerTransactions",
-        old = "        state.holds[session.sessionId] = nil\n    end)",
-        new = "    end)",
+        old = "                state.holds[session.sessionId] = nil\n            end\n        end)",
+        new = "            end\n        end)",
     },
     {
         file = "registerTransactions",

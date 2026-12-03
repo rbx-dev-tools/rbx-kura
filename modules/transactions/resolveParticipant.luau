@@ -7,16 +7,12 @@ local TransactionTypes = require("./TransactionTypes")
 local isServing = require("./isServing")
 local resolveInMemory = require("./resolveInMemory")
 
-local function resolveParticipant(
-    state: TransactionTypes.State,
-    hold: TransactionTypes.Hold,
-    decision: TransactionTypes.DecisionState
-)
-    if hold.phase == "resolved" or not isServing(state, hold.session) then
+local function resolveParticipant(hold: TransactionTypes.Hold, decision: TransactionTypes.DecisionState)
+    if hold.phase == "resolved" or not isServing(hold.member.host, hold.session) then
         return
     end
-    if resolveInMemory(state, hold, decision) then
-        state.host.saveAsync(hold.session)
+    if resolveInMemory(hold, decision) then
+        hold.member.host.saveAsync(hold.session)
     end
 end
 

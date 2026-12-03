@@ -12,13 +12,6 @@ local Kura = require("./roblox_packages/Kura")
 -- Any handle that carries the name of a declared operation: the core's `Operation<A, R>` does.
 export type OperationRef = { name: string }
 
--- The steps of a transaction sorted by the record they change: the participants, in the order
--- of their names, and the steps of each, in the order given.
-export type Grouped = {
-    participants: { string },
-    steps: { [string]: { Kura.NamedStep } },
-}
-
 -- The decision key of each transaction, by transaction id: one store, written by compare and set.
 -- Every call yields and may throw, as the service does.
 export type DecisionStore = {
@@ -102,8 +95,33 @@ export type Memory = {
 -- ended it goes to "decided" with the decision, and its next owner resolves the record.
 export type Phase = "reserved" | "prepared" | "decided" | "applying" | "asked" | "resolved"
 
+-- One instance of the group the module runs over (design 36.2): its host, the plug-in the module
+-- registered on that host (the core runs decided steps only for the very table a host
+-- registered), and the prefix of the names of its records as participants: "" for the first
+-- instance, "<storeName>:" for any other (design 36.4).
+export type Member = {
+    host: Kura.Host,
+    plugin: Kura.Plugin,
+    prefix: string,
+}
+
+-- Where a participant is: the instance that holds it and its record name there.
+export type Place = { member: Member, record: string }
+
+-- The steps of a transaction routed to their instances (design 36.3): the participants, by name
+-- in name order, the steps of each in the order given, and where each one is.
+export type Routed = {
+    participants: { string },
+    steps: { [string]: { Kura.NamedStep } },
+    places: { [string]: Place },
+}
+
 -- One participant of a transaction this server is working on: the reservation of its slices.
 export type Hold = {
+    -- The instance of the group that holds the record, and the record's name as a participant
+    -- (design 36.4): every write and every acknowledgement of this participant goes through them.
+    member: Member,
+    name: string,
     session: Kura.Session,
     prepared: Prepared,
     phase: Phase,
@@ -135,9 +153,12 @@ export type Limits = {
 }
 
 export type State = {
+    -- The host of the first instance: its services, its clock, its decision store.
     host: Kura.Host,
-    -- The plug-in the module registered: what the core runs its decided steps for.
+    -- The plug-in the module registered on it: what the core runs its decided steps for.
     plugin: Kura.Plugin,
+    -- Every instance of the group, the first one first (design 36.2).
+    members: { Member },
     decisions: DecisionStore,
     -- The name of the data store of the built-in decision store; nil when the game gave its own.
     decisionStore: string?,
@@ -159,6 +180,12 @@ export type Config = {
     abortSeconds: number?,
     outcomesKept: number?,
     maxParticipants: number?,
+    -- The other instances of this server a trade may take participants from (design 36): a store
+    -- of worlds, of chests, of anything. One module over all of them, with one decision store,
+    -- the first instance's; each step goes to the instance that declares its operation. Every
+    -- server of the game must create the same group, and a group never changes while one of its
+    -- records may hold a pending transaction.
+    instances: { Kura.Store }?,
 }
 
 export type Transactions = {
