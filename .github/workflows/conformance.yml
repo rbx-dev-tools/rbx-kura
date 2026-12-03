@@ -121,9 +121,9 @@ jobs:
           lune run spec -- bench/realcore
           lune run spec -- bench/cloud
 
-      # Three tasks of at most 300 seconds each, started together.
+      # Six tasks of at most 300 seconds each, in waves of at most five (planWaves).
       - name: Run the core on real servers
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           ROBLOX_CI_API_KEY: ${{ secrets.ROBLOX_CI_API_KEY }}
           ROBLOX_CI_UNIVERSE_ID: ${{ secrets.ROBLOX_CI_UNIVERSE_ID }}
