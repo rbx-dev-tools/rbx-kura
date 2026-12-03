@@ -1,27 +1,1312 @@
 # API reference
 
-Every public call of the library. The calls a game uses most, each with what it answers, are on the [cheat sheet](../cheat-sheet.md); the tables below list everything.
+Every call a game makes, grouped by the object it holds, in the order a game meets them: the library (`Kura`), the store it creates, the slice handles the store gives back, a player handle, then results, signals, modules and testing. Each entry opens with an example. The [cheat sheet](../cheat-sheet.md) has the most used calls on one page; the [getting started](../getting-started.md) page builds a game with them. This is the API of version {{ kura.version }}.
 
-## Records and ids
+How to read the entries:
 
-This is the public API of version {{ kura.version }}. A **record** is what one data store key holds: a player's profile (all their slices), or, for games that use them, a world record. A player has one record. Most calls take the `id` of a record: for a player's profile it is just their `UserId`. A **session** is this server's hold on a record ([Sessions](../concepts/sessions.md)).
+- `store` is what `Kura.createStore` answers, `coins` a slice handle, `earn` and `spend` operations of that slice, `userId` a player's `UserId`.
+- An `id` is the id of a record. For a player it is just their `UserId`: one player, one record.
+- A call that yields ends with `Async`, as in Roblox, and no other call yields.
+- A call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`: see [Results](#results-and-reasons). What each reason means is in [Reasons](reasons.md).
 
-## The core
+## Every call at a glance
 
-| Export | What it is |
+| Call | Yields | What it is for |
+|---|---|---|
+| [`Kura.createStore(config)`](#kuracreatestore) | no | Create the store, once per game |
+| [`Kura.bindPlayersAsync(store, messages?)`](#kurabindplayersasync) | yes | Load players on join, save them on leave |
+| [`store.slice(definition)`](#storeslice) | no | Declare a part of every player's data |
+| [`coins.operation(definition)`](#sliceoperation), [`coins.action(definition)`](#sliceaction) | no | Declare a named change |
+| [`store.retiredSlice(definition)`](#storeretiredslice) | no | Keep a removed slice readable by a migration |
+| [`store.schema()`](#storeschema) | no | The newest format of each slice |
+| [`store.loadAsync(id)`](#storeloadasync) | yes | Load and hold a record |
+| [`store.waitForLoadAsync(id, maxSeconds?)`](#storewaitforloadasync) | yes | Wait until a record is held |
+| [`store.read(id, slice)`](#storeread) | no | Read a slice now |
+| [`store.apply(id, operation, args)`](#storeapply) | no | Run an operation |
+| [`store.applyAll(steps)`](#storeapplyall), [`store.step(...)`](#storeapplyall), [`store.edit(...)`](#storeapplyall) | no | Several changes, all or nothing |
+| [`store.forPlayer(player)`](#storeforplayer) | no | The same calls, bound to one player |
+| [`store.saveAsync(id)`](#storesaveasync) | yes | Save now |
+| [`store.releaseAsync(session, reason?)`](#storereleaseasync) | yes | Save and let go of a record |
+| [`store.viewAsync(id)`](#storeviewasync) | yes | Read a player who is not on this server |
+| [`store.teleportAsync(id, send)`](#storeteleportasync) | yes | Save, release, then teleport |
+| [`store.sessionOf(id)`](#storesessionof), [`store.state(id)`](#storestate) | no | Whether and how a record is held here |
+| [`store.info(id)`](#storeinfo), [`store.saveInfo(id)`](#storesaveinfo) | no | First visit, time away; the last save |
+| [`store.canMoveValue(id)`](#storecanmovevalue) | no | Whether value can leave the record now |
+| [`store.closing()`](#storeclosing), [`store.health()`](#storehealth), [`store.storage()`](#storestorage) | no | The state of the server and of the data stores |
+| [`store.nameOf(id)`](#storenameof), [`store.setDebug(on)`](#storesetdebug) | no | The key of a record; the debug log |
+| [`store.observe(bind)`](#storeobserve) | no | Run code for each held record |
+| [`store.allow(hook)`](#storeallow) | no | A rule asked before each change |
+| [`store.beforeSave(hook)`](#storebeforesave) | no | Run code before each save |
+| [`store.signals`](#storesignals) | | The events of the store |
+| [`store.resetAsync(id)`](#storeresetasync), [`store.eraseAsync(id)`](#storeeraseasync) | yes | Reset or erase a player |
+| [`store.readQuarantineAsync(id)`](#storereadquarantineasync), [`store.repairCorruptAsync(id, record)`](#storerepaircorruptasync) | yes | Repair a corrupt record |
+| [`store.exportAsync(userId)`](#storeexportasync) | yes | Export a player's data |
+| [`store.listVersionsAsync(id)`](#storelistversionsasync), [`store.restoreAsync(id, atMs)`](#storerestoreasync) | yes | Restore a player to an earlier version |
+| [`coins.update(id, edit)`](#sliceupdate) | no | A plain change of one slice |
+| [`coins.changed(listener)`](#slicechanged), [`coins.observe(watch)`](#sliceobserve) | no | Follow the changes of a slice |
+| [`coins.allow(hook)`](#sliceallow), [`coins.beforeSave(collect)`](#slicebeforesave) | no | A rule, or a value handed over at each save, for one slice |
+| [`me.read(slice)`](#playerread), [`me.apply(operation, args)`](#playerapply), [`me.applyAll(steps)`](#playerapplyall) | no | The calls of a player handle |
+| [`me.waitForLoadAsync(maxSeconds?)`](#playerwaitforloadasync) | yes | Wait until this player is loaded |
+| [`Kura.serializers`](#kuraserializers), [`Kura.perItem(items, count)`](#kuraperitem), [`Kura.containsBuffer(value)`](#kuracontainsbuffer) | no | Helpers for a slice definition |
+| [`Kura.erasurePatterns(storeNames)`](#kuraerasurepatterns) | no | The templates of Roblox's automatic erasure |
+
+The modules have their own calls, under [Modules](#modules); the entry for specs is under [Testing](#testing).
+
+## Kura
+
+The library itself, `local Kura = require(ServerStorage.Packages.Kura)`.
+
+### `Kura.createStore`
+
+```lua
+Kura.createStore(config: Kura.Config): Kura.Store
+```
+
+Creates the store: the registry of your data, the sessions of this server and its modules. A game makes one, in one server Script.
+
+<!-- example: reference/apiKura.createStore -->
+```luau
+local store = Kura.createStore({ storeName = "mygame" }) -- one per game, in a server Script
+```
+
+- `storeName` is the name of the data store the records live in. The options (`mode`, `maxBytes`, `freshOnJoin`...) are listed in [Options](options.md).
+- An unknown name in the config raises, with the names that exist, so a typo never keeps a default silently.
+- On Roblox the store finds the engine itself. In a Lune spec, pass the services of a memory world (see [Testing](#testing)).
+
+### `Kura.bindPlayersAsync`
+
+```lua
+Kura.bindPlayersAsync(store: Kura.Store, messages: { loadFailed: string?, sessionLost: string? }?)
+```
+
+Loads each player who joins, saves and releases them when they leave, and kicks a player whose load failed or whose session was lost, with your message (a default text when absent).
+
+<!-- example: reference/apiKura.bindPlayers -->
+```luau
+Kura.bindPlayersAsync(store, { -- load on join, save and release on leave
+    loadFailed = "Your data could not be loaded. Please rejoin.", -- the kick messages
+    sessionLost = "You joined another server.",
+})
+```
+
+Call it once, after declaring every slice and turning on every module. A game that loads players its own way uses [`loadAsync`](#storeloadasync) and [`releaseAsync`](#storereleaseasync) instead. [Sessions](../concepts/sessions.md).
+
+### `Kura.serializers`
+
+```lua
+Kura.serializers.record(default, fields)   Kura.serializers.array(item)
+Kura.serializers.map(item)                 Kura.serializers.bytes
+```
+
+The building blocks of the `serializer` of a slice, for data plain JSON cannot hold: a record of fields, a list, a map, and `bytes` for binary data kept in a string.
+
+<!-- example: reference/apiKura.serializers -->
+```luau
+local DEFAULT_PLOT = { name = "My plot", thumbnail = "" } -- `thumbnail`: any bytes
+local plot = store.slice({
+    key = "plot",
+    default = DEFAULT_PLOT,
+    serializer = Kura.serializers.record(DEFAULT_PLOT, { thumbnail = Kura.serializers.bytes }),
+})
+```
+
+A game keeps its Roblox types (Vector3, CFrame...) with serializers of its own: [Saving Roblox types](../guides/roblox-serializers.md).
+
+### `Kura.perItem`
+
+```lua
+Kura.perItem(items: (data: T) -> { [K]: I }, count: (item: I) -> number): (data: T) -> number
+```
+
+An amount summed over the items of a list, for the `valuables` of a slice. Each frozen item remembers what it adds, so a big inventory is counted only for the items that changed.
+
+<!-- example: reference/apiKura.perItem -->
+```luau
+local bag = store.slice<<Bag>>({
+    key = "bag",
+    default = { items = {} },
+    valuables = { -- each frozen item keeps what it adds: a save counts only new items
+        materials = Kura.perItem(function(data: Bag)
+            return data.items
+        end, function(item: Item)
+            return item.count
+        end),
+    },
+})
+```
+
+Use it for lists of thousands of items: on 2,000 items it takes 36 µs where a plain function takes 235 µs.
+
+### `Kura.containsBuffer`
+
+```lua
+Kura.containsBuffer(value: unknown): boolean
+```
+
+Whether a value holds a buffer anywhere, for a slice whose `validate` keeps buffers out.
+
+<!-- example: reference/apiKura.containsBuffer -->
+```luau
+local notes = store.slice({
+    key = "notes",
+    default = { text = "" },
+    validate = function(value)
+        return not Kura.containsBuffer(value) -- no buffer in this slice, at any depth
+    end,
+})
+```
+
+### `Kura.erasurePatterns`
+
+```lua
+Kura.erasurePatterns(storeNames: { string }): { { store: string, key: string } }
+```
+
+The key templates to declare once for Roblox's automatic erasure of a player's data (the right to be forgotten), from every store name your game used in a live place.
+
+<!-- example: reference/apiKura.erasurePatterns -->
+```luau
+for _, template in Kura.erasurePatterns({ "mygame" }) do
+    print(template.store, template.key) -- mygame u{UserId}: declare it once in the Creator Hub
+end
+```
+
+Raises past the 100 templates an experience may declare. For what a template cannot reach, use [`eraseAsync`](#storeeraseasync): [Reset or erase a player](../guides/support-tools.md#reset-or-erase-a-player).
+
+## The store: declaring your data
+
+Declare everything when the server starts, before the first player is loaded.
+
+### `store.slice`
+
+```lua
+store.slice<<T>>(definition: Kura.SliceDefinition<T>): Kura.Slice<T>
+```
+
+Declares one part of every player's data and returns its handle, typed by `T`.
+
+<!-- example: reference/apiDeclare.slice -->
+```luau
+local coins = store.slice<<Coins>>({
+    key = "coins", -- its name in the saved data: never renamed
+    default = { balance = 0 }, -- what a new player starts with
+    valuables = {
+        coins = function(data) -- what a player can buy, trade or lose
+            return data.balance
+        end,
+    },
+})
+```
+
+The fields of a definition (`key` and `default` are required):
+
+| Field | What it is |
 |---|---|
-| `createStore(options)` | Builds an instance: the registry of slices and operations, the sessions of this server, the modules. A game makes one. On Roblox the library finds the engine itself; [`services`](options.md#what-is-not-an-option) in the options gives it other services (a memory world's in a spec). |
-| `createRobloxServices(options?)` | The services over the engine the script runs on, which `createStore` builds itself when given none. A game calls it only to hand over its own sinks, and gives the result as `services`. In Lune, where there is no engine, it raises. |
-| `bindPlayersAsync(store, messages?)` | The default link between players and sessions, over the services of the instance: load on arrival, release on departure, send away on a failed load or a lost session, with `messages.loadFailed` and `messages.sessionLost` (a default text each when absent). |
-| `buildName`, `parseName` | The one place an id becomes a store name and a key, and its inverse. `parseName(name, context?)` reads the stores named in `storeNames` only when given the context that names them (`{ storeName, names = storeNames }`). |
-| `perItem(items, count)` | An amount summed over the items of a list, for the `valuables` of a slice: each frozen item keeps what it adds, so an operation counts only the items it made. Kept for its cost: on 2,000 items a full count takes 235 µs on a live server, the cached one 36 µs. |
-| `serializers` | The combinators of the `serializer` of a slice: `record`, `array`, `map`, and `bytes` for binary data. A game keeps its Roblox types its own way: [Saving Roblox types](../guides/roblox-serializers.md). |
-| `erasurePatterns(storeNames)` | Every template to declare for Roblox's automatic erasure, from the store names of players the game ever used in a live place (`{ "PlayerData" }`): the key template `u{UserId}` of each. Raises past the 100 templates an experience may declare. |
-| `containsBuffer(value)` | Whether a value holds a buffer anywhere: `validate = function(value) return not Kura.containsBuffer(value) end` keeps buffers out of a slice. |
-| `loadTesting()` | The entry `testing` below, loaded on demand: the main entry never loads it otherwise. |
-| `internal` | **Internal**, not covered by the 1.0 promise ([Internals](../internals.md#how-the-modules-of-this-library-plug-in)): for the modules of this repository: `hostOf(store)`, `readRecord`, `writeRecord`, `stampWritten`, `foldClock`, `carryKeyInfo` and `RECORD_FORMAT` for a module that writes the record of another server, `fillFromDefault` and `inferValidator`, `BUDGET_FLOOR`, and the generic helpers of the core. A game never needs it. |
+| `key` | The name of the slice in the saved data. A rename is a [migration](../guides/migrations.md#retiring-or-renaming-a-slice). |
+| `default` | What a new player starts with. A field added later is filled in at the next load ([Adding a field](../guides/migrations.md#adding-a-field)). |
+| `valuables` | What a player can buy, trade or lose, by name: an amount (a number) or a set of unique item ids. Only an operation can lower them ([Declare what has value](../getting-started.md#declare-what-has-value)). |
+| `validate` | Checks a value before it is kept; derived from the default when absent. |
+| `reconcile` | `true` also fills fields added inside nested tables ([`reconcile`](../guides/migrations.md#a-field-inside-a-nested-table-reconcile)). |
+| `migrations` | The steps that change the shape of the slice over time, an append-only list ([Migrations](../guides/migrations.md)). |
+| `serializer` | How the slice is stored when plain JSON is not enough ([Saving Roblox types](../guides/roblox-serializers.md)). |
+| options | The [options](options.md) a slice may set: `writes`, `maxBytes`, `freezeValues`... |
 
-`createRobloxServices(options?)` takes in `options`: `engine`, the engine to run over (`{ game, task, Instance, Enum?, warn? }`, for a spec with a fake one; the globals of the script when absent); `build`, what the game calls its build (the place version when absent); `count(name, amount)`, which receives the library's counters (saves, retries, refusals); and the game's own sinks, `fail(message)`, which receives every error the library catches (a listener, a collector or a resumed thread that raised, with its stack), and `log(event)`, which receives the structured events of the log (`setDebug`, [`debug`](options.md#debug)). A sink given replaces the output for what it receives; absent, errors go to `warn` prefixed `[kura] error: ` and events are printed one line each. With sinks:
+Write `store.slice<<T>>(...)` for a slice with `valuables`, so its functions are typed under both type solvers. [Slices and operations](../concepts/operations.md).
+
+#### A migration step
+
+`migrations` is a list: the position of a step is its version, and a load runs the steps a record has not run yet, all or none. Never edit, remove or reorder a published step; add one at the end. A step has one of two shapes:
+
+| Shape | Fields |
+|---|---|
+| A change of this slice | `{ label?, up, validate?, down? }`: `up(old)` returns the new value from the old one. `down` is the way back, for a [two-step rollout](../guides/deploying-a-format-change.md). |
+| A move from other slices | `{ label?, reads, move, validate?, totals?, loses? }`: `move(old, sources)` builds this slice from the slices named in `reads` ([Moving data between slices](../guides/migrations.md#moving-data-between-slices)). |
+
+Annotate what a step reads with your old type, `up = function(old: InventoryV1)`, and declare a list whose steps take different types as `local steps: { Kura.Migration } = { ... }`.
+
+### `slice.operation`
+
+```lua
+coins.operation(definition: { name: string, run: (data: T, args: A) -> (T?, R), writes: ("copy" | "clone")? }): Kura.Operation<A, R, T>
+```
+
+Declares a named change of the slice. `run` gets the data and the arguments, and returns the new value and what [`apply`](#storeapply) answers; returning `nil` refuses the change.
+
+<!-- example: reference/apiDeclare.operation -->
+```luau
+local earn = coins.operation({
+    name = "Coins.earn", -- unique in the game
+    run = function(data, amount: number)
+        data.balance += amount
+        return data, nil -- the new value, and what `apply` answers
+    end,
+})
+```
+
+`run` must be pure: no yield, no read of anything outside its arguments. The value it returns is checked, then kept. [An operation: a named change](../concepts/operations.md#an-operation-a-named-change), [When an operation says no](../concepts/operations.md#when-an-operation-says-no).
+
+### `slice.action`
+
+```lua
+coins.action(definition: { name: string, run: (data: T) -> (T?, R), writes: ("copy" | "clone")? }): Kura.Operation<nil, R, T>
+```
+
+An operation with no arguments.
+
+<!-- example: reference/apiDeclare.action -->
+```luau
+local claimDaily = coins.action({ -- applied as store.apply(userId, claimDaily)
+    name = "Coins.claimDaily",
+    run = function(data)
+        data.balance += 100
+        return data, nil
+    end,
+})
+```
+
+[Operations with no arguments](../concepts/operations.md#operations-with-no-arguments).
+
+### `store.retiredSlice`
+
+```lua
+store.retiredSlice(definition: { key: string, serializer: Kura.Serializer<any>?, migrations: { Kura.Migration }? })
+```
+
+Declares a slice your game no longer has, so a migration of another slice can still read its data (with the label `"retired"`). It has no handle.
+
+<!-- example: reference/apiDeclare.retiredSlice -->
+```luau
+store.retiredSlice({ key = "oldInventory" }) -- a move can still read it; the next save drops it
+```
+
+Once its data is gone, an older build refuses that player with `NewerData`. [Retiring or renaming a slice](../guides/migrations.md#retiring-or-renaming-a-slice).
+
+### `store.schema`
+
+```lua
+store.schema(): { [string]: { serializer: number, version: number, switch: string } }
+```
+
+The newest format of every slice: its serializer version, its migration version, and the name your `rolloutSwitch` answers for once every server runs the build.
+
+<!-- example: reference/apiDeclare.schema -->
+```luau
+local schema = store.schema() -- coins = { serializer = 0, version = 0, switch = "schema.coins.serializer0.v0" }
+```
+
+Only for a [format change rolled out in two steps](../guides/deploying-a-format-change.md).
+
+## The store: players and their data
+
+### `store.loadAsync`
+
+```lua
+store.loadAsync(id: Kura.Id, cancelled: (() -> boolean)?, mode: Kura.LoadMode?): Kura.ResultOf<Kura.Session, Kura.LoadReason>
+```
+
+Loads a record and holds it for this server: its session. [`bindPlayersAsync`](#kurabindplayersasync) calls it for each player who joins.
+
+<!-- example: reference/apiUse.loadAsync -->
+```luau
+local loaded = store.loadAsync(userId) -- what bindPlayersAsync does when a player joins
+if not loaded.ok then
+    print("not loaded:", loaded.reason) -- "Held", "NewerData", "Corrupt"...
+end
+```
+
+- Yields: while another server holds the record, it asks that server to save and let go, and waits.
+- `cancelled` is asked while it waits: true gives up (a player who left).
+- `mode = "quiet"` is a tool's load: it never asks a live holder, and answers `Held` instead.
+- [Sessions](../concepts/sessions.md), [the reasons of a load](reasons.md#a-load).
+
+### `store.waitForLoadAsync`
+
+```lua
+store.waitForLoadAsync(id: Kura.Id, maxSeconds: number?): Kura.ResultOf<Kura.Session, Kura.WaitReason>
+```
+
+Waits until this server holds the record, for code that runs before the load ends (a remote the client fires on join). It starts no load.
+
+<!-- example: reference/apiUse.waitForLoadAsync -->
+```luau
+local waited = store.waitForLoadAsync(userId, 30) -- yields until loaded, 30 seconds at most
+if waited.ok then
+    print("ready:", waited.value.sessionId)
+end
+```
+
+Answers at once when the record is held. Otherwise the reason its load was refused with, `Left` when the player left, `Timeout` after `maxSeconds`, or `Closing`. [Wait for a player to load](../guides/reading-data.md#wait-for-a-player-to-load-waitforloadasync).
+
+### `store.read`
+
+```lua
+store.read(id: Kura.Id, slice: Kura.Slice<T>): T?
+```
+
+The value of a slice in memory, frozen. Never yields.
+
+<!-- example: reference/apiUse.read -->
+```luau
+local now = store.read(userId, coins) -- { balance = 0 }, or nil when not loaded here
+```
+
+`nil` when this server does not hold the record: a player who is not loaded yet, or on another server ([`viewAsync`](#storeviewasync)). [Reading data](../guides/reading-data.md).
+
+### `store.apply`
+
+```lua
+store.apply(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A): Kura.ApplyResult<R, T>
+```
+
+Runs an operation on a held record. On success the result carries `value`, what `run` returned second, and `data`, the new value of the slice.
+
+<!-- example: reference/apiUse.apply -->
+```luau
+local earned = store.apply(userId, earn, 10) -- { ok = true, data = { balance = 10 } }
+```
+
+- Never yields; the change is saved by the next save.
+- Refused with `Refused` when `run` returned nil (its second value is the `detail`), `NotLoaded` when the record is not held, `NotConfirmed` when the operation lowers a valuable while [value cannot move](../concepts/moving-value.md). Every reason: [Reasons](reasons.md#a-call-on-a-record).
+
+### `store.applyAll`
+
+```lua
+store.applyAll(steps: { Kura.Step }): Kura.StepsResult
+store.step(id: Kura.Id, operation: Kura.Operation<A, R>, args: A): Kura.Step
+store.edit(id: Kura.Id, slice: Kura.Slice<T>, edit: (data: T) -> T?): Kura.Step
+```
+
+Several changes of one record, all or nothing. `step` builds an operation step, `edit` a plain change of one slice.
+
+<!-- example: reference/apiUse.applyAll -->
+```luau
+local both = store.applyAll({ -- all the steps, or none
+    store.step(userId, earn, 5),
+    store.edit(userId, settings, function(data: Settings)
+        data.music = false
+        return data
+    end),
+})
+```
+
+- On success, `value` holds the result of each step in order, and `data` the value each step's slice was left with.
+- A refusal names the step in `step`: its `index`, `operation`, `slice` and `cause` (`kind` is `"refused"`, `"failed"`, `"invalid"` or `"rule"`).
+- Steps of two records are refused with `SeveralRecords`: a trade between players is the [Transactions](#transactions) module. [Several slices at once](../concepts/operations.md#several-slices-at-once).
+
+### `store.forPlayer`
+
+```lua
+store.forPlayer(player: Player): Kura.PlayerHandle
+```
+
+The calls of the store bound to one player, so the id is not repeated: see [A player handle](#a-player-handle).
+
+<!-- example: reference/apiPlayer.forPlayer -->
+```luau
+local me = store.forPlayer(player) -- a Player, or any table with a numeric UserId
+```
+
+### `store.saveAsync`
+
+```lua
+store.saveAsync(id: Kura.Id): Kura.SaveOutcome
+```
+
+Saves a held record now. The library already saves on its own, at a regular interval and when the player leaves: call it after something the player must not lose (a big purchase).
+
+<!-- example: reference/apiUse.saveAsync -->
+```luau
+local saved = store.saveAsync(userId) -- "Saved", "NotOwned", "Failed" or "Unknown"
+```
+
+What each outcome means: [Saves](../concepts/sessions.md#saves).
+
+### `store.releaseAsync`
+
+```lua
+store.releaseAsync(session: Kura.Session, reason: ("Left" | "Released")?): Kura.SaveOutcome
+```
+
+Saves and lets go of a session, so another server can load the record. [`bindPlayersAsync`](#kurabindplayersasync) calls it when a player leaves.
+
+<!-- example: reference/apiUse.releaseAsync -->
+```luau
+local session = store.sessionOf(userId) -- nil when this server does not hold the record
+if session ~= nil then
+    print(store.releaseAsync(session, "Left")) -- saves, then frees the record: "Saved"
+end
+```
+
+`reason` is passed on to the `beforeSave` hooks and the `released` signal: `"Released"` when omitted, `"Left"` for a player who left.
+
+### `store.viewAsync`
+
+```lua
+store.viewAsync(id: Kura.Id): Kura.ResultOf<Kura.View, Kura.ViewReason>
+```
+
+Reads a record without loading it: one read, no session. For a profile card, a public inventory, the visit of an absent player.
+
+<!-- example: reference/apiUse.viewAsync -->
+```luau
+local view = store.viewAsync(otherId) -- one read of their key, no session: a profile card
+if view.ok and view.value.exists then
+    local theirs = view.value.read(coins) -- frozen, what their server last saved
+    print(if theirs then theirs.balance else 0)
+end
+```
+
+- A view has `exists`, `held` (another server holds the record), `read(slice)` and `info`.
+- Answered from memory when the record is held here; otherwise kept 30 seconds for every caller of the server.
+- Refused with `Limited` when the read budget is needed by loads. Never move value on a view: it may be stale. [A player who is not on this server](../guides/reading-data.md#a-player-who-is-not-on-this-server-viewasync).
+
+### `store.teleportAsync`
+
+```lua
+store.teleportAsync(id: Kura.Id, send: () -> (), cancelled: (() -> boolean)?): Kura.ResultOf<nil, Kura.TeleportRefusal>
+```
+
+Saves and releases the record in one write, then calls `send`, your call to `TeleportService`, only if that write landed. The next place finds the record free.
+
+<!-- example: reference/apiUse.teleportAsync -->
+```luau
+local sent = store.teleportAsync(userId, function() -- called once the record is saved and free
+    TeleportService:TeleportAsync(placeId, { player })
+end)
+if not sent.ok then
+    print("stays here:", sent.reason) -- the player keeps a session on this server
+end
+```
+
+When the teleport does not happen the reason says why (`SaveFailed`, `SendFailed`...) and the player keeps a session here. [Changing server](../concepts/sessions.md#changing-server), [the reasons of a teleport](reasons.md#a-teleport).
+
+## The store: what it knows
+
+None of these calls yields or sends a request.
+
+### `store.sessionOf`
+
+```lua
+store.sessionOf(id: Kura.Id): Kura.Session?
+```
+
+The session this server holds for a record, or `nil`.
+
+<!-- example: reference/apiState.sessionOf -->
+```luau
+local session = store.sessionOf(userId) -- nil when this server does not hold the record
+```
+
+### `store.state`
+
+```lua
+store.state(id: Kura.Id): (Kura.RecordState, Kura.LoadPhase?)
+```
+
+Where a record stands on this server, `"None"`, `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"`, and, while it loads, what the load waits for (`"Reading"`, `"Waiting"`, `"Resolving"`).
+
+<!-- example: reference/apiState.state -->
+```luau
+local state: Kura.RecordState, phase: Kura.LoadPhase? = store.state(userId) -- "Held", nil
+```
+
+Annotate the locals as above for the old type solver. [Where a player's data stands](../concepts/sessions.md#where-a-players-data-stands).
+
+### `store.info`
+
+```lua
+store.info(id: Kura.Id): Kura.RecordInfo?
+```
+
+What this server knows of a record it holds: whether this is the player's first visit, how many sessions they had, how long they were away, when the record was created.
+
+<!-- example: reference/apiState.info -->
+```luau
+local info = store.info(userId) -- nil when this server does not hold the record
+if info ~= nil and info.isNew then
+    print("first visit") -- also: sessions, awaySeconds, created, updated...
+end
+```
+
+The fields: `isNew`, `sessions`, `cleared`, `created`, `updated`, `loaded`, `lastOwnerWrite`, `awaySeconds`, `format`, `versions`, `serializers`, `userIds`, `metadata`. A field the record cannot tell is `nil`, never guessed. [Time away and offline earnings](../concepts/sessions.md#time-away-and-offline-earnings).
+
+### `store.saveInfo`
+
+```lua
+store.saveInfo(id: Kura.Id): Kura.SaveInfo?
+```
+
+The saves of a held record: `savedAt` (when the last save landed, `os.time` of this server), `outcome` (what it answered), `dirty` (a change waits for a save) and `bytes` (the stored size).
+
+<!-- example: reference/apiState.saveInfo -->
+```luau
+local saves = store.saveInfo(userId) -- { savedAt, outcome, dirty, bytes }
+```
+
+`nil` when the record is not held; `savedAt`, `outcome` and `bytes` are `nil` before the first save.
+
+### `store.canMoveValue`
+
+```lua
+store.canMoveValue(id: Kura.Id): boolean
+```
+
+Whether value can leave the record now: true while this server is sure it holds it (its last save landed).
+
+<!-- example: reference/apiState.canMoveValue -->
+```luau
+if store.canMoveValue(userId) then
+    print("trades open") -- false for a moment while saves fail
+end
+```
+
+Gameplay gains never need it; a game reads it to grey out a trade or a gift button. `signals.canMoveValueChanged` tells each change. [When value can move](../concepts/moving-value.md).
+
+### `store.closing`
+
+```lua
+store.closing(): boolean
+```
+
+True once the server began to shut down, for good. Loads, teleports and moves of value are refused with `Closing` from then.
+
+<!-- example: reference/apiState.closing -->
+```luau
+local function startRound()
+    if store.closing() then
+        return -- the server is shutting down: loads and teleports are refused
+    end
+    print("round starts")
+end
+```
+
+`signals.closing` tells the moment.
+
+### `store.health`
+
+```lua
+store.health(): "Healthy" | "Degraded" | "Outage"
+```
+
+The health of the data stores as this server sees them over the last two minutes.
+
+<!-- example: reference/apiState.health -->
+```luau
+local health = store.health() -- "Healthy", "Degraded" or "Outage"
+```
+
+`signals.healthChanged` tells each change. [Outages](../concepts/sessions.md#outages).
+
+### `store.storage`
+
+```lua
+store.storage(): "roblox" | "memory" | "readOnly" | "probing"
+```
+
+Where the records live: Roblox's data stores, memory in Studio when Studio has no access to the API, or `"readOnly"` (read from Roblox, never written) when your config asks for it.
+
+<!-- example: reference/apiState.storage -->
+```luau
+local where = store.storage() -- "roblox"; "memory" in Studio without API access
+```
+
+Never `"memory"` or `"readOnly"` on a live server. [`storage`](options.md#storage), [Where your test data lives](../guides/studio-and-testing.md#where-your-test-data-lives).
+
+### `store.nameOf`
+
+```lua
+store.nameOf(id: Kura.Id): { store: string, key: string }
+```
+
+The data store and the key of a record, to find it in a data store editor or an Open Cloud task.
+
+<!-- example: reference/apiState.nameOf -->
+```luau
+local name = store.nameOf(userId) -- { store = "mygame", key = "u1234567890" }
+```
+
+### `store.setDebug`
+
+```lua
+store.setDebug(on: boolean)
+```
+
+Switches the `debug` events of the log on or off, live, on this server.
+
+<!-- example: reference/apiState.setDebug -->
+```luau
+store.setDebug(true) -- the debug events of the protocol, live, on this server
+```
+
+[`debug`](options.md#debug).
+
+## The store: hooks and signals
+
+Each hook returns the function that removes it. A hook never yields.
+
+### `store.observe`
+
+```lua
+store.observe(bind: (id: Kura.Id) -> (() -> ())?): () -> ()
+```
+
+Calls `bind` for every record held, now and later; the function it returns runs when that session ends.
+
+<!-- example: reference/apiHooks.observe -->
+```luau
+store.observe(function(id) -- every record held here, now and later
+    print("held", id)
+    return function() -- when its session ends
+        print("gone", id)
+    end
+end)
+```
+
+To follow one slice, use [`slice.observe`](#sliceobserve).
+
+### `store.allow`
+
+```lua
+store.allow(hook: (request: Kura.Request) -> ("Limited" | "Closed" | "Refused")?): () -> ()
+```
+
+A rule of your game: asked before every operation and plain change. A reason returned refuses the call with it.
+
+<!-- example: reference/apiHooks.allow -->
+```luau
+local shopOpen = false
+store.allow(function(request) -- before each operation and update of the game
+    if request.operation == "Coins.spend" and not shopOpen then
+        return "Closed" -- the call is refused with this reason
+    end
+    return nil
+end)
+```
+
+`request` has `id`, `slice`, `operation`, `args` and `origin`. A credit, a purchase grant or a support order is asked with `request.mandatory = true` and applied whatever the hook says. [A rule in your game](../concepts/operations.md#a-rule-in-your-game), [Reacting to changes](../guides/reacting-to-changes.md).
+
+### `store.beforeSave`
+
+```lua
+store.beforeSave(hook: (id: Kura.Id, last: boolean, reason: Kura.EndReason?) -> ()): () -> ()
+```
+
+Called before each save of a held record. What the hook changes (through `apply` or `update`) is in that save.
+
+<!-- example: reference/apiHooks.beforeSave -->
+```luau
+store.beforeSave(function(id, last, reason) -- before each save of a held record
+    if last then
+        print(id, "leaves:", reason) -- the final save here: "Left", "Teleported"...
+    end
+end)
+```
+
+`last` is true for the save that ends the session here (a release, a teleport, the shutdown), and `reason` then says why. [The last save](../concepts/sessions.md#the-last-save).
+
+### `store.signals`
+
+```lua
+store.signals.<name>.connect(listener): () -> ()
+```
+
+Events of the store. `connect` returns the function that disconnects; `once` listens to the next one only.
+
+<!-- example: reference/apiHooks.signals -->
+```luau
+store.signals.saved.connect(function(id, outcome) -- returns the function that disconnects
+    print(id, "saved:", outcome)
+end)
+```
+
+Every signal is listed in [Signals](#signals).
+
+## The store: support tools
+
+For an admin command, a support script or a data request. They yield, and most work only on a record no server holds: kick the player first, or run them from a tool ([From an Open Cloud task](../guides/support-tools.md#from-an-open-cloud-task)). The recipes are in [Support tools](../guides/support-tools.md).
+
+### `store.resetAsync`
+
+```lua
+store.resetAsync(id: Kura.Id): Kura.ResultOf<Kura.SaveOutcome, Kura.ResetReason>
+```
+
+Sets every slice of a record back to its default, and saves.
+
+<!-- example: reference/apiSupport.resetAsync -->
+```luau
+local reset = store.resetAsync(userId) -- every slice back to its default, then saved
+```
+
+Works through the session when this server holds the record; refused with `Held` while another server holds it. Purchase ids and transfers on their way stay. [Reset or erase a player](../guides/support-tools.md#reset-or-erase-a-player).
+
+### `store.eraseAsync`
+
+```lua
+store.eraseAsync(id: Kura.Id): Kura.ResultOf<nil, Kura.EraseReason>
+```
+
+Erases a record for good: marked as erased so no server can write it again, then removed.
+
+<!-- example: reference/apiSupport.eraseAsync -->
+```luau
+local erased = store.eraseAsync(userId) -- for good: no server can write it again
+```
+
+Refused with `Held` while another server holds it, `Busy` while value is on its way. Declare [`erasurePatterns`](#kuraerasurepatterns) first: Roblox's automatic erasure is the main path. [Reset or erase a player](../guides/support-tools.md#reset-or-erase-a-player).
+
+### `store.readQuarantineAsync`
+
+```lua
+store.readQuarantineAsync(id: Kura.Id): Kura.ResultOf<Kura.QuarantineCopy?, Kura.QuarantineReason>
+```
+
+The copy the library kept of a record a load refused as `Corrupt`, or `nil` when there is none.
+
+<!-- example: reference/apiSupport.readQuarantineAsync -->
+```luau
+local copy = store.readQuarantineAsync(userId) -- what a load refused as "Corrupt"
+if copy.ok and copy.value ~= nil then
+    print(copy.value.detail, copy.value.raw) -- what is wrong, and the stored value
+end
+```
+
+[Repair a corrupt record](../guides/support-tools.md#repair-a-corrupt-record).
+
+### `store.repairCorruptAsync`
+
+```lua
+store.repairCorruptAsync(id: Kura.Id, record: unknown): Kura.ResultOf<nil, Kura.RepairReason>
+```
+
+Puts a record you fixed by hand in place of a corrupt one, in one write, and removes the copy.
+
+<!-- example: reference/apiSupport.repairCorruptAsync -->
+```luau
+local repaired = store.repairCorruptAsync(userId, fixedRecord) -- "Invalid" unless it was corrupt
+```
+
+Refused with `Invalid` when `record` would not load, or when the key holds a record that loads: nothing good is ever overwritten. [Repair a corrupt record](../guides/support-tools.md#repair-a-corrupt-record).
+
+### `store.exportAsync`
+
+```lua
+store.exportAsync(userId: number): Kura.ResultOf<Kura.PlayerExport, Kura.ExportReason>
+```
+
+A player's data, read only, for a data-access request: each slice in its stored form, the plain tables `HttpService:JSONEncode` takes.
+
+<!-- example: reference/apiSupport.exportAsync -->
+```luau
+local exported = store.exportAsync(userId) -- for a data-access request
+if exported.ok then
+    for _, record in exported.value.records do
+        print(record.status, record.data) -- "found", each slice as stored
+    end
+end
+```
+
+`status` is `"found"`, `"absent"` or `"refused"` (with a `reason`). Takes nothing and writes nothing. [Export a player's data](../guides/support-tools.md#export-a-players-data).
+
+### `store.listVersionsAsync`
+
+```lua
+store.listVersionsAsync(id: Kura.Id, fromMs: number?, toMs: number?): Kura.ResultOf<{ Kura.RecordVersion }, Kura.VersionsReason>
+```
+
+The past versions of a record's key, oldest first: `{ version, createdMs, deleted }` each. Roblox keeps one per UTC hour.
+
+<!-- example: reference/apiSupport.versions -->
+```luau
+local versions = store.listVersionsAsync(userId) -- oldest first, one per UTC hour
+if versions.ok and #versions.value > 0 then
+    local restored = store.restoreAsync(userId, versions.value[1].createdMs) -- as it was then
+    print(if restored.ok then restored.value else restored.reason) -- "Saved"
+end
+```
+
+`ReadFailed` in Studio without API access, whose memory stores keep no versions.
+
+### `store.restoreAsync`
+
+```lua
+store.restoreAsync(id: Kura.Id, atMs: number, options: { notErased: boolean? }?): Kura.ResultOf<Kura.SaveOutcome, Kura.RestoreReason>
+```
+
+Puts a record back as its key held it at `atMs` (milliseconds since the Unix epoch), through the migrations of a load, and saves. The example is under [`listVersionsAsync`](#storelistversionsasync).
+
+- Refused with `Held` while any server holds the record, this one included: release it first.
+- Refused with `Erased` for an erased record, unless `options.notErased` states the player was not erased.
+- Purchase ids and transfers on their way stay as they are now. [Restore a player](../guides/support-tools.md#restore-a-player).
+
+## The slice handle
+
+What [`store.slice`](#storeslice) returns. Its calls take a function of the slice's data, typed by the slice, so that function needs no annotation. [`operation`](#sliceoperation) and [`action`](#sliceaction) are above, with the declarations.
+
+### `slice.update`
+
+```lua
+coins.update(id: Kura.Id, edit: (data: T) -> T?): Kura.ResultOf<T, Kura.UpdateReason>
+```
+
+A plain change of one slice, with no operation: the new value is what `edit` returns.
+
+<!-- example: reference/apiSlice.update -->
+```luau
+local updated = settings.update(userId, function(data) -- a plain change, with no operation
+    data.music = false
+    return data
+end)
+```
+
+For data with no value (settings, a tutorial step). Lowering a valuable this way is an error in Studio and tests, and reported in a live game: use an operation. Returning `nil` or the value given changes nothing. [Updates and operations](../concepts/operations.md#updates-and-operations).
+
+### `slice.changed`
+
+```lua
+coins.changed(listener: (id: Kura.Id, new: T, old: T, operation: string?, args: unknown) -> ()): () -> ()
+```
+
+Calls `listener` at each change of the slice, with the new and the old value and the operation that made it (`nil` for an update).
+
+<!-- example: reference/apiSlice.changed -->
+```luau
+coins.changed(function(id, new, old, operation) -- at each change only
+    print(id, old.balance, "->", new.balance, operation) -- operation: nil for an update
+end)
+```
+
+[React to a change](../guides/reading-data.md#react-to-a-change-changed).
+
+### `slice.observe`
+
+```lua
+coins.observe(watch: (id: Kura.Id, value: T) -> ()): () -> ()
+```
+
+Calls `watch` with the value in every held record now, then with each new value, and with the value of each record loaded later: the call that keeps a display up to date.
+
+<!-- example: reference/apiSlice.observe -->
+```luau
+local stop = coins.observe(function(id, data) -- each held record now, then each change
+    print(id, data.balance)
+end)
+```
+
+[Follow every change](../guides/reading-data.md#follow-every-change-observe).
+
+### `slice.allow`
+
+```lua
+coins.allow(hook: (request: Kura.Request) -> ("Limited" | "Closed" | "Refused")?): () -> ()
+```
+
+[`store.allow`](#storeallow) for this slice only.
+
+<!-- example: reference/apiSlice.allow -->
+```luau
+coins.allow(function(request) -- `store.allow`, for this slice only
+    return if request.operation == "Coins.cheat" then "Refused" else nil
+end)
+```
+
+### `slice.beforeSave`
+
+```lua
+coins.beforeSave(collect: (id: Kura.Id, data: T) -> T?): () -> ()
+```
+
+Hands the slice a value when a save takes its snapshot, for state kept outside the slice (play time, ammo on a tool). Return `nil` to keep the slice as it is.
+
+<!-- example: reference/apiSlice.beforeSave -->
+```luau
+local unsaved: { [Kura.Id]: number } = {} -- play time counted outside the slice
+stats.beforeSave(function(id, data) -- at each save, hand it over
+    local seconds = unsaved[id]
+    unsaved[id] = nil
+    return if seconds then { playSeconds = data.playSeconds + seconds } else nil
+end)
+```
+
+The value goes through the checks of [`update`](#sliceupdate); a refused one leaves the slice as it was, the save goes on, and `signals.beforeSaveRefused` fires.
+
+### `slice.key`, `slice.default`
+
+```lua
+coins.key: string
+coins.default: T
+```
+
+The key and the default the slice was declared with.
+
+<!-- example: reference/apiSlice.keyDefault -->
+```luau
+print(coins.key, coins.default.balance) -- coins 0
+```
+
+## A player handle
+
+What [`store.forPlayer`](#storeforplayer) returns: the calls of the store for one player's record, without the id.
+
+### `player.userId`
+
+```lua
+me.userId: number
+```
+
+<!-- example: reference/apiPlayer.userId -->
+```luau
+print(me.userId) -- player.UserId
+```
+
+### `player.waitForLoadAsync`
+
+```lua
+me.waitForLoadAsync(maxSeconds: number?): Kura.ResultOf<Kura.Session, Kura.WaitReason>
+```
+
+<!-- example: reference/apiPlayer.waitForLoadAsync -->
+```luau
+local ready = me.waitForLoadAsync(30) -- store.waitForLoadAsync(me.userId, 30)
+```
+
+### `player.read`
+
+```lua
+me.read(slice: Kura.Slice<T>): T?
+```
+
+<!-- example: reference/apiPlayer.read -->
+```luau
+local mine = me.read(coins) -- store.read(me.userId, coins)
+```
+
+### `player.apply`
+
+```lua
+me.apply(operation: Kura.Operation<A, R, T>, args: A): Kura.ApplyResult<R, T>
+```
+
+<!-- example: reference/apiPlayer.apply -->
+```luau
+local earned = me.apply(earn, 10) -- store.apply(me.userId, earn, 10)
+```
+
+### `player.applyAll`
+
+```lua
+me.applyAll(steps: { Kura.Step }): Kura.StepsResult
+me.step(operation: Kura.Operation<A, R>, args: A): Kura.Step
+me.edit(slice: Kura.Slice<T>, edit: (data: T) -> T?): Kura.Step
+```
+
+<!-- example: reference/apiPlayer.applyAll -->
+```luau
+local both = me.applyAll({ -- all or nothing, on this player's profile
+    me.step(earn, 5),
+    me.edit(settings, function(data: Settings)
+        data.music = false
+        return data
+    end),
+})
+```
+
+A step built for another id is refused with `SeveralRecords`.
+
+## Results and reasons
+
+A call that can be refused answers a result:
+
+```lua
+{ ok = true, value = ... }                    -- done: `value` is the answer
+{ ok = false, reason = "...", detail = ... }  -- refused: `reason` says why
+```
+
+<!-- example: reference/apiResults -->
+```luau
+local spent = store.apply(userId, spend, 50)
+if spent.ok then
+    print("left:", spent.data.balance)
+elseif spent.reason == "Refused" then
+    print("refused:", spent.detail) -- what `run` returned with nil: "NotEnough"
+else
+    print("not now:", spent.reason) -- "NotLoaded", "NotConfirmed"...
+end
+```
+
+- Test `result.ok`, then `result.reason`: the old type solver narrows on a tag only, never on the table.
+- A call of the store answers `Kura.ResultOf<R, E>`, where `E` names only the reasons that call can give (`Kura.LoadReason`, `Kura.ApplyReason`...). A module answers `Kura.Result<R>`. `Kura.Reason` is the union of every reason.
+- `apply` answers `Kura.ApplyResult<R, T>`, which also carries `data`; `applyAll` answers `Kura.StepsResult`, which also carries `step` on a refusal.
+- What each reason means and what a game does about it: [Reasons](reasons.md).
+
+### Save outcomes
+
+`saveAsync` and `releaseAsync` answer a `Kura.SaveOutcome`: `"Saved"`, `"NotOwned"` (another server holds the record now), `"Failed"` or `"Unknown"` (the write may have landed; a later save settles it). [Saves](../concepts/sessions.md#saves).
+
+### `Kura.Pending`
+
+```lua
+pending.status(): "pending" | "done" | "failed" | "unresolved"
+pending.result(): Kura.Result<R>?
+pending.settled(listener: (result: Kura.Result<R>) -> ()): () -> ()
+pending.awaitAsync(): Kura.Result<R>
+```
+
+What a module answers for work that ends later, without yielding: a transfer, a trade, a shared operation.
+
+<!-- example: reference/apiModules.pending -->
+```luau
+sent.settled(function(result) -- once the transfer is settled; at once if it already is
+    print(sent.status(), result.ok) -- "done" true
+end)
+```
+
+`"failed"` when refused at once, with nothing changed; `"unresolved"` when this server can no longer tell how it ended: never give the value back then. [What a `Pending` says](../modules/transfers.md#what-a-pending-says).
+
+## Signals
+
+On `store.signals`, each with `connect(listener)` and `once(listener)` ([example](#storesignals)):
+
+| Signal | Fires when | Listener gets |
+|---|---|---|
+| `loaded` | a record is held, after every module loaded | `id, isNew, sessions` |
+| `saved` | a save ended | `id, outcome, revision` |
+| `saveResolved` | an `Unknown` save was settled by a later write | `id, revision, outcome` |
+| `canMoveValueChanged` | the answer of `canMoveValue` changed | `id, can` |
+| `sessionLost` | another server took the record | `id` |
+| `released` | a session ended | `id, how, reason` |
+| `closing` | the server began to shut down (once) | nothing |
+| `applied` | an operation was applied | an event: `id`, `operation`, `deltas`, `data`, `origin`... |
+| `healthChanged` | the answer of `health` changed | the new health |
+| `corrupt` | a load was refused as `Corrupt` | `id`, what is wrong, whether a copy was kept |
+| `beforeSaveRefused` | a value of a `slice.beforeSave` was refused | `id`, the slice, the reason |
+
+`released` gives how the last write ended (`Saved`, `Requested`, `NotOwned`, `Unknown`) and why the session ended: `Left`, `Released`, `Shutdown`, `Teleported`, `Requested`, `Replaced`, `Erased` or `LoadStopped`. A coin log on `applied`: [Reacting to changes](../guides/reacting-to-changes.md#a-coin-log).
+
+## Modules
+
+Each module is a package of its own, required like the core (`require(ServerStorage.Packages.Receipts)`) and turned on with `create`, before any player is loaded. Each entry links the module's page, which lists its calls. [Modules](../concepts/modules.md).
+
+### Receipts
+
+```lua
+Receipts.create(store: Kura.Store, config: { kept: number?, retrySaves: number? }?): Receipts.Receipts
+```
+
+Developer products: the purchase id and the grant saved in one write, so a purchase is granted once.
+
+<!-- example: reference/apiModules.receipts -->
+```luau
+local receipts = Receipts.create(store)
+receipts.handle(1234567890, earn, function() -- product 1234567890 runs `earn` with 500
+    return 500
+end)
+```
+
+Then `receipts.processAsync` goes in `ProcessReceipt`. Calls: `handle`, `handleWith`, `processAsync`, `processBoundAsync`, `products`. [Receipts](../modules/receipts.md#the-calls).
+
+### Inbox
+
+```lua
+Inbox.create(store: Kura.Store, config: Inbox.Config?): Inbox.Inbox
+```
+
+Moves value from one record to another, online or not: gifts, mail, rewards from another player. Each transfer arrives exactly once.
+
+<!-- example: reference/apiModules.inbox -->
+```luau
+local inbox = Inbox.create(store)
+local giftCoins = inbox.transfer({ name = "Coins.gift", debit = spend, credit = earn })
+```
+
+<!-- example: reference/apiModules.send -->
+```luau
+local sent = inbox.send(userId, friendId, giftCoins, 5) -- 5 coins leave now, arrive exactly once
+```
+
+Calls: `transfer`, `send`, `outgoing`, `parked`, `withdraw`. [Transfers](../modules/transfers.md#the-calls).
+
+### Gifts
+
+```lua
+Gifts.create(store: Kura.Store, receipts: Receipts.Receipts, inbox: Inbox.Inbox): Gifts.Gifts
+```
+
+Developer products a player buys for another player: the receiver chosen before the prompt, the gift sent once through the inbox.
+
+<!-- example: reference/apiModules.gifts -->
+```luau
+local gifts = Gifts.create(store, receipts, inbox) -- products bought for another player
+```
+
+Calls: `product`, `prepareAsync`, `intended`. [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player).
+
+### Drops
+
+```lua
+Drops.create(store: Kura.Store, inbox: Inbox.Inbox, config: { maxItems: number? }?): Drops.Drops
+```
+
+Items a player drops on the ground and another picks up, each picked up once.
+
+<!-- example: reference/apiModules.drops -->
+```luau
+local drops = Drops.create(store, inbox) -- items left on the ground, picked up once
+```
+
+Calls: `kind`, `drop`, `pickUp`, `takeBack`, `onGround`. [Dropped items](../modules/transfers.md#dropped-items).
+
+### Orders
+
+```lua
+Orders.create(store: Kura.Store, config: Orders.Config?): Orders.Orders
+```
+
+What an admin, a support tool or a refund asks of a record held anywhere or by nobody, applied once by the server that holds it.
+
+<!-- example: reference/apiModules.orders -->
+```luau
+local orders = Orders.create(store) -- on every server
+```
+
+<!-- example: reference/apiModules.order -->
+```luau
+local ordered = orders.applyAsync(userId, "ticket-42", earn, 100, { by = "support", note = "lost coins" })
+```
+
+Calls: `applyAsync`, `holdAsync`, `liftAsync`, `refundAsync`, `listAsync`; each yields and answers a result. [Orders](../modules/orders.md#what-the-calls-answer).
+
+### Shared
+
+```lua
+Shared.create(store: Kura.Store, definition: Shared.Definition<T>): Shared.Shared<T>
+```
+
+A value the players of several servers write together, with no owner: a guild, its bank. Every write goes through a player's record and is applied once.
+
+<!-- example: reference/apiModules.shared -->
+```luau
+local guilds = Shared.create(store, { kind = "guild", default = { members = {} } :: Guild })
+```
+
+Calls: `operation`, `withPlayer`, `applyFor`, `read`, `readAsync`, `forget`, `forgetAsync`, `eraseAsync`. [Writing](../modules/shared.md#writing), [Reading](../modules/shared.md#reading).
+
+### Transactions
+
+```lua
+Transactions.create(store: Kura.Store, config: Transactions.Config?): Transactions.Transactions
+```
+
+Trades between records this server holds: every step or none.
+
+<!-- example: reference/apiModules.transactions -->
+```luau
+local transactions = Transactions.create(store)
+```
+
+<!-- example: reference/apiModules.trade -->
+```luau
+local traded = transactions.transact({ -- both steps, or neither
+    transactions.step(userId, spend, 10),
+    transactions.step(friendId, earn, 10),
+})
+```
+
+Calls: `step`, `transact`, `outcomeAsync`, `busy`. [Trades](../modules/trades.md#the-calls).
+
+## Testing
+
+A second entry, for a game's own specs in Lune. It is never loaded on a server. [Test your game in Lune](../guides/studio-and-testing.md#test-your-game-in-lune).
+
+### `Kura.loadTesting`
+
+```lua
+Kura.loadTesting(): Testing
+```
+
+<!-- example: reference/apiTesting.loadTesting -->
+```luau
+local Testing = Kura.loadTesting() -- in a Lune spec; the main entry never loads it
+```
+
+### `Testing.createMemoryWorld`
+
+```lua
+Testing.createMemoryWorld(): Kura.MemoryWorld
+```
+
+A simulated experience: several servers over one set of data stores and one clock, with failures on demand.
+
+<!-- example: reference/apiTesting.createMemoryWorld -->
+```luau
+local world = Testing.createMemoryWorld() -- several servers over one set of stores, one clock
+local store = Kura.createStore({ services = world.server("server-a"), storeName = "mygame" })
+declareCoins(store)
+store.loadAsync(userId)
+world.failNext("UpdateAsync", store.nameOf(userId).key, "after") -- the next save lands unanswered
+local outcome = store.saveAsync(userId) -- "Unknown"
+```
+
+A world gives `server(jobId)`, `players(jobId)` (players who join and leave, for `bindPlayersAsync`), `advance(seconds)`, `failNext(op, key, when)`, `setOutage`, `stop`, `freeze`, `thaw`, `close`, `announceRestart`, `put`, `stored`, and what the servers reported: `warnings`, `failures`, `counts`, `logs`.
+
+### `Testing.checkDeclarations`
+
+```lua
+Testing.checkDeclarations(declare: (store: Kura.Store) -> ())
+```
+
+Runs your declarations on a test store and raises on a collision, naming both declarations.
+
+<!-- example: reference/apiTesting.checkDeclarations -->
+```luau
+Testing.checkDeclarations(declareCoins) -- raises on a collision, naming both declarations
+```
+
+[Check the declarations](../guides/studio-and-testing.md#check-the-declarations).
+
+### `Testing.checkGameCode`
+
+```lua
+Testing.checkGameCode(declare: (store: Kura.Store) -> (), samples: { [string]: unknown }?)
+```
+
+Calls each function your game gives the library once (operations, hooks, listeners), then plays one visit, and raises with every function that yields or raises.
+
+<!-- example: reference/apiTesting.checkGameCode -->
+```luau
+Testing.checkGameCode(declareCoins) -- raises with each function that yields or raises
+```
+
+[When game code yields](../concepts/order-of-execution.md#when-game-code-yields).
+
+### `Testing.snapshot`, `Testing.checkMigrations`
+
+```lua
+Testing.snapshot(options: Kura.SnapshotOptions)
+Testing.checkMigrations(options: Kura.CheckMigrationsOptions)
+```
+
+`snapshot` keeps the stored form of every serializer and migration version in your repository and fails when one is edited; `checkMigrations` loads every kept sample through the current build.
+
+<!-- example: reference/apiTesting.snapshot -->
+```luau
+Testing.snapshot({ declare = declareCoins, folder = "snapshots", files = files, json = json, writeMissing = true })
+Testing.checkMigrations({ declare = declareCoins, folder = "snapshots", files = files, json = json })
+```
+
+`files` (`read`, `write`, `list`) and `json` (`encode`, `decode`) are yours, so the entry loads nothing of Lune. [Snapshots and past records](../guides/studio-and-testing.md#snapshots-and-past-records).
+
+## Advanced
+
+What a game does not need. Most of it is for the modules of this repository or for tools.
+
+### `Kura.createRobloxServices`
+
+```lua
+Kura.createRobloxServices(options: Kura.RobloxOptions?): Kura.Services
+```
+
+The services over the Roblox engine, which `createStore` builds itself. Call it only to hand over your own sinks, and pass the result as `services`.
 
 <!-- example: reference/robloxSinks -->
 ```luau
@@ -31,158 +1316,20 @@ local store = Kura.createStore({
 })
 ```
 
-Types are exported with it: `Store`, `Config`, `Slice<T>`, `Operation<A, R, T>`, `ResultOf<R, E>` and the reasons of each call (`UpdateReason`, `ApplyReason`, `LoadReason`, `ViewReason`...), `Result<R>`, `ApplyResult<R, T>`, `StepsResult`, `StepRefusal`, `StepCause`, `PlayerHandle`, `Reason`, `Pending<R>`, `SaveOutcome`, `Session`, `View`, `StorageState`, `StorageOption`, `LoadMode`, the definitions, the types of the entry `testing` (`MemoryWorld`, `PlayersStage`, `FailWhen`, `FailOp`, `SnapshotFiles`, `SnapshotJson`, `SnapshotOptions`, `CheckMigrationsOptions`) and, internal and outside the 1.0 promise, what the modules of this library build on (`Plugin`, `Host`, `SaveContext`, `Moved`, `StoredRecord`...). The ports of `Services` are exported too, so a game that writes its own stores or services for its specs never requires a file under `core/`: `DataStores`, `DataStore`, `Transform`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `TeleportResult`, `BudgetPort`, `RequestType`, `Json`, `LogEvent`, `LogLevel`, `LogStep`, `RobloxEngine` and `RobloxOptions`.
+`options`: `log(event)` receives the events of the log; `fail(message)` every error the library catches, with its stack; `count(name, amount)` its counters (saves, retries, refusals); `build` names the build (the place version when absent); `engine` replaces the globals of the script, for a spec with a fake engine. A sink given replaces the output for what it receives. Raises in Lune, where there is no engine.
 
+### Other exports of `Kura`
 
-## The modules
+- `Kura.buildName(...)` and `Kura.parseName(name, context?)`: the one place an id becomes a store name and a key, and back. A game uses [`store.nameOf`](#storenameof).
+- `Kura.callGame(detect, fn, ...)`: runs a function that must not yield and answers its failure first (a raise or a yield, with its stack), as the library does for every function of the game. A game uses [`Testing.checkGameCode`](#testingcheckgamecode).
+- `Kura.readPagesAsync(...)`: every page of a data store listing, with a retry per page.
+- `Kura.internal`: the parts of the core the modules of this repository build on (the host of a store, the stored record, generic helpers). Outside the 1.0 promise: [Internals](../internals.md#how-the-modules-of-this-library-plug-in).
 
-Each module is a package of its own ([Modules](../concepts/modules.md)), required by the alias the game gives it, `require(ServerStorage.Packages.Receipts)`. Its entry gives `create`, which turns it on for an instance, and exports the types of the module.
+### Exported types
 
-| Entry | What it is |
-|---|---|
-| `Receipts.create(store, config?)` | [Receipts](../modules/receipts.md): developer products, the purchase id and the grant in one write. |
-| `Inbox.create(store, config?)`, `Inbox.sweepOutboxAsync(...)` | [Transfers](../modules/transfers.md): gifts and every other move of value from one record to another; `sweepOutboxAsync` for a tool. |
-| `Gifts.create(store, receipts, inbox)` | [Gifts bought for another player](../modules/receipts.md#gifts-bought-for-another-player): the receiver saved before the prompt, the gift sent once through the inbox. |
-| `Drops.create(store, inbox, config?)` | [Dropped items](../modules/transfers.md#dropped-items), built on the inbox. |
-| `Orders.create(store, config?)` | [Orders](../modules/orders.md): what an admin, a tool or a system asks of a record held anywhere or by nobody, applied once by its owner. `applyAsync(id, orderId, operation, args, from)` adds an order that runs an operation, `holdAsync(id, orderId, from)` and `liftAsync(id, orderId, from)` stop value moving out and end that, `refundAsync(id, purchase, operation, args, from)` the order a refund ends as, `listAsync(id)` what the key holds of them. Each yields and answers a `Result`. |
-| `Shared.create(store, definition)` | [Shared data](../modules/shared.md): a value the players of several servers write together with no owner, a guild or a counter, in a key of its own. Its handle declares `operation({ name, run })`, `withPlayer(operation, { take, give, giveBack })` and `forget(fn)`; `applyFor(userId, sharedId, operation, args)` applies an operation exactly once through the player's record, `apply(sharedId, operation, args)` at most once from the server, both answering a `Pending` without yielding; `read(sharedId)` answers what this server last saw, `readAsync`, `forgetAsync` and `eraseAsync` yield. |
-| `Transactions.create(store, config?)`, `Transactions.sweepTransactionsAsync(...)` | [Trades](../modules/trades.md) between records this server holds, all or nothing, decided in a store the library keeps; `sweepTransactionsAsync` for a tool. |
+Every type of the API is exported by the entry, `Kura.Store`, `Kura.Slice<T>`, `Kura.Operation<A, R, T>`, the results and reasons above, the records of `info`, `saveInfo`, `viewAsync` and `exportAsync`, and the types of the entry `testing`. The ports of `Kura.Services` are exported too (`DataStores`, `DataStore`, `KeyInfo`, `Tasks`, `Server`, `PlayersPort`, `BudgetPort`, `Json`, `LogEvent`...), so a game that writes its own services for its specs never requires a file under `core/`. A module's types are named through its entry: `Receipts.ReceiptInfo`, `Inbox.Transfer`, `Orders.Sender`, `Shared.Definition<T>`... The full list, with each member, is the API snapshot `bench/api/kura.api.txt` of the repository.
 
-The types of a module are named through its entry: `Receipts.Receipts`, `Receipts.ReceiptInfo`, `Inbox.Inbox`, `Inbox.Transfer`, `Orders.Orders`, `Orders.Sender`, `Orders.SupportOrder`, `Orders.OrdersView`, `Shared.Shared<T>`, `Shared.Definition<T>`, `Shared.Operation<A, R, T>`, `Shared.OperationDefinition<T, A, R>`, `Transactions.Transactions`, `Drops.Drops`.
+### Tools outside a server
 
-A second entry, `testing` (`Kura.loadTesting()`), is loaded only when a game's spec asks for it:
-
-| Export | What it is |
-|---|---|
-| `createMemoryWorld()` | One simulated experience for the game's own specs: `server(jobId)` gives the services of one more server over shared stores and one clock; `advance`, `failNext(op, key, when)` (`"before"` or `"after"`), `stop`, `freeze`, `thaw`, `setOutage`, `close`, `players(jobId)` (players that join and leave a server, for `bindPlayersAsync`), and what the servers reported (`warnings`, `failures`, `counts`, `logs`). |
-| `checkDeclarations(declare)` | Runs the declarations of the game on a test instance and raises on a collision, naming both declarations. |
-| `checkGameCode(declare, samples?)` | Calls each function of the game once through the yield check, then plays one visit on the memory world, and raises with every function that yields or raises where the library calls it. |
-| `snapshot(options)` | The snapshot test: keeps `<folder>/<slice>/serializer<n>.json` for each serializer entry and `v<m>.json` for each migration version, written when missing if `writeMissing`, never again; fails on an entry edited, removed or swapped, or a step removed. `options` is `{ declare, folder, files, json, samples?, writeMissing }`. |
-| `checkMigrations(options)` | Loads every kept sample of every version through the current build, and a new player from the defaults and the studio values; fails on a refused load, a result that does not survive a save and a load, or a move added too late, naming the file and the sample. `options` is `{ declare, folder, files, json }`. |
-
-The game hands in its files and its JSON (`Kura.SnapshotFiles`: `read(path)`, nil when missing, `write(path, contents)`, `list(folder)`; `Kura.SnapshotJson`: `encode`, `decode`), so the entry loads nothing of Lune. A buffer in a stored form is kept as `{ "$buffer": "<base64>" }`. [Studio and testing](../guides/studio-and-testing.md#snapshots-and-past-records) shows the spec of a game.
-
-Tools that run in Lune over Open Cloud, outside any Roblox server, live in `tools/` of the repository and in neither entry:
-
-| Function | What it is |
-|---|---|
-| `placeCloudOrderAsync(call, request, orderId)`, `refundCloudOrderAsync(call, refund)` (`tools/orders`) | [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game): what `orders.applyAsync` and `orders.refundAsync` do, through the data store entries of Open Cloud, with the same transform and the same answers. `call` is `{ transport, apiKey, target = { universeId, store, key }, limits? }`. `lune run order` is their command line. |
-
-## Configuration
-
-`createStore` takes `storeName`, and optionally `storeNames` and the options. Every option, with the scopes it can be set at, its default and what Studio does with it, is in [Options](options.md).
-
-An unknown name, in the configuration or in a declaration, raises with the names that are known, so a typo never keeps a default silently.
-
-## The instance
-
-As in Roblox, a call of the library that yields ends with `Async`, and no other call does. The functions a game gives the library (hooks, a port of the services, a sink) keep the names listed here.
-
-Five notions: **slice**, **read**, **update**, **operation**, **observe**. The calls that take a function of a slice's data are on [the slice handle](#the-slice-handle).
-
-| Call | Yields | What it does |
-|---|---|---|
-| `slice(definition)` | no | Declares a slice and returns its typed handle. `key` and `default` are required; the other fields are optional (see [A slice definition](#a-slice-definition)). Before the first load. |
-| `retiredSlice(definition)` | no | Declares a slice that left the game, `{ key, serializer?, migrations?, kind? }`, so a move of another slice can still read its data with the label `"retired"`. It has no handle. The save after the load removes its data, so an older build refuses that player (`NewerData`). Before the first load. See [Migrations](../guides/migrations.md). |
-| `schema()` | no | The newest format of every live slice (its serializer version and its migration version), `{ [key] = { serializer, version, switch } }`: the lengths of its serializer list and of its migration list, and the name your `rolloutSwitch` answers for once every server runs the build, `schema.<slice>.serializer<c>.v<m>` ([Deploying a format change](../guides/deploying-a-format-change.md)). |
-| `read(id, slice)` | no | The value in memory, or `nil` when no session is held. |
-| `apply(id, operation, args)` | no | Runs an operation. On success the result also carries `data`, the value the operation left in its slice, frozen, typed by the slice: the table `read` answers right after. Answers `ApplyResult<R, T>`, its reasons an `ApplyReason`. |
-| `step(id, operation, args)`, `edit(id, slice, edit)` and `applyAll(steps)` | no | Several changes of one record, all or nothing: `step` builds an operation step, `edit` an update step, a plain update of one slice with every rule of `update`. `Step` is a union tagged by `kind` (`"operation"` or `"update"`), which a game never writes. The results come in order: the result of each operation, the new value of each update; `data` holds, for each step, the value its slice was left with once every step was kept. A refusal names the step that refused in `step`: `index`, `operation` (nil for an update), `slice`, and `cause`, by `kind`: `refused` (`result`, what `run` gave), `failed` (`failure`, with its stack), `invalid` (`message`) or `rule`; nil when the steps were refused as a whole. A transaction takes operation steps only. `applyAll` answers `StepsResult`, its reasons a `StepsReason`. |
-| `forPlayer(player)` | no | The calls of the instance bound to one player's profile: `read(slice)`, `apply(operation, args)`, `step(operation, args)`, `edit(slice, edit)`, `applyAll(steps)`, `waitForLoadAsync(maxSeconds?)`, and `userId`. `player` is a Player or a table with a numeric `UserId`, checked when called. `applyAll` refuses a step built for another id with `SeveralRecords`. |
-| `canMoveValue(id)` | no | Whether value can move out of the record now: true while this server is sure it holds the record (a recent save landed, the last save was `Saved`, not closing, no module blocking), not a permission ([When value can move](../concepts/moving-value.md)). Gameplay gains never need it. |
-| `closing()` | no | True once the server began to shut down, for good: loads, teleports and moves of value are refused with `Closing` from then. `signals.closing` tells the moment. |
-| `saveAsync(id)` | yes | Saves now, and answers the outcome. |
-| `loadAsync(id, cancelled?, mode?)` | yes | Loads a record and answers its session. `mode` is `"ask"` (the default: a holder is asked for the record) or `"quiet"`, the load of a tool: nothing is asked of a server holding it, the record is taken only when nobody holds it or its holder has clearly stopped saving, and a holder still alive answers `Held`. Answers `ResultOf<Session, LoadReason>`. |
-| `waitForLoadAsync(id, maxSeconds?)` | yes, unless the record is held | Yields until this server holds the record and answers its session, or why not: the reason its load was refused with, `Left` (its loader gave it up because the player left, as `bindPlayersAsync` does), `Timeout` once `maxSeconds` passed, `Closing`. Woken by the load or its limit, never by a poll. It starts no load. Answers `ResultOf<Session, WaitReason>`. |
-| `teleportAsync(id, send, cancelled?)` | yes | Saves and releases the record in one write, then calls `send`, the game's call to `TeleportService`, only when that write is `Saved`. When the teleport does not happen the reason says why (`Releasing`, `Busy`, `SaveFailed`, `SaveUnknown`, `NotOwned`, `SendFailed`, `ReloadFailed`) and the player keeps a session here, the same one or the record loaded again. Answers `ResultOf<nil, TeleportRefusal>`. |
-| `viewAsync(id)` | yes, unless the record is held here or the view is kept | Reads a record without taking it: one read of the key, never a write, so a profile card, a public inventory or the visit of an absent player costs no session. Answers a `View`: `exists` (false when the key holds nothing: `read` then answers `nil`, never the defaults), `held` (another server holds the record, and this is what it last saved, at most a renewal period behind its memory), and `read(slice)`, the value decoded and migrated as a load would, frozen, typed by the slice. `info` is what the key says of the record, as `info(id)` below gives it: the numbers of each slice as stored, the count of sessions, the times of the key info, and for a record another server holds its `holder`: `server` (its job id), `place` and `since` (when it took the record, on that server's own clock), read only; `nil` when the key holds nothing. A view has no time away: `loaded`, `lastOwnerWrite` and `awaySeconds` are `nil` there. A record held here is answered from memory. Kept 30 seconds for every caller of the server; calls in flight for one record share one read. Refused with `Limited` before anything is sent when the server's read budget is down to what its loads need, or past `viewReadsPerMinute`, so a view never delays a load; with a load's reasons (`NewerData`, `Corrupt`, `Erased`, `MigrationFailed`, `OtherMode`), and `ReadFailed` when the read failed. Nothing that moves value may rest on a view: it may be stale, and it grants nothing. Answers `ResultOf<View, ViewReason>`. |
-| `sessionOf(id)` | no | The session this server holds for an id, or `nil`. |
-| `state(id)` | no | Where the record of an id stands on this server: `"None"`, `"Loading"`, `"Held"`, `"Teleporting"` or `"Releasing"` (`RecordState`), and while it is loading what the load waits for: `"Reading"` the key, `"Waiting"` for another server that holds it, `"Resolving"` while the modules resolve it before `loaded` (`LoadPhase`). `"None"` covers a record never loaded here and a released one: `released` says how a session ended. Annotate the local under the old solver: `local state: Kura.RecordState, phase: Kura.LoadPhase? = store.state(id)`. |
-| `releaseAsync(session, reason?)` | yes | Saves and releases a session. `reason` is why, for `released` and the `beforeSave` hooks: `"Released"` when omitted, `"Left"` for a player who left, as `bindPlayersAsync` gives; any other raises. |
-| `info(id)` | no | What this server knows of the record it holds for an id, frozen, or `nil` when it holds none: `isNew` (this session is the record's first player session), `sessions` (the player sessions it had, this one included; a tool's load does not count, and a record from before the count starts from its acquisitions), `cleared` (the load of this session cleared the record under `freshOnJoin`), `created` and `updated` (seconds on the clock of the data store service, from its key info: the creation of the key and the last write of this session that landed): dates to show, never a duration to compute against `os.time`. The time away: `loaded`, the service's stamp of the write that took the record for this session, `lastOwnerWrite`, the stamp of the last save of the session before, and `awaySeconds`, their difference, never below 0, over the true time away by one renewal period at most and never under; each `nil` when the record cannot say (a first session, a tool's load, the `unlocked` mode), never guessed. `format`, and `versions` and `serializers`, the migration version and the serializer version of each slice this build declares, as the data in memory is at and every save writes them; `userIds` and `metadata`, what the key info carries. `holder` is `nil` here: this server holds the record. Read only. |
-| `observe(bind)` | no | Calls `bind` for every held session, now and later; what it returns runs when the session ends. |
-| `nameOf(id)` | no | The store and key of a record. |
-| `allow(hook)` | no | Asks `hook` before every operation and plain update of the game, and before the debits and restores of the modules (`request.origin`); a reason it returns refuses the call. Also asked about a credit, a purchase grant and a support order, with `request.mandatory = true`: the core applies them whatever the hooks say, and a reason returned is ignored (counted `allow.ignored`). Returns the function that removes it: a rule of your game ([Operations](../concepts/operations.md), [Reacting to changes](../guides/reacting-to-changes.md)). |
-| `beforeSave(hook)` | no | Calls `hook(id, last, reason)` before each save of a record this server holds, while it is held: what the hook changes goes through `apply`, `update` or `applyAll`, fires `changed`, and is in that save. `last` is true for the save that ends the session here (a release, a teleport, the shutdown), run once when it is asked for, and `reason` then says why, as `released` will. Never yields; what it returns removes the hook. |
-| `setDebug(on)` | no | Switches the `debug` events of the protocol on or off, live, on this server. |
-| `storage()` | no | Where the records of this instance live: `"roblox"`, Roblox's data stores, or `"memory"`, memory stores chosen at its start in Studio when Studio has no access to the data stores ([`storage`](options.md#storage)); `"probing"` in the instants its one probing read takes. Never `"memory"` on a live server. |
-| `health()` | no | The health of the data stores as this instance sees them: `"Healthy"`, `"Degraded"` (two failed, throttled or unanswered data store calls in the last two minutes, or saves held back by the request budget) or `"Outage"` (five, and at least half the calls). Goes back on its own once the incidents are two minutes old. `signals.healthChanged` tells each change. |
-| `saveInfo(id)` | no | What this server knows of the saves of a record it holds, frozen and with no request: `savedAt`, the time (`os.time` of this server) its last save landed; `outcome`, what its last save answered; `dirty`, whether a change waits for a save; `bytes`, the size of the record its last confirmed save measured. `nil` when no session is held; `savedAt`, `outcome` and `bytes` are `nil` before the first save of the session. |
-| `resetAsync(id)` | yes | Sets every slice of one record back to what a new record starts with: through its session when this server holds it, then saved; else by a tool's load (`"quiet"` mode), the reset and a release. Answers the outcome of the save. Refused with `Held` while another server holds it, and with a module's reason while a slice is reserved. The zones stay: purchase ids, transfers on their way. Each slice fires `changed`, with no operation. Answers `ResultOf<SaveOutcome, ResetReason>`. |
-| `eraseAsync(id)` | yes | Erases one record for good: released here if held here, marked as erased so no server can write it again, its key removed. `Held` while another server holds it, `Busy` while value is on its way. ([recipe](../guides/support-tools.md#reset-or-erase-a-player)) Answers `ResultOf<nil, EraseReason>`. |
-| `readQuarantineAsync(id)` | yes | The quarantine copy of a record a load refused as `Corrupt`: `{ store, key, raw, detail, version, updatedTime, at, server }`, `raw` being the stored value as the data store gave it. Nil when there is none; `ReadFailed` when the read failed. `eraseAsync` also removes the copy ([recipe](../guides/support-tools.md#repair-a-corrupt-record)). Answers `ResultOf<QuarantineCopy?, QuarantineReason>`. |
-| `repairCorruptAsync(id, record)` | yes | Puts a fixed record in place of a corrupt one, in one conditional write, then removes the copy. `Invalid` when `record` would not load, or when the key no longer holds a value refused as `Corrupt` (nothing is written over a record that loads); `SaveFailed` when the write gave no answer. The owner is cleared, so the next load takes the record at once. Answers `ResultOf<nil, RepairReason>`. |
-| `exportAsync(userId)` | yes, unless every record is held here | The record of a player, read only, for a data-access request: a `PlayerExport`, `{ userId, records }`, where `records` holds the profile. Each `ExportedRecord` is `{ id, kind, status, data, reason?, detail? }`: `status` is `"found"`, `"absent"` (the key holds nothing) or `"refused"` with a load's reason, `ReadFailed`, or `Limited` when the read budget is down to what the loads need. `data` holds each slice in its stored form, the plain tables a data store keeps (what `HttpService:JSONEncode` takes), migrated to this build. A record held here comes from memory; any other from one fresh read of its key, so a record held elsewhere gives what its server last saved. Takes nothing and writes nothing ([recipe](../guides/support-tools.md#export-a-players-data)). Answers `ResultOf<PlayerExport, ExportReason>`. |
-| `listVersionsAsync(id, fromMs?, toMs?)` | yes | The versions a record's key keeps, oldest first, optionally between two times in milliseconds since the Unix epoch: a list of `RecordVersion`, `{ version, createdMs, deleted }`. Roblox keeps one version per UTC hour, dated by the first write of the hour, and one for a removal (`deleted`). Read only. `ReadFailed` when a page could not be read, or the storage keeps no versions (the memory stores of Studio). Answers `ResultOf<{ RecordVersion }, VersionsReason>`. |
-| `restoreAsync(id, atMs, options?)` | yes | Restores one record to the version its key held at `atMs`: that version decoded through the serializers and migrations of a load, put in every slice by a tool's load, then released; answers the outcome of the save. The zones of now stay (purchase ids, the index), and each slice fires `changed` with no operation. Refused with `Held` while any server holds the record, this one included (release it first), `Busy` while value is on its way, `Erased` for a version that holds the erasure mark or a key that holds nothing now, unless `options.notErased` states the player was not erased, `Invalid` for a time when the key held nothing, a load's reasons, and `ReadFailed` ([recipe](../guides/support-tools.md#restore-a-player)). Answers `ResultOf<SaveOutcome, RestoreReason>`. |
-
-### A slice definition
-
-| Field | What it is |
-|---|---|
-| `key` | The name of the slice in the player's data. Never change it once players have data: a rename is a [migration](../guides/migrations.md). |
-| `default` | What a new player starts with. A top-level field you add to it later is filled in for every player at their next load: loading needs no migration. Operations must keep the fields they receive: change the table and return it ([Migrations](../guides/migrations.md#adding-a-field)). A richer start in Studio, for tests: `default = if RunService:IsStudio() then STUDIO_DEFAULT else DEFAULT`. |
-| `validate` | Checks a value before it is kept; derived from the default when absent. A slice whose stored form must hold no buffer: `validate = function(value) return not Kura.containsBuffer(value) end`. |
-| `reconcile` | `true` fills inside nested tables too at each load, from the default: a field added later inside `settings` reaches old records. Without it, such an old record is refused as `MissingField`, unless a migration step sets the field. Off by default, when a field the record holds is never filled inside, so an item a player sold never comes back ([Adding a field](../guides/migrations.md#adding-a-field)). |
-| `valuables` | What a player can buy, trade or lose, by name: `valuables = { coins = function(data) return data.balance end }`. A function that gives a number is an amount: lowered only through an operation, refused while value cannot move, counted. One that gives a set of ids `{ [string]: boolean }` holds unique items: none dropped without an operation. What it gives on the default fixes its kind; a name adds up across slices and is what `applied` reports. Write `slice<<T>>({ ... })` for a slice with valuables, so `data` is typed under both solvers. Refused by an `unlocked` store. |
-| `migrations` | The steps that change the shape of this slice over time, an append-only list (see [A migration step](#a-migration-step)). |
-| `serializer` | How the slice is stored when plain JSON is not enough: one `Kura.Serializer<T>`, or an append-only list of them annotated `Kura.AnySerializer` when the stored form changes. Saves write with the last entry; a load reads with the entry that wrote the stored form. [Saving Roblox types](../guides/roblox-serializers.md). |
-| options | The [options](options.md) a slice may set (`writes`, `maxBytes`, `freezeValues`...). |
-
-### A migration step
-
-`migrations` is a list, and the position of a step is its version: each player's data remembers the version each slice is at, and a load runs the steps above it, in order, on a copy, all or none (refused with `MigrationFailed`). Never edit, remove or reorder a step once a build with it is published; add a new one at the end. A step is one of two shapes:
-
-| Shape | Fields |
-|---|---|
-| A change of this slice | `{ label?, up, validate?, down? }`: `up(old)` returns the value at this version from the value at the version before, pure and given a copy. `validate` checks what it returns. `down` is the way back, used only with `rollout = "twoStep"` ([Deploying a format change](../guides/deploying-a-format-change.md)). |
-| A move from other slices | `{ label?, reads, move, validate?, totals?, loses? }`: `reads = { inventory = "coinsRenamed" }` names, for each source slice, the label of the step after which this move reads it (`"retired"` for a slice declared with `retiredSlice`); `move(old, sources)` returns this slice's new value. The source's next step drops what moved. `totals` are amounts measured before and after the move that must match, unless one that goes down is named in `loses`; a move into a slice with an amount among its `valuables` must declare them. |
-
-What a step reads (`old` of `up` and `move`, `sources`, the value `down` and `totals` get) is typed `any`: annotate it with your own type of the old format, `up = function(old: InventoryV1)`, to get its fields typed. What a step returns is `unknown`. A list whose steps take different types is declared as `local steps: { Kura.Migration } = { ... }` for the old type solver.
-
-`label` names a step in error messages, and lets a move read the slice right after it. A data version above what this build knows answers `NewerData`, so an older server never overwrites newer data. Moves are checked once every slice is declared, at the first load: an error in Studio and tests, every load refused with `MigrationFailed` on a live server. The guide [Migrations: changing your data over time](../guides/migrations.md) shows each case; `Testing.checkMigrations` tests them.
-
-## The slice handle
-
-What `slice` returns carries every call that takes a function of the slice's data, but its `valuables`, given with the slice. There the type of the data is known, so that function needs no annotation under either type solver.
-
-| Call | Yields | What it does |
-|---|---|---|
-| `operation(definition)` | no | Declares a named operation: `name`, `run`, and optionally `writes`. Any other field is refused. A grant a player gets once keeps a field in the slice ([Once per player](../concepts/operations.md#once-per-player)). |
-| `action(definition)` | no | Declares an operation with no arguments: the same fields, with `run(data)`. Its handle is an `Operation<nil, R, T>`, applied as `apply(id, action)` and `step(id, action)`. |
-| `update(id, edit)` | no | Replaces the value with what `edit` returns. An edit that returns `nil`, or the value it was given, changes nothing and fires nothing. Answers `ResultOf<T, UpdateReason>`. |
-| `changed(listener)` | no | Every change of the slice, `(id, new, old, operation, args)`: the new and old value, and the name and the arguments of the operation, both nil for a plain update. |
-| `observe(watch)` | no | Calls `watch(id, value)` with the value of the slice in every record held, then with each new value, and with its value in each record loaded later. Returns the function that stops it. |
-| `allow(hook)` | no | `store.allow` for this slice alone: the same `request` and answers, asked only about operations and updates of the slice, among the instance's hooks in the order they were all added. Returns the function that removes it; a slice may have several. |
-| `beforeSave(collect)` | no | Lets a feature hand over a value when a save takes its snapshot, for state held outside the slice (ammo on a tool, play time). What it returns goes through the checks of `update`: the `allow` hooks, the valuables (a value that lowers an amount is refused in Studio and tests, counted in production), the shape and the size. A kept value replaces the slice and fires `changed`, with no operation; a refused one leaves the slice as it was, the save goes on, and `signals.beforeSaveRefused` fires. |
-| `key`, `default` | | The slice's key and default. |
-
-## Results
-
-Every call that can be refused answers `{ ok = true, value }` or `{ ok = false, reason, detail? }`, in the core and in every module. A call of the core answers `ResultOf<R, E>`, where `E` names only the reasons that call can answer (`ResultOf<Session, LoadReason>`); a module answers `Result<R>`. `Reason` is one closed union of all of them (`Kura.Reason`): when each one happens, and what a game does about it, is in [Reasons](reasons.md). A game names the few reasons it treats in its own way. Match on `result.reason`, never on the table: the old solver narrows a tag only.
-
-## Save outcomes
-
-`Saved`, `NotOwned`, `Failed`, `Unknown`. See [Sessions](../concepts/sessions.md#saves).
-
-## Signals
-
-On `store.signals`, each with `connect(listener)` returning a cleanup:
-
-| Signal | Fires when |
-|---|---|
-| `loaded` | A session is held, after every module finished its load work. With `isNew`, true for the first player session of the record only, and its count of sessions, this one included. |
-| `saved` | A save ended, with its outcome and revision. |
-| `saveResolved` | An `Unknown` save was settled by a later write. |
-| `canMoveValueChanged` | The answer of `canMoveValue` changed. |
-| `sessionLost` | Another server holds the record; this session ended. |
-| `released` | The session was released, with how: `Saved`, `Requested`, `NotOwned` or `Unknown`, then why it ended (`EndReason`): `Left`, `Released`, `Shutdown`, `Teleported`, `Requested` (another server asked for it), `Replaced` (a newer load here), `Erased` or `LoadStopped`. |
-| `closing` | The server began to shut down: once, before any module is told and any record released. A listener stops new work (a shop, a trade); it must not yield. |
-| `applied` | An operation was applied, with what it moved by valuable name (`deltas` and `balances` for amounts, `uniquesIn` and `uniquesOut` for the ids of unique items), its arguments (`args`), the value it left (`data`) and where it came from (`origin`: `game`, `debit`, `credit`, `receipt`, `restore`, or `order` for a support order its owner applied). |
-| `healthChanged` | The answer of `health()` changed, with the new one. |
-| `corrupt` | A load was refused as `Corrupt`, with the id, what is wrong, and whether the quarantine key holds the raw value now (false when the copy failed, and the next load tries again), once per refused load. For monitoring. |
-| `beforeSaveRefused` | A value a slice's `beforeSave` collector handed over was refused, with the id, the slice and the reason: the slice kept its value and the save went on. Also a warning and an event of the log. |
-
-## Testing in Lune
-
-The library ships its simulated services to games, so a game tests its own operations under failures: the entry `testing` above, shown in [Studio and testing](../guides/studio-and-testing.md#test-your-game-in-lune).
+- `Inbox.sweepOutboxAsync(...)` and `Transactions.sweepTransactionsAsync(...)`: what a tool runs to finish the transfers and trades a crashed server left on their way ([Transactions](../transactions.md), [Transfers](../transfers.md)).
+- `tools/orders` of the repository, run in Lune over Open Cloud: `placeCloudOrderAsync(call, request, orderId)` and `refundCloudOrderAsync(call, refund)` place an order from outside the game, with the same answers as `orders.applyAsync` and `orders.refundAsync`; `lune run order` is their command line. [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game).

@@ -25,7 +25,7 @@ Create each module on your store before any player is loaded. A module you never
 | [Inbox, gifts and drops](../modules/transfers.md) | `modules/inbox`, `modules/gifts`, `modules/drops` | Gifts between players, items another player can pick up | Value leaves one player and reaches the other exactly once |
 | [Orders, holds and refunds](../modules/orders.md) | `modules/orders` | Support, compensations, refunds | A change asked for a player who may be anywhere is applied once |
 | [Trades](../modules/trades.md) | `modules/transactions` | Two players exchanging items | Both sides change, or neither |
-| [Shared data](../modules/shared.md) | `modules/shared` | Guilds, clans, global counters | A value several servers write at once, each change applied once |
+| [Shared data](../modules/shared.md) | `modules/shared` | Guilds, clans, a guild bank | A value the players of several servers write through their records, each change applied once |
 
 Each module's entry gives `create(store, ...)`, and the inbox and the trades also give a sweep for a tool. A module brings what it depends on, but a game still lists every module it creates: gifts take the handles of the inbox and the receipts (`Gifts.create(store, receipts, inbox)`), so a game with gifts lists all three. [Installation](../installation.md) lists every package.
 
