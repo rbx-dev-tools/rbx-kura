@@ -579,7 +579,7 @@ it resolved stay counted (`preparedAtRest`).
 | A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from a server's clock breaks the rules by an hour (`checkAwayTimes`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
 | S2, S3, I4 | A refused load changes nothing | After a load refused with `MigrationFailed`, `NewerData` or `Corrupt`, no write of that server changes the player data of the key. No server writes over a record migrated by a build it does not know (S3). No session is opened on data the game cannot read, and such data is never replaced (I4) |
-| S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `SWITCH_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). That a record a build refused stays as it was is the row above |
+| S3 | A two-step deployment never makes a record unreadable to the build its switch stands for | From the tools `rollOut` and `rollBack` (capability `twoStep`) and the pair of versions each write stored the game's data in (`StoredProfile.pair`): once a pair is switched on, no load is refused with `NewerData` until a newer pair is; no game server writes a pair above the newest one switched on (a higher serializer version or migration version), except within `ROLLOUT_BOUND_SECONDS` (60 s, a poll of the switches and more) of a rollback that took the newest pair off (`checkTwoStep`). A write that leaves the record's pair and data as the write before it left them stores no pair: the lock write of a load never changes the data (design 6.1). That a record a build refused stays as it was is the row above |
 | X5 | Erased means erased | A session opened before an erasure never writes the player's data again. What an erased player owned is neither lost data nor a broken transfer |
 | N1, N5 | Names | A player's key reads back as that player. No session is opened under a new data version without a stated reset |
 | N8 | The list of a player's records is right | removed 03/12, owner |
@@ -712,7 +712,11 @@ build back to another, turning off only the pairs the other one does not write (
   that never read the key writes the newest pair (design 33.2), a known case left out.
 - **The checks.** Every invariant, and `checkTwoStep`: no load refused with `NewerData` from the
   first pair switched on until a newer pair is; no write of a game server in a pair above the
-  newest one switched on, but within 60 s of the rollback. A record the old build refuses stays
+  newest one switched on, but within 60 s of the rollback. A write that leaves the record as the
+  write before it left it is not judged: on kura-renew20, seed 2, a player away from before the
+  rollback to 236 s after it came back to a new server, whose load wrote the record back in (2, 2)
+  as it takes the lock without touching the data (design 6.1), and whose first save wrote (1, 1)
+  (fixed 2026-12-03). A record the old build refuses stays
   as it was (`checkRefusedLoads`, `checkSchema`), and E1 accepts a save stored in an older pair
   through the ways back (`olderPairs`). On the history the check reads the pair of each write
   from `StoredProfile.pair` (`readCoreStored` decodes the slice through the entry its record

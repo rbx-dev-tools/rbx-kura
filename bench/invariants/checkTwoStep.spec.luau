@@ -37,9 +37,12 @@ return function(spec: SpecTypes.Spec)
         world.history.record({ kind = "tool", server = SimFormat.TOOLS_OWNER, id = id, detail = pair, result = "done" })
     end
 
-    local function write(world: WorldTypes.World, serializer: number, version: number)
+    -- A write of the record in a pair, with `coins` (0 when nil): equal coins and pair, the same value.
+    local function write(world: WorldTypes.World, serializer: number, version: number, coins: number?)
         local server = world.findServer("B") or world.addServer("B")
-        local value = { data = createTemplate(), pair = { serializer = serializer, version = version } }
+        local data = createTemplate()
+        data.coins = coins or 0
+        local value = { data = data, pair = { serializer = serializer, version = version } }
         server.getDataStore(adapter.store):SetAsync(adapter.keyOf(1001), value)
     end
 
@@ -88,12 +91,41 @@ return function(spec: SpecTypes.Spec)
             world.sleep(10)
             write(world, 2, 2)
             world.sleep(60)
-            write(world, 2, 2)
-            write(world, 1, 1)
+            write(world, 2, 2, 5)
+            write(world, 1, 1, 5)
         end)
         expect.equal(pairs(report), 1)
         -- Records left in the newer pair may still be refused after the rollback.
         expect.equal(countViolations(report, "S3", "NewerData before"), 0)
+    end)
+
+    -- `twoStepRollout` seed 2 on kura-renew20: a record written in the newer pair while it was on,
+    -- whose player stays away across the rollback. The load that takes it long after writes it back
+    -- untouched (the lock write never changes the data, design 6.1), then its first save writes the
+    -- older pair: no write stored a pair.
+    spec.test("a record written back unchanged long after a rollback breaches nothing", function(expect)
+        local report = checkSynthetic(adapter, false, function(world)
+            tool(world, "rollOut", OLD)
+            tool(world, "rollOut", NEW)
+            write(world, 2, 2, 5)
+            tool(world, "rollBack", NEW)
+            world.sleep(200)
+            write(world, 2, 2, 5)
+            write(world, 1, 1, 7)
+        end)
+        expect.equal(pairs(report), 0)
+    end)
+
+    spec.test("a write that keeps the newer pair but changes the data after the bound breaches S3", function(expect)
+        local report = checkSynthetic(adapter, false, function(world)
+            tool(world, "rollOut", OLD)
+            tool(world, "rollOut", NEW)
+            write(world, 2, 2, 5)
+            tool(world, "rollBack", NEW)
+            world.sleep(200)
+            write(world, 2, 2, 6)
+        end)
+        expect.equal(pairs(report), 1)
     end)
 
     spec.test("without any pair switched on nothing is judged", function(expect)
