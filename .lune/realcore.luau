@@ -6,9 +6,10 @@
 --   lune run realcore -- simulate [--seed <n>]     the same report from simulated servers:
 --                                                  no key, nothing sent to Roblox
 --
--- Three Luau execution tasks run at once on the same saved version of the test place: three real
--- servers of one universe, each playing one role of the scenarios of `bench/realcore`, with
--- nothing between them but the data stores and their clocks. The key and the test place come from
+-- Luau execution tasks run on the same saved version of the test place, each a real server of one
+-- universe playing one role of the scenarios of `bench/realcore`, with nothing between them but the
+-- data stores and their clocks. They start in waves (`planWaves`), since Open Cloud runs only so
+-- many at once. The key and the test place come from
 -- ROBLOX_CI_API_KEY, ROBLOX_CI_UNIVERSE_ID and ROBLOX_CI_PLACE_ID. They are never printed and never
 -- written: everything this script prints or writes goes through `redact`. The report lands in
 -- `bench-out/realcore/`. Exits with 1 when a scenario fails, when the library reported a defect,
@@ -27,6 +28,7 @@ local fs = require("@lune/fs")
 local liveTransport = require("../bench/cloud/liveTransport")
 local net = require("@lune/net")
 local parseEvents = require("../bench/realcore/parseEvents")
+local planWaves = require("../bench/cloud/planWaves")
 local process = require("@lune/process")
 local publishPlace = require("../bench/cloud/publishPlace")
 local readCredentials = require("../bench/cloud/readCredentials")
@@ -167,11 +169,11 @@ local ok, problem = pcall(function()
     if version == nil then
         error(refusal or "saving the place failed", 0)
     end
-    say(`saved the place as version {version}, not published; starting {#CoreRunFormat.TASK_ROLES} tasks`)
+    say(`saved the place as version {version}, not published; {#CoreRunFormat.TASK_ROLES} tasks to run`)
 
     local source = fs.readFile(CloudFormat.CORE_TASK_SOURCE)
     local ended = 0
-    for _, role in CoreRunFormat.TASK_ROLES do
+    local function startRole(role: string)
         task.spawn(function()
             -- Counted as ended whatever happens: a role that raised would otherwise leave the
             -- loop below waiting for ever, and the stores of the run never deleted.
@@ -193,8 +195,17 @@ local ok, problem = pcall(function()
             ended += 1
         end)
     end
-    while ended < #CoreRunFormat.TASK_ROLES do
-        task.wait(0.5)
+    -- A wave starts when every task of the one before has ended.
+    local startedCount = 0
+    for number, wave in planWaves(CoreRunFormat.TASK_ROLES, CoreRunFormat.BARRIER, CloudFormat.TASKS_AT_ONCE) do
+        say(`wave {number}: starting tasks {table.concat(wave, ", ")}`)
+        for _, role in wave do
+            startedCount += 1
+            startRole(role)
+        end
+        while ended < startedCount do
+            task.wait(0.5)
+        end
     end
     table.sort(tasks, function(a: CloudTypes.CoreTask, b: CloudTypes.CoreTask): boolean
         return a.role < b.role

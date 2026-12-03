@@ -26,6 +26,11 @@ return table.freeze({
     FINAL_STATES = table.freeze({ "COMPLETE", "FAILED", "CANCELLED" }),
     -- The most log pages read after a task.
     LOG_PAGES = 10,
+    -- The most Luau execution tasks started at once on the test place. Measured on 2026-12-03, runs
+    -- gh-47100290248-1 and -2 of the conformance workflow: of six tasks created at the same
+    -- instant, five ran and the sixth was answered 429 through every retry, a different role each
+    -- time (B, then E). So the core suite starts its tasks in waves (`planWaves`).
+    TASKS_AT_ONCE = 5,
 
     -- A request answered 429 or 5xx is sent again this many times, after this many seconds.
     RETRIES = 3,
