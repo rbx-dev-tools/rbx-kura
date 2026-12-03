@@ -1,4 +1,4 @@
--- Every record of a player, for a data-access request (requirement X5, design 32.8): the
+-- A player's data, for a data-access request (requirement X5, design 32.8): the
 -- profile, the one record of a player, in the stored form of its slices (`exportRecord`). Read
 -- only: nothing is taken, asked or written, so an admin command may run it while the player plays
 -- on any server. Yields, unless the profile is held here.
@@ -27,9 +27,9 @@ local function exportPlayer(context: SessionTypes.Context, userId: number): Kura
             detail = "the declarations of the slices cannot work together",
         }
     end
-    local profile = exportRecord(context, userId, "player")
+    local profile = exportRecord(context, userId)
     context.services.report.count("records.exported", 1)
-    return { ok = true, value = { userId = userId, records = { profile } } }
+    return { ok = true, value = { userId = userId, record = profile } }
 end
 
 return exportPlayer

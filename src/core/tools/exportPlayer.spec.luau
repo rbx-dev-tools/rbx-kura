@@ -63,18 +63,16 @@ return function(spec: SpecTypes.Spec)
         local admin = createGame(world, "job-b")
         local stored = admin.store.exportAsync(USER_ID)
         local profile: unknown = {
-            id = USER_ID,
-            kind = "player",
             status = "found",
             data = { coins = { balance = 30 }, spawn = "0;0" },
         }
-        local expected: unknown = { ok = true, value = { userId = USER_ID, records = { profile } } }
+        local expected: unknown = { ok = true, value = { userId = USER_ID, record = profile } }
         expect.equal(stored, expected, "what was saved, the serializer's stored form included")
         expect.equal(admin.store.sessionOf(USER_ID), nil, "nothing taken")
 
         local here = store.exportAsync(USER_ID)
         assert(here.ok, "exported here")
-        expect.equal(here.value.records[1].data, { coins = { balance = 40 }, spawn = "0;0" }, "from memory")
+        expect.equal(here.value.record.data, { coins = { balance = 40 }, spawn = "0;0" }, "from memory")
         expect.equal(world.counts["records.exported"], 2)
         expect.equal(world.failures, {})
     end)
@@ -85,13 +83,13 @@ return function(spec: SpecTypes.Spec)
         local absent = game.store.exportAsync(USER_ID)
         expect.equal(absent, {
             ok = true,
-            value = { userId = USER_ID, records = { { id = USER_ID, kind = "player", status = "absent", data = {} } } },
+            value = { userId = USER_ID, record = { status = "absent", data = {} } },
         })
         local name = game.store.nameOf(USER_ID)
         world.put(name.store, name.key, "not a record")
         local corrupt = game.store.exportAsync(USER_ID)
         assert(corrupt.ok, "exported")
-        local record = corrupt.value.records[1]
+        local record = corrupt.value.record
         expect.equal(record.status, "refused")
         expect.equal(record.reason, "Corrupt")
     end)
@@ -103,7 +101,7 @@ return function(spec: SpecTypes.Spec)
         world.failNext("GetAsync", name.key, "before")
         local failed = game.store.exportAsync(USER_ID)
         assert(failed.ok, "exported")
-        expect.equal(failed.value.records[1].reason, "ReadFailed")
+        expect.equal(failed.value.record.reason, "ReadFailed")
         expect.fails(function()
             game.store.exportAsync(1.5)
         end)

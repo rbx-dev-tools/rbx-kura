@@ -83,7 +83,6 @@ export type RobloxEngine = module.RobloxEngine
 export type RobloxOptions = module.RobloxOptions
 export type LoadMode = module.LoadMode
 export type Name = module.Name
-export type RecordKind = module.RecordKind
 export type PlayerExport = module.PlayerExport
 export type ExportedRecord = module.ExportedRecord
 export type ExportStatus = module.ExportStatus

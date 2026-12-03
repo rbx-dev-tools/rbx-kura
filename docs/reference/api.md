@@ -800,9 +800,8 @@ A player's data, read only, for a data-access request: each slice in its stored 
 ```luau
 local exported = store.exportAsync(userId) -- for a data-access request
 if exported.ok then
-    for _, record in exported.value.records do
-        print(record.status, record.data) -- "found", each slice as stored
-    end
+    local record = exported.value.record
+    print(record.status, record.data) -- "found", each slice as stored
 end
 ```
 

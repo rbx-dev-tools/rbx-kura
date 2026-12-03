@@ -46,6 +46,10 @@ What changes for a game that uses the library. The requirements have their own c
 - `Kura.callGame`, `Kura.readPagesAsync`, `Kura.buildName` and `Kura.parseName` move to
   `Kura.internal`, outside the 1.0 promise: a game names the store and key of a record with
   `store.nameOf(id)` and checks that its code does not yield with `Testing.checkGameCode`.
+- `store.exportAsync` answers `{ userId, record }` instead of `{ userId, records }`: a player has
+  one record. `ExportedRecord` loses `id` (the `userId` beside it) and `kind` (always
+  `"player"`), and the type `Kura.RecordKind`, which nothing public used any more, leaves the
+  entry.
 
 ### Fixed
 

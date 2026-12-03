@@ -14,7 +14,6 @@ local ToolTypes = require("./core/tools/ToolTypes")
 -- A user id, or a world id.
 export type Id = RecordInfoTypes.Id
 -- The kind of a record an export names: a player's or a world's.
-export type RecordKind = NamingTypes.RecordKind
 -- What an admin command reads of a player (X5, design 32.8): `exportAsync`.
 export type PlayerExport = ToolTypes.PlayerExport
 export type ExportedRecord = ToolTypes.ExportedRecord

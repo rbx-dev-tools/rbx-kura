@@ -49,8 +49,6 @@ member Kura.DataStores.listVersions :: ((name: string, key: string, minMs: numbe
 member Kura.DataStores.versionAt :: ((name: string, key: string, atMs: number) -> (unknown, KeyInfo?))?
 member Kura.ExportedRecord.data :: {[string]: unknown}
 member Kura.ExportedRecord.detail :: string?
-member Kura.ExportedRecord.id :: number | string
-member Kura.ExportedRecord.kind :: NamingTypes.RecordKind
 member Kura.ExportedRecord.reason :: ResultTypes.Reason?
 member Kura.ExportedRecord.status :: ExportStatus
 member Kura.Failure.kind :: FailureKind
@@ -119,7 +117,7 @@ member Kura.Pending.settled :: (listener: (result: Result<R>) -> ()) -> LibraryT
 member Kura.Pending.status :: () -> PendingStatus
 member Kura.PendingControl.pending :: Pending<R>
 member Kura.PendingControl.settle :: (status: PendingStatus, result: Result<R>) -> ()
-member Kura.PlayerExport.records :: {ExportedRecord}
+member Kura.PlayerExport.record :: ExportedRecord
 member Kura.PlayerExport.userId :: number
 member Kura.PlayerHandle.apply :: <A, R, T>(operation: Operation<A, R, T>, args: A) -> ApplyResult<R, T>
 member Kura.PlayerHandle.applyAll :: (steps: {Step}) -> StepsResult
@@ -500,7 +498,6 @@ type Kura.QuarantineReason :: "Closing" | "ReadFailed"
 type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "OtherMode" | "Held" | "Left" | "ReadFailed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
 type Kura.RecordHolder :: table
 type Kura.RecordInfo :: table
-type Kura.RecordKind :: "player" | "world"
 type Kura.RecordProblem :: "Corrupt" | "NewerData"
 type Kura.RecordState :: "None" | "Loading" | "Held" | "Teleporting" | "Releasing"
 type Kura.RecordVersion :: table

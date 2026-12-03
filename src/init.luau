@@ -117,7 +117,6 @@ export type RobloxEngine = ServiceTypes.RobloxEngine
 export type RobloxOptions = ServiceTypes.RobloxOptions
 export type LoadMode = KuraTypes.LoadMode
 export type Name = NamingTypes.Name
-export type RecordKind = KuraTypes.RecordKind
 export type PlayerExport = KuraTypes.PlayerExport
 export type ExportedRecord = KuraTypes.ExportedRecord
 export type ExportStatus = KuraTypes.ExportStatus

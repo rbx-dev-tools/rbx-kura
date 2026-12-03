@@ -11,9 +11,8 @@ return function(store: Kura.Store, userId: number, fixedRecord: unknown)
     --- piece exportAsync
     local exported = store.exportAsync(userId) -- for a data-access request
     if exported.ok then
-        for _, record in exported.value.records do
-            print(record.status, record.data) -- "found", each slice as stored
-        end
+        local record = exported.value.record
+        print(record.status, record.data) -- "found", each slice as stored
     end
     --- end piece
     --- piece versions
