@@ -22,6 +22,7 @@ local logStep = require("../report/logStep")
 local markMoved = require("./markMoved")
 local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
+local refuseForeignChange = require("./refuseForeignChange")
 local runWithin = require("./runWithin")
 local sealOrRefuse = require("../session/sealOrRefuse")
 local trySteps = require("./trySteps")
@@ -142,6 +143,7 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
         setZone = function(handle: Handle, name: string, value: unknown)
             local session = sessionBy(handle)
             if session ~= nil then
+                refuseForeignChange(context)
                 session.zones[name] = value
                 markMoved(context)
             end

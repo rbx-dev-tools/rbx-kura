@@ -10,7 +10,10 @@ local SpecTypes = require("../../bench/spec/SpecTypes")
 local anyHasText = require("../../bench/libraries/anyHasText")
 local asTable = require("../../src/libraries/asTable")
 local createInbox = require("../inbox/createInbox")
+local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local createReceiptBench = require("../../bench/modules/createReceiptBench")
+local createReceipts = require("./createReceipts")
+local createStore = require("../../src/core/store/createStore")
 local readNumbers = require("../../src/libraries/readNumbers")
 local readRecord = require("../../src/core/record/readRecord")
 
@@ -18,6 +21,8 @@ local USER = ReceiptBenchFormat.USER
 -- The friend a gift is bought for, and the product of the gift.
 local FRIEND = 1234567891
 local GIFT = 601
+-- A world of a store of its own, as a game keeps its places beside its players.
+local WORLD = "w-1234"
 
 return function(spec: SpecTypes.Spec)
     spec.test("an allow hook never refuses the grant of a purchase", function(expect)
@@ -217,4 +222,47 @@ return function(spec: SpecTypes.Spec)
         expect.equal(ran.count, 1, "never granted twice")
         expect.equal(sentInKey(bench, b), 1)
     end)
+
+    spec.test(
+        "a grant that changes the record of another instance is refused, so a crash loses nothing",
+        function(expect)
+            -- Review m145, point 3: the players' store sells a product whose grant changes a world of
+            -- the worlds' store. The purchase id goes in the buyer's record, and the change in the world:
+            -- no one write carries both, so the server could crash between the two saves.
+            local world = createMemoryWorld()
+            local services = world.server("job")
+            local players = createStore({ services = services, storeName = "players" })
+            local worlds = createStore({ services = services, storeName = "worlds" })
+            type Treasury = { gold: number }
+            local treasury = worlds.slice<<Treasury>>({ key = "treasury", default = { gold = 0 } })
+            local fund = treasury.operation({
+                name = "Treasury.fund",
+                run = function(data, amount: number): (Treasury?, nil)
+                    return { gold = data.gold + amount }, nil
+                end,
+            })
+            local receipts = createReceipts(players)
+            receipts.handleWith(GIFT, function(_: ReceiptTypes.ReceiptInfo): boolean
+                return worlds.apply(WORLD, fund, 100).ok
+            end)
+            expect.truthy(players.loadAsync(USER).ok)
+            expect.truthy(worlds.loadAsync(WORLD).ok)
+
+            local answer = receipts.processAsync({ PurchaseId = "r1", PlayerId = USER, ProductId = GIFT })
+            expect.equal(answer, "NotProcessedYet", "never acknowledged: the change of the world is in no write")
+            local held = worlds.read(WORLD, treasury)
+            expect.equal(if held then held.gold else nil, 0, "the world was not changed")
+            expect.truthy(anyHasText(world.warnings, "another instance"), "the refusal says why")
+            -- The server crashes right after the answer: the platform asks again on the next server.
+            world.stop("job")
+            local name = players.nameOf(USER)
+            local record = readRecord(world.stored(name.store, name.key))
+            expect.equal(record and readNumbers(record.zones.receipts)["r1"], nil, "no purchase id kept")
+            local worldName = worlds.nameOf(WORLD)
+            local worldRecord = readRecord(world.stored(worldName.store, worldName.key))
+            local storedTreasury = asTable(worldRecord and worldRecord.data.treasury)
+            local gold = if storedTreasury then storedTreasury.gold else 0
+            expect.equal(gold, if answer == "PurchaseGranted" then 100 else 0, "an acknowledged grant is stored")
+        end
+    )
 end

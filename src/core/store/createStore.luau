@@ -1,8 +1,9 @@
 -- Builds one instance of the library over the services of its options (design 3, 9): its registry
 -- of slices and operations, its sessions, its signals. Two instances share nothing but what the
 -- server has once (its write window and its memory stores, `serverShareOf`), and no other module
--- has state at require time. Everything comes in as a port: the services given, or, when none is,
--- the ones `createRobloxServices` builds over the engine the script runs on (design 3.1).
+-- has state at require time but `withinRuns`, the runs of `host.within` under way by thread.
+-- Everything comes in as a port: the services given, or, when none is, the ones
+-- `createRobloxServices` builds over the engine the script runs on (design 3.1).
 --
 -- The registries keep declarations with their types erased, so one table holds the slices of
 -- every feature. A slice comes back as its typed handle (`createSliceHandle`), which carries the

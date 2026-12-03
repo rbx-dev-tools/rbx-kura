@@ -1197,7 +1197,7 @@ collisions on `bench/fixtures/declareGames.luau`.
 
 | Reviewer's shape | Here | Why |
 |---|---|---|
-| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share no registry, and no module has state at require time but one: the write window and memory stores of the server, kept per engine (`serverShareOf`, 23.4). On the handle, `run` gets the type of its data with no annotation (9.4). |
+| free functions `slice(def)`, `operation(def)` | `slice` a method of the instance made by `createStore`; `operation` a method of the slice's handle | The registry of slices and operation names belongs to an instance. Two instances (a game and its tests, or the bench's servers) share no registry, and no module has state at require time but two: the write window and memory stores of the server, kept per engine (`serverShareOf`, 23.4), and the runs of `host.within` under way, by thread (`withinRuns`, 11.2). On the handle, `run` gets the type of its data with no annotation (9.4). |
 | first argument `key` | `id` | "Key" already means the slice's key and the data store key. The game gives a player id; only the naming function turns it into a key (N1). |
 | `update(...) -> boolean` | `-> Result<T>` | A refusal has a reason the game must tell apart: not loaded, invalid, too large. A6 asks for readable results. |
 | `apply(key, op, args, id?)` | `once` in the operation's definition | An idempotency id that a call site can forget will be forgotten. Declared with the operation, it cannot be, and it is in the audit event. |
@@ -1666,6 +1666,18 @@ Kampfkarren's advice.
 **A purchase for someone else** grants through a transfer (11.3): the debit operation is empty and
 the outbox entry is in the same write as the receipt. The answer is `PurchaseGranted` once that
 write is `Saved`; the delivery follows T3.
+
+**A grant that reaches another instance is refused.** The one write of step 4 belongs to the
+instance the module was made on. A grant that changed a record of another instance (a world of the
+worlds store, from the receipts of the players store) would leave in a write of that instance:
+a crash between the two saves loses the purchase once acknowledged, and a session of the first
+lost after the second saved grants it again on the next server. No write can carry both without a
+cross-instance transaction, so the change is refused where it is made: `runWithin` records its
+thread with its instance (`withinRuns`), and every other instance raises before it keeps a slice
+or a zone from that thread (`refuseForeignChange`). The grant changed nothing, the receipt answers
+`NotProcessedYet` and the warning names both instances (review m145, point 3, the last spec of
+`processReceipt.spec.luau`). A thread the grant spawns is not seen; the documentation of
+`handleWith` says a grant never spawns.
 
 **Refund (T6).** The refund webhook is outside the game. It ends as a support order
 `{ kind = "apply", operation = "<withdrawal>", args }` in `meta.orders`, keyed by the refund id.

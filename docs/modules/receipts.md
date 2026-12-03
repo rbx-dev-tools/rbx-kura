@@ -178,10 +178,21 @@ end
 | Call | Yields | What it does |
 |---|---|---|
 | `handle(productId, operation, argsOf)` | no | Grants the product by applying `operation` to the buyer, with the arguments `argsOf(receipt)` returns. Returns the function that removes this handler. |
-| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. |
+| `handleWith(productId, grant)` | no | Grants it with a function of yours, `grant(receipt)`, which returns whether it granted. For a purchase that is not one operation on the buyer. Returns the function that removes this handler. **It changes the records of this store only** (below). |
 | `processAsync(receipt)` | yes | What you give to `ProcessReceipt`. Answers the name of the decision, `"PurchaseGranted"` or `"NotProcessedYet"`, since the library names no Roblox global. |
 | `processBoundAsync(receipt)` | yes | What you give to the per-product handlers of `BindReceiptHandler`. Answers in the terms of `Enum.ReceiptDecision`, `"Processed"` or `"NotProcessedYet"`. |
 | `products()` | no | The products that have a handler, for the filter of `BindReceiptHandler`. |
+
+!!! warning "A grant changes the records of its own store, never those of another store"
+    The purchase id is saved in the buyer's record, in the same write as what the grant changed,
+    and that write belongs to the store `Receipts.create` was given. A grant that changed a record
+    of another store (a world of your worlds store, a pet of a second store) would leave in a write
+    of that other store: a server that crashes between the two saves loses the purchase, or grants
+    it again on the next server. So the library refuses it: the other store raises
+    `the instance "worlds" refuses a change made in a grant of another instance`, the grant changes
+    nothing and the receipt answers `NotProcessedYet` until the game is fixed. Grant the purchase to
+    the buyer's own record (a credit, a token), and let the game spend it from there.
+    A thread the grant spawns escapes the check, and the guarantee with it: a grant never spawns.
 
 `processAsync` and `processBoundAsync` read and write the same purchase ids, so a purchase delivered through one and then the other is granted once: a game can move from `ProcessReceipt` to bound handlers, or use both. Bind after every `handle`; without the filter, the handler catches every developer product no other handler claims.
 

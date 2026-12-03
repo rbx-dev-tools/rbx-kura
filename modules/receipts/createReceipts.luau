@@ -125,6 +125,9 @@ local function createReceipts(store: Kura.Store, config: ReceiptTypes.Config?): 
         -- id is in memory too (`host.within` holds every snapshot until the grant is settled), so
         -- the entry and the purchase id leave in the same write, and the delivery follows T3. An
         -- entry is a change of memory: a grant that sends and then fails keeps its purchase id.
+        -- The grant changes records of this store only: another instance refuses a change made
+        -- inside it (the core's `refuseForeignChange`), since no write could carry that change with
+        -- the purchase id, and a crash between two saves would lose the purchase or grant it twice.
         handleWith = handleWith,
         processAsync = function(receipt: ReceiptTypes.ReceiptInfo): ReceiptTypes.Answer
             return answerReceipt(context, receipt)
