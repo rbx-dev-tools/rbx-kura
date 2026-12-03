@@ -240,5 +240,5 @@ A player who joins starts from the defaults of every slice, and keeps what they 
 | `maxWriters` | 1000 | The writers whose log a key keeps. The one silent longest is forgotten first; an operation of a forgotten writer that may have landed answers `Unresolved`. |
 | `flushSeconds` | 6 | The least time between two writes of one key by one server: every operation that waited goes in the next one. |
 | `readSeconds` | 30 | How long `readAsync` answers from what this server saw before it reads the key again. |
-| `maxPending` | 200 | Operations of `apply` waiting for one key on one server. Past it, `apply` answers `Limited`. |
+| `maxPending` | 200 | Erasures of `forgetAsync` waiting for one key on one server. Past it, `forgetAsync` answers `Limited`. |
 | `maxIntents` | 20 | Intents of `applyFor` waiting in one record for one kind. Past it, `applyFor` answers `Limited`. |

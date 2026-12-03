@@ -13,7 +13,7 @@ export type Environment = "studio" | "test" | "live"
 -- sets, or a setting taken as it is.
 export type Development = "forced" | "asSet"
 
--- The rules a kind of record keeps (C3): `session` (owner, lease, epoch: sections 6 to 8 of the
+-- The rules an instance keeps (C3): `session` (owner, lease, epoch: sections 6 to 8 of the
 -- design), or `unlocked` (no owner, no lease, the last complete state wins).
 export type Mode = "session" | "unlocked"
 

@@ -56,9 +56,7 @@ What changes for a game that uses the library. The requirements have their own c
   - `info(id).cleared` is true for a session whose load cleared the record under `freshOnJoin`;
     the load counts `load.cleared` and writes an event of the log at the level `info` (`fresh`);
   - each value a plain update lowers in production writes an event of the log at the level
-    `warn` (`lowered`), beside the one warning per slice;
-  - each repair a load makes of a player's index of slots or of a world's members counts
-    `records.repaired` and writes an event of the log at the level `info` (`repair`).
+    `warn` (`lowered`), beside the one warning per slice.
 - `Request.mandatory`: the `allow` hooks are now asked about a credit, a receipt grant and a
   support order too, with `mandatory = true`; the answer is ignored, and a reason given is counted
   (`allow.ignored`).

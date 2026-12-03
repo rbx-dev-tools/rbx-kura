@@ -166,7 +166,7 @@ return {
     erasurePatterns = erasurePatterns,
     -- An amount summed over the items of a list, cached per frozen item (A10, design 19.3, 35.7).
     perItem = perItem,
-    -- Serializers of Roblox datatypes and their combinators, for the `serializer` of a slice (S4).
+    -- The serializer combinators (record, array, map) and `bytes`, for the `serializer` of a slice (S4).
     serializers = serializers,
     -- Runs a function that must not yield (A12): `callGame(true, fn, ...)` answers the failure
     -- (a raise or a yield, with its stack) first, as the library does for every function of the
