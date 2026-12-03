@@ -16,8 +16,12 @@ local declareBag = require("../transfers/declareBag")
 local declareCoins = require("../transfers/declareCoins")
 local declareRealm = require("../transfers/declareRealm")
 
-local function createWorldInstance(server: WorldTypes.Server, world: WorldTypes.World): TradeTypes.WorldInstance
-    local core, store = createCore(server, world)
+local function createWorldInstance(
+    server: WorldTypes.Server,
+    world: WorldTypes.World,
+    budget: boolean?
+): TradeTypes.WorldInstance
+    local core, store = createCore(server, world, budget)
     local inbox = createInbox(store)
     local drops = createDrops(store, inbox)
     local coins = declareCoins(core, inbox, true)

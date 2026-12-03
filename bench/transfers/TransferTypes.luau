@@ -84,6 +84,9 @@ export type NodeOptions = {
     orders: OrdersTypes.Config?,
     -- Items one record may have on the ground at once, when not the default.
     maxItems: number?,
+    -- True for a server whose instances read its request budget as on Roblox (the budget port of
+    -- `createNodeServices`) and share one write window; without it nothing waits for the budget.
+    budget: boolean?,
 }
 
 -- What a scenario script works with. It runs as the director thread of the world. Every action

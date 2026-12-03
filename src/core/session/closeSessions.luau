@@ -1,8 +1,10 @@
 -- The BindToClose callback (design 7.7, requirement E4). Marks the server closing, for good:
 -- loads and moves of value are refused from here. Tells the game (`signals.closing`), the plug-ins and answers the callers of
 -- `waitForLoadAsync` with `Closing` (A23), then releases every held session, all at once, each through
--- its lane, then waits for every session to end, including the releases that were already in
--- flight when the shutdown began and the loads still running.
+-- its lane, the records that would lose a move of value first (`closeRank`): the first calls
+-- sent are the first the platform serves from its queue. Then waits for every session to end,
+-- including the releases that were already in flight when the shutdown began and the loads still
+-- running.
 --
 -- It waits on the sessions themselves and sets no deadline of its own: every release and every
 -- load cuts its calls and its waits to what `CLOSE_BUDGET_SECONDS` leaves, so each session ends
@@ -16,6 +18,7 @@ local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local answerLoadWaits = require("./answerLoadWaits")
 local closePlugins = require("./closePlugins")
+local closeRank = require("./closeRank")
 local readStamp = require("../../libraries/readStamp")
 local startRelease = require("./startRelease")
 
@@ -36,11 +39,21 @@ local function closeSessions(context: SessionTypes.Context)
             answerLoadWaits(context, id, { ok = false, reason = "Closing" }, nil)
         end
     end
+    -- Started in the order of what each would lose if its release never landed (`closeRank`), by
+    -- path within a rank: the first to start are the first in the queue of the platform, so a server
+    -- whose budget cannot write every record writes the moves of value first.
     local paths: { string } = {}
-    for path in context.sessions do
+    local orders: { [string]: number } = {}
+    for path, session in context.sessions do
         table.insert(paths, path)
+        orders[path] = SessionFormat.CLOSE_ORDER[closeRank(context, session)]
     end
-    table.sort(paths)
+    table.sort(paths, function(left: string, right: string): boolean
+        if orders[left] ~= orders[right] then
+            return orders[left] < orders[right]
+        end
+        return left < right
+    end)
     local ends: { LibraryTypes.Gate<string> } = {}
     for _, path in paths do
         local session = context.sessions[path]

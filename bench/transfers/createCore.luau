@@ -17,10 +17,14 @@ local hostOf = require("../../src/core/store/hostOf")
 type Id = KuraTypes.Id
 type Session = KuraTypes.Session
 
-local function createCore(server: WorldTypes.Server, world: WorldTypes.World): (TransferTypes.Core, KuraTypes.Store)
+local function createCore(
+    server: WorldTypes.Server,
+    world: WorldTypes.World,
+    budget: boolean?
+): (TransferTypes.Core, KuraTypes.Store)
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
-    local services = createNodeServices(server, world, counters, warnings)
+    local services = createNodeServices(server, world, counters, warnings, budget)
     local store = createStore({
         services = services,
         storeName = TransferFormat.GAME,

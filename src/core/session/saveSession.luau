@@ -164,6 +164,7 @@ local function saveSession(
         if sent.committed then
             session.savedRevision = revision
             session.forms = forms
+            session.savedZones = save.memory
             session.lastOutcome = "Saved"
             session.leaseStart = sentAt
         end

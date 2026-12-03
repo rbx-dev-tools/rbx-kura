@@ -6,6 +6,9 @@
 -- The first try waits a few seconds for a slice a plug-in reserves and a collector feeds
 -- (`awaitCollectable`): the save that releases is the last call of the collectors.
 --
+-- During a shutdown a failed try is tried again after the first step of the back-off, every time:
+-- the time left is short, and a growing back-off spent it waiting.
+--
 -- These two bounds are no safety rule, so they count on `os.clock` alone: a wall clock that
 -- steps must not cut a release short. Every wait and every call is cut to the time left, so a
 -- release in flight is over by the time the shutdown stops waiting for it (E4).
@@ -46,7 +49,11 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
         if outcome == "Saved" or outcome == "NotOwned" then
             return outcome
         end
-        attempt += 1
+        -- During a shutdown the back-off stays at its first step: a release that met a throttle
+        -- code tries again within a second or so, while the 25 s last, instead of waiting 4 then
+        -- 8 s that the budget coming back would go to others (E4, design 7.7). What reaches the
+        -- service is bounded by the queue the platform keeps for each call.
+        attempt = if context.closeStart ~= nil then 1 else attempt + 1
         local pause = nextBackoff(
             SessionFormat.SAVE_RETRY_SECONDS,
             context.times.renew,

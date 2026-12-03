@@ -30,6 +30,8 @@ export type NodeOptions = {
     -- True for a server that holds its worlds in a second instance (`WorldInstance`), as a game
     -- with a store of players and a store of worlds does.
     split: boolean?,
+    -- True for a server whose instances read its request budget (`TransferTypes.NodeOptions`).
+    budget: boolean?,
 }
 
 -- The second instance of a server that keeps players and worlds apart: the same store name, so
@@ -150,6 +152,18 @@ export type Scenario = {
     -- The broken variants of spec/broken whose counter-example the story plays.
     patterns: { string },
     run: (stage: Stage) -> (),
+}
+
+-- What one record a server holds held at one moment against its key (`markRecords`): what a
+-- shutdown that cannot write it would lose.
+export type RecordMark = {
+    -- Its coins, its bag or its zone of transactions differ from its key.
+    value: boolean,
+    -- Its progress (the `next` counter of its realm slice) differs from its key.
+    progress: boolean,
+    -- That counter in memory, and in its key.
+    next: number,
+    storedNext: number,
 }
 
 -- A write that changed the owned data of a record and did not come from its owner.

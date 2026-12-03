@@ -60,4 +60,37 @@ return function(spec: SpecTypes.Spec)
         expect.equal(if taken ~= nil then taken.regions else nil, { r1 = key })
         expect.equal(world.failures, {})
     end)
+
+    spec.test("what a world holds of value lives in its record: a crash keeps the last save", function(expect)
+        local world = Testing.createMemoryWorld()
+        local regions: { [string]: buffer } = {}
+        local a =
+            worldRecord(worldLibrary(world, "server-a"), createGame("1a2b3c4d-0000-4000-8000-000000000001", regions))
+        expect.truthy(a.openWorld(WORLD_ID))
+        expect.truthy(a.worlds.apply(WORLD_ID, a.putInChest, "item-1").ok)
+        expect.truthy(a.saveRegion(WORLD_ID, "r1", buffer.fromstring("terrain bytes")))
+        expect.equal(a.worlds.saveAsync(WORLD_ID), "Saved")
+        -- An item put in after that save, then the server crashes before the next one.
+        expect.truthy(a.worlds.apply(WORLD_ID, a.putInChest, "item-2").ok)
+        world.stop("server-a")
+        for name, bytes in regions do
+            expect.equal(string.find(buffer.tostring(bytes), "item", 1, true), nil, `{name} carries no item`)
+        end
+
+        local b =
+            worldRecord(worldLibrary(world, "server-b"), createGame("5e6f7a8b-0000-4000-8000-000000000002", regions))
+        local opened: { value: boolean? } = {}
+        world.server("server-c").tasks.spawn(function()
+            opened.value = b.openWorld(WORLD_ID)
+        end)
+        world.advance(60)
+        expect.equal(opened.value, true, "the next server takes the world once the crashed hold ran out")
+        local held = b.worlds.read(WORLD_ID, b.chest)
+        expect.equal(
+            if held ~= nil then held.items else nil,
+            { ["item-1"] = true },
+            "the chest as last saved: the item put in after it is undone, never copied"
+        )
+        expect.equal(world.failures, {})
+    end)
 end
