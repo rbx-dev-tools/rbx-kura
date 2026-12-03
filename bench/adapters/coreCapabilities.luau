@@ -17,6 +17,7 @@ local function coreCapabilities(): { [string]: boolean }
         restore = true,
         repair = true,
         shared = true,
+        worlds = true,
     }
 end
 

@@ -69,6 +69,7 @@ local unknownSliceKept = require("./stories/unknownSliceKept")
 local unnoticedDeparture = require("./stories/unnoticedDeparture")
 local validateBrokenForAll = require("./stories/validateBrokenForAll")
 local viewWhileHeld = require("./stories/viewWhileHeld")
+local worldRecord = require("./stories/worldRecord")
 
 local scenarios: { ScenarioTypes.Scenario } = {
     changeOfServer,
@@ -104,6 +105,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     teleportSaveUnknown,
     teleportInitFailed,
     viewWhileHeld,
+    worldRecord,
     sharedBank,
     sharedCounter,
     sharedMembers,

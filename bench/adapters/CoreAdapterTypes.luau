@@ -22,4 +22,8 @@ export type CoreModules = {
     drops: AdapterTypes.Drops,
 }
 
+-- The one slice of a world record of the test game (capability `worlds`): a counter its holder
+-- adds to.
+export type WorldState = { ticks: number }
+
 return nil

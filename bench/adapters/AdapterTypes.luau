@@ -160,6 +160,36 @@ export type Library = {
     view: ((userId: number) -> ViewAnswer)?,
     -- Capability `shared`: the shared values of the test game (P6).
     shared: SharedPort?,
+    -- Capability `worlds`: records that belong to no player (T4).
+    worlds: WorldPort?,
+}
+
+-- What the game sees of a world record it holds (capability `worlds`).
+export type WorldHold = {
+    -- Adds to the world's counter through an operation of the library: the new counter, nil when
+    -- refused.
+    tick: (amount: number) -> number?,
+    -- The counter in memory, nil once the session ended.
+    ticks: () -> number?,
+}
+
+-- What the holder of a world is told, from the threads of the library.
+export type WorldHooks = {
+    -- A save of the world was confirmed, with the counter it carried.
+    onSaved: (ticks: number) -> (),
+    -- The session ended: "released" when the release's write was confirmed (on a request of
+    -- another server too), "lost" otherwise.
+    onEnded: (how: WorldEnd) -> (),
+}
+
+export type WorldEnd = "released" | "lost"
+
+-- Capability `worlds`: a record of the world (a string id, a store of its own) loaded by a server
+-- with no player on it, kept until it is released or the server closes (T4).
+export type WorldPort = {
+    -- Loads the record, waiting for its lock as for a player. Yields. Nil and the library's
+    -- reason when the load did not succeed.
+    hold: (worldId: string, hooks: WorldHooks) -> (WorldHold?, string?),
 }
 
 -- What the library last wrote, when it records it in the key (requirement E1).
