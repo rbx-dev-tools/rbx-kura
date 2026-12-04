@@ -213,7 +213,7 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 | A retry, or a late copy, applies at most once (E2) | `mergeTransaction` refuses a prepare for a transaction the key holds an outcome of; `resolveInMemory` applies the steps once per hold; a resolve asked again finds the outcome recorded and changes nothing. The revision check of write 2 refuses late copies before any of this. |
 | The result is what the keys hold (T2, A6) | `settleSave` reads the outcome from what a saved write of the participant left in its key: the zone its transform saw merged with its snapshot when the call wrote, the zone it saw and nothing else when the core answered `Saved` without writing (`SaveContext.written`). The decision the coordinator read is never reported. |
 | One transaction at a time per record (T2) | `startTransaction` refuses `Busy` while a hold or a stored pending state exists; `mergeTransaction` refuses a prepare while another is pending. |
-| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a support hold) stops them. The other slices keep working. |
+| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a support hold) stops them, and no size limit of the library either: the other slices keep working and may grow meanwhile, so a record at its limit at the resolve still takes the steps (design 11.4, "Decided steps and the size limits"). The value limit of the service still holds at the save. |
 | The steps and their resolution are one write (E2) | `applyDecision` asks for the resolution before it runs the steps, and the core keeps every slice before it tells a listener: a snapshot taken while the steps run, by a listener that starts a save, holds all the steps and the ask. A key never holds the steps in its data with the transaction still pending, which its next owner would apply a second time. |
 | Only the module runs decided steps (X1) | The core accepts `"decided"` for one registered plug-in and only on slices that plug-in reserves at that instant (`NotReserved` otherwise). `host` is public: without this, any game code moved value past a block of moves by asking. |
 | What a collector holds is not lost to a trade (A5) | The reservation ends when the steps are in memory, not when a saved write resolved them, so the save that releases a player who leaves right after a trade collects the traded slices. Before the decision, the release waits for the reserved slice up to one renewal period, while it keeps 10 s for its write; an abort frees it at once. |
@@ -303,6 +303,12 @@ requirements.
     waits its five seconds and goes without that slice's collectors; the next load applies the
     steps. All or nothing is kept; what those collectors held for that one slice is lost, and
     counted (`collect.reserved`). The window is the one call that writes the commit.
+16. **Decided steps pass the size limits of the library** (review of 2026-12-04), the slice's
+    `maxBytes` and the record's `RECORD_MAX_BYTES`. The reservation keeps the touched slices as
+    they were, not the others: grown to the record's limit between the prepare and the resolve,
+    they made the committed steps answer `TooLarge`, which is no transient reason, so the trade
+    stayed stuck and every load of the record failed. The trial still asks both limits, and the
+    save the value limit of the service.
 
 Not built: a two-server
 transaction (out of version 1).

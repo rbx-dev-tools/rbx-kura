@@ -2,6 +2,7 @@
 -- reservation, and a read-only mode does not stop a load.
 local Kura = require("./roblox_packages/Kura")
 local KuraTypes = require("../../src/KuraTypes")
+local SliceFormat = require("../../src/core/slices/SliceFormat")
 local SpecTypes = require("../../bench/spec/SpecTypes")
 local TradeFormat = require("../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
@@ -227,6 +228,39 @@ return function(spec: SpecTypes.Spec)
             expect.equal(bench.world.counts["transactions.stuck"], 2, "counted once")
         end
     )
+
+    spec.test("a committed trade is applied when another slice took the record to its size limit", function(expect)
+        local bench = createTransactionBench()
+        -- A slice the trade does not touch, so not reserved: the game may change it at any time.
+        local notes = bench.store.slice<<string>>({ key = "notes", default = "", maxBytes = 3200000 })
+        local payer = bench.load(SELLER)
+        bench.load(BUYER)
+        bench.host.apply(payer, "Coins.earn", 50, nil, "game")
+        -- Between the prepare and the resolve, the buyer's notes take the record to exactly its
+        -- limit: `{"balance":0}` and the notes, each as `"key":value,`. The step that earns makes
+        -- the coins one byte longer, `{"balance":20}`.
+        local length = SliceFormat.RECORD_MAX_BYTES - (#'{"balance":0}' + #"coins" + 4) - (#"notes" + 4 + 2)
+        local update = bench.decisions.update
+        bench.decisions.update = function(id: string, transform: (stored: unknown) -> unknown)
+            bench.decisions.update = update
+            local grown = notes.update(BUYER, function(): string
+                return string.rep("n", length)
+            end)
+            expect.equal(grown.ok, true, "the notes fit")
+            update(id, transform)
+        end
+        local trade = bench.transactions.transact({ bench.spend(SELLER, 20), bench.earn(BUYER, 20) })
+        expect.equal(trade.result(), { ok = true })
+        expect.equal(bench.world.counts["transactions.stuck"], nil, "the committed steps were not refused")
+        expect.equal({ bench.balance(SELLER), bench.balance(BUYER) }, { 30, 20 })
+        expect.equal(bench.transactions.busy(BUYER, "coins"), false)
+        expect.equal(bench.transactions.outcomeAsync(trade.id, { SELLER, BUYER }), "applied")
+        -- The soft limit still holds for everything else: the record is over it now.
+        local more = notes.update(BUYER, function(): string
+            return string.rep("n", length + 1)
+        end)
+        expect.equal(if more.ok then "ok" else more.reason, "TooLarge")
+    end)
 
     spec.test("a server in read-only mode still loads a record whose transaction committed", function(expect)
         runOnTradeStage(32, function(stage)

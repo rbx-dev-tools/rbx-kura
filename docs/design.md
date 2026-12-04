@@ -1602,7 +1602,7 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
 | `within(origin, run, settle)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. Answers the `Failure` of `run` (raised or yielded) and whether it changed the memory of a session, a slice or a zone (`setZone` counts: a gift in the outbox is a change). `settle` gets the same two answers, and no save of the instance takes its snapshot before it returned, even a save `run` started at once (`inbox.send` asks one): the purchase id `settle` records leaves in the same write as the grant (T5). |
-| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes; decided steps ask only its time, not whether the session releases or the server closes, and are kept on a releasing session, whose release waits for them (11.4). The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes; decided steps ask only its time, not whether the session releases or the server closes, and are kept on a releasing session, whose release waits for them (11.4). The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14), and which no size limit of the library refuses (11.4, "Decided steps and the size limits"). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `canMoveValue(session)` | The lease check of 7.3, with the plug-ins' `moveBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
@@ -1962,6 +1962,28 @@ safe.
 `meta.resolved` keeps the last `TX_OUTCOMES_KEPT` outcomes of a record. Dropping an old one is
 safe for prepares, which the revision check refuses anyway, and can only turn a very late report
 into `unresolved`.
+
+**Decided steps and the size limits** (review of 2026-12-04). The steps a prepare accepted and
+the decision committed always apply: no soft limit of the library refuses them, neither the
+slice's `maxBytes` nor the record's `RECORD_MAX_BYTES` (23.5). The trial of step 0 asks both, where
+a refusal costs nothing. After it, the reservation keeps the slices the steps touch as they were,
+but not the other slices of the record, which the game may grow between the prepare and the
+resolve. With the record's check on decided steps, a trade could commit on a record at 2.9 MiB,
+the record reach its 3 MiB before the resolve, and the committed steps answer `TooLarge`: a
+refusal that does not pass by itself, so the trade stayed stuck, one side applied alone, and
+every later load of the record ran the same steps on the same data and failed. So `applySteps`
+skips both size checks in the mode `"decided"`, and only there.
+
+What still holds: the save measures the record against the value limit of the service (4 MiB)
+at the write itself, as it always did (23.5); the mebibyte between the two limits is what the
+steps of a trade grow into. A load that resolves a committed transaction applies the steps the
+same way (`resolveInMemory`, `applyDecision`), so a record whose other slices grew while it was
+prepared loads. Nothing is copied and nothing is dropped: the steps run once, on the slices as
+they are, and a record over its soft limit afterwards is the case 23.5 already handles (every
+slice may shrink, none may grow). Considered and left: keeping the growth of the steps as
+headroom from step 0 to the resolve, which refuses other slices' growth into it. It holds the
+same rule with more state to keep right, and still needs the skip at a load, where the stored
+record can be anything a build wrote.
 
 **Meeting a prepared record.** `resolveOnLoad` of a server that acquires a record with `meta.tx`:
 
@@ -3223,7 +3245,9 @@ Two checks close that.
   `checkSlice` or the load measured it (`sliceBytes`, kept by value), and a write that makes its
   slice larger while the sum is over `RECORD_MAX_BYTES` (3 MiB) is refused with `TooLarge`. A
   slice may always shrink. The mebibyte left under the limit of a key is for the zones of the
-  plug-ins and the slices of other builds, which an edit does not see.
+  plug-ins and the slices of other builds, which an edit does not see. The steps of a committed
+  transaction are not refused by it, nor by the slice's `maxBytes` (11.4, "Decided steps and the
+  size limits").
 - **At the save** (`sendSave`, `recordBytes`): the record is measured in the transform, on the
   size the service computes, and one whose JSON would reach `VALUE_LIMIT_BYTES` (4,194,304: the
   service accepts 4,194,303, section 0) is not sent. The save answers `Failed` and says the size.

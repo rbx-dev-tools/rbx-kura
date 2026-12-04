@@ -1,6 +1,7 @@
 -- Named steps on the memory of a session, as a module runs them through the host (design 11.1):
 -- a trial that keeps nothing, and steps decided earlier that no plug-in may stop.
 local KuraTypes = require("../../KuraTypes")
+local SliceFormat = require("../slices/SliceFormat")
 local SpecTypes = require("../../../bench/spec/SpecTypes")
 local asTable = require("../../libraries/asTable")
 local createCoinsGame = require("../../testing/createCoinsGame")
@@ -223,4 +224,74 @@ return function(spec: SpecTypes.Spec)
             expect.equal(game.balance(USER), 6)
         end
     )
+
+    spec.test("decided steps pass the size limits of the library, which a trial still asks", function(expect)
+        local world = createMemoryWorld()
+        local game = createCoinsGame(world, "a")
+        -- A slice the steps do not touch: it grows between the prepare and the resolve.
+        local notes = game.store.slice<<string>>({ key = "notes", default = "", maxBytes = 3200000 })
+        -- A slice the steps touch, with a small limit of its own.
+        type Log = { lines: { string } }
+        local log = game.store.slice<<Log>>({ key = "log", default = { lines = {} }, maxBytes = 30 })
+        log.operation({
+            name = "Log.add",
+            run = function(data, line: string)
+                table.insert(data.lines, line)
+                return data, nil
+            end,
+        })
+        local host = hostOf(game.store)
+        local session: Session
+        -- The reservation of a transaction: off for its trial, on from its prepare to its resolve.
+        local reserved = false
+        local owner: KuraTypes.Plugin = {
+            name = "spec-owner",
+            zones = {},
+            changeBlocked = function(_: Session, slice: string): KuraTypes.BlockReason?
+                return if reserved and (slice == "coins" or slice == "log") then "Busy" else nil
+            end,
+        }
+        local function decided(steps: { KuraTypes.NamedStep }): KuraTypes.Tried
+            reserved = true
+            local tried = host.steps(session, steps, "decided", nil, owner)
+            reserved = false
+            return tried
+        end
+        host.register(owner)
+        game.store.loadAsync(USER)
+        session = sessionOf(game.store)
+
+        -- The slice's own limit: `{"lines":["0123456789","0123456789"]}` is over 30 bytes.
+        local add: { KuraTypes.NamedStep } = {
+            { operation = "Log.add", args = "0123456789" },
+            { operation = "Log.add", args = "0123456789" },
+        }
+        expect.equal(host.steps(session, add, "trial", nil).reason, "TooLarge")
+        expect.equal(decided(add).ok, true)
+        expect.equal(game.store.read(USER, log), { lines = { "0123456789", "0123456789" } })
+
+        -- The record's limit: the notes take the record to exactly `RECORD_MAX_BYTES`, so one byte
+        -- more in any slice is over it. The record holds three slices, each `"key":value,`.
+        local limit = SliceFormat.RECORD_MAX_BYTES
+        local others = #'{"balance":0}' + #"coins" + 4 + #'{"lines":["0123456789","0123456789"]}' + #"log" + 4
+        local length = limit - others - #"notes" - 4 - 2
+        local over = notes.update(USER, function(): string
+            return string.rep("n", length + 1)
+        end)
+        expect.equal(if over.ok then "ok" else over.reason, "TooLarge", "one byte over the record's limit")
+        expect.equal(
+            notes.update(USER, function(): string
+                return string.rep("n", length)
+            end).ok,
+            true,
+            "the record at its limit"
+        )
+        -- `{"balance":10}` is one byte longer than `{"balance":0}`.
+        local earn: { KuraTypes.NamedStep } = { { operation = "Coins.earn", args = 10 } }
+        expect.equal(host.steps(session, earn, "trial", nil).reason, "TooLarge")
+        expect.equal(decided(earn).ok, true)
+        expect.equal(game.balance(USER), 10)
+        expect.equal(game.store.saveAsync(USER), "Saved", "the value limit of the service still holds at the write")
+        expect.equal(world.failures, {})
+    end)
 end
