@@ -376,7 +376,7 @@ Adapters today:
   after a failure; `restoreAsync` at the time of a version of the key (`restore`); and the repair
   of a corrupt record from its quarantined copy (`repair`). It has no
   limit of its own.
-- `--adapter kura-renew20` and `kura-renew30`: the core with the option `renewSeconds` at 20 and 30 s, for the lease and renewal scenarios (see "The renewal period" below).
+- `--adapter kura-renew20`, `kura-renew30` and `kura-renew60`: the core with the option `renewSeconds` at 20, 30 and 60 s, for the lease and renewal scenarios (see "The renewal period" below).
 - Removed 03/12, owner, with the `unlocked` mode: `createKuraAdapter("unlocked")` (`--adapter kura-unlocked`), the same core in the
   `unlocked` mode (requirement C3), with no receipts module and no transfers, which that mode
   refuses. The game plays on whatever `canMoveValue` says, since the data holds no value the mode
@@ -1333,8 +1333,8 @@ report of mission 84 says why); the counts stay, for a real game to measure its 
 
 ## The renewal period
 
-The range the option `renewSeconds` accepts (10 to 30 s, `SessionFormat`) is the range the lease
-and renewal scenarios ran at with no violation. Measured on 2026-12-02, mission 102, seeds 1 to 10
+The range the option `renewSeconds` accepts (10 to 60 s, `SessionFormat`) is the range the lease
+and renewal scenarios ran at with no violation (60 s: every scenario, below). Measured on 2026-12-02, mission 102, seeds 1 to 10
 of each scenario on the factories `kura` (10 s), `kura-renew20` and
 `kura-renew30`:
 
@@ -1362,16 +1362,46 @@ replay with no violation.
 | 10 s | 26.3 % | 16.6 % | about 10 s | about 35 s |
 | 20 s | 12.9 % | 8.1 % | 17 s | 67 to 70 s |
 | 30 s | 8.6 % | 5.4 % | 32.7 s (`renewalFailing`) | about 100 s (142.5 s once in `soup`) |
+| 60 s | 4.4 % | 2.7 % | 38.1 s (`renewalFailing`), up to a period and its stretch | 188.5 s (227.8 s once in `soup`) |
 
 The two ends of the range: under 10 s the renewals of a full server alone take more than the 35 %
-of a player's writes the library allows itself (E10); over 30 s the wait of a crashed server's
-players nears two minutes, and no run covers it. `renewalPeriodMixed` runs servers of 10 s and of
+of a player's writes the library allows itself (E10); over 60 s the wait for a record a crashed server
+held passes three minutes, and no run covers it. `renewalPeriodMixed` runs servers of 10 s and of
 30 s side by side and freezes each in turn while one of its players moves: without the lease
 written in the record (`owner.lease`), a 10 s taker takes the record after its own 35 s while the
 30 s holder still lets value leave, and seeds 1, 3 and 5 breach P2. The checker of E8
 (`checkRestart`) takes the period of the adapter as its lead: with a fixed 10 s it reported a
 breach at 20 s on every seed of `restartAnnounced`, though the library saved one period ahead as
 it should.
+
+**60 s, every scenario, 40 seeds** (2026-12-03, mission 154, for a store of records that are
+cheap to lose: the regions of a world):
+
+    lune run bench -- sweep --expected --adapter kura-renew60
+
+The first sweep breached E1 in `restartAnnouncedSlowStore`, seeds 12, 38 and 40: a save reported
+`Saved` with a snapshot the key never held. The library wrote what it should; the adapter was
+wrong. A save skips the `beforeSave` collector of a slice a plug-in reserves (a gift in flight)
+and writes the slice as memory has it, while the adapter reported the snapshot of the last
+collector call, that of the save before. At 60 s the second save of the restart, one period ahead,
+falls among the slow saves and gifts of the scenario, which the shorter leads did not meet on
+these seeds. The adapter now also takes the snapshot in the instance's `beforeSave` hook, which
+runs in each save that keeps the session just before the collectors (not in the hook of a
+release, which runs when the release is asked for, maybe while a save is in flight). The three
+seeds replay with no violation, and the whole sweep passes again: no violation in any of the 70
+scenarios. `kura` (10 s) passes `restartAnnounced` and `restartAnnouncedSlowStore` on 40 seeds with
+the new adapter.
+
+The expected effects of a longer lease, none a violation: the slowest load after a crash or a
+freeze is 188.5 s (`serverCrash`, `frozenServer`, `renewalFailing`: the lease of 180 s and the
+margin of a takeover) and 227.8 s once in `soup`, under the load timeout of 240 s; a holder whose
+renewals fail stays served for up to 195.3 s after another server took its record
+(`renewalFailing`, the stale window), but it stopped letting value leave five seconds before its
+lease ended, so nothing it serves moves value (P2); the most a crash lost is 26.8 s of play in
+`serverCrash` (median 10.4 s) and 38.1 s in `renewalFailing`, and 95.3 s once in `soup`, where
+saves also fail during an outage. A normal handover does not wait: `massDepartures` 54 s at worst,
+`changeOfServer` 0.8 s. The capacity of a server at 60 s is in
+[recipes](guides/recipes.md#how-many-records-a-server-can-hold).
 
 ## Record overhead
 
