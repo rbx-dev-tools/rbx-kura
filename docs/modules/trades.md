@@ -104,6 +104,35 @@ Each trade is decided by one write in a key of its own, outside the records. **T
 
 A game that wants its decisions somewhere else gives a `DecisionStore` of its own, `{ update, remove, read }`, as `config.decisions`: `update(id, transform)` is a compare and set (`UpdateAsync`, where a transform that returns nil writes nothing), `remove(id)` a removal, `read(id)` what the service holds now, never a cached value. Every call yields and may raise. It must be durable for as long as a player may stay away: a MemoryStore is not (its items expire after 45 days at most, and the service promises no durability).
 
+## Updating a game that trades
+
+<!-- example: modules/tradeChanges.steps -->
+```luau
+-- Version 2 adds a discount to "Bag.buy". A record left in the middle of a trade by version 1
+-- holds the step "Bag.buy" with { sword, price } and runs it at its next load: the name stays,
+-- and a deal with no discount is still taken.
+local buy = bag.operation({
+    name = "Bag.buy", -- never renamed, never removed
+    run = function(data, deal: { sword: string, price: number, discount: number? }): (Bag?, string?)
+        local price = deal.price - (deal.discount or 0) -- no discount in a step of version 1
+        if data.coins < price then
+            return nil, "NotEnough"
+        end
+        data.coins -= price
+        data.swords[deal.sword] = true
+        return data, nil
+    end,
+})
+```
+
+A trade stores its steps in each record, by the name of their operation and with their arguments, until it is resolved, usually within a second. A record whose server stopped in that second keeps them, and its next load runs them, perhaps days later on a newer version of the game. So, for every operation a trade uses, as long as a record may still hold one of its steps:
+
+- **Keep its name declared.** Never rename it or remove it: a new name is a new operation, declared beside the old one.
+- **Keep accepting the arguments of earlier versions.** A new field is optional and does what the old version did when it is absent; a field is never removed and never changes its meaning.
+- **Keep its rules.** A new refusal must not refuse what an earlier version accepted.
+
+A load that meets a step it cannot run (a name this version does not declare, arguments its operation refuses, an error) cannot finish the trade: the record does not load, `transactions.stuck` is counted and a warning names the trade. Nothing is lost: the step stays in the record, and the first load by a version that runs it again applies it.
+
 ## Recipe: a trade window
 
 Two players of one server open a window, each puts swords and coins in it, and the trade runs when both have accepted the same offers. A new offer withdraws both acceptances, so nobody accepts what they have not seen. The steps are built from both offers: each sword is given by one side and taken by the other, and each side's coins are paid and earned.

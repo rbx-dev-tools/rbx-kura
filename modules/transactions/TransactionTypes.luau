@@ -207,7 +207,9 @@ export type Config = {
 
 export type Transactions = {
     -- One step, for the list `transact` takes: a named operation of the game on the record of
-    -- `id`, and what it is given, checked against the operation's own argument.
+    -- `id`, and what it is given, checked against the operation's own argument. A record may keep
+    -- the step until its next load, on a later version of the game: the operation stays declared
+    -- under this name and keeps accepting these arguments (docs/modules/trades.md).
     step: <A, R, T>(
         id: Kura.Id,
         operation: Kura.Operation<A, R, T>,

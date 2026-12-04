@@ -33,6 +33,10 @@ end)
 - The decisions go to a store the library keeps (design 11.4, "The built-in decision store"): a
   data store of the instance named by the naming function, `<storeName>.decisions`.
   `config.decisions` takes a store of the game's own instead.
+- An operation a step names **stays declared and keeps accepting the arguments of earlier
+  versions** for as long as a record may hold the step: a record whose server stopped mid-trade
+  runs it at its next load, perhaps on a newer version of the game, and fails every load until a
+  version runs it ([Trades](modules/trades.md#updating-a-game-that-trades)).
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, what an `allow` hook of the game answers,
   the refusal of an operation (`Refused` with its detail), `Invalid`.
