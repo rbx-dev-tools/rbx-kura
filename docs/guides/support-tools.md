@@ -93,7 +93,7 @@ end
 
 ## Repair a corrupt record
 
-A load refused as `Corrupt` copied the raw value of the record to a quarantine key before it answered, left the record's own key as it was, and fired `signals.corrupt`. Nothing is ever reset to defaults: report the signal to your monitoring, then an admin reads the copy and either restores a fixed record or erases it.
+A load refused as `Corrupt` copied the raw value of the record to a quarantine key before it answered, left the record's own key as it was, and fired `signals.corrupt`. Nothing is ever reset to defaults: report the signal to your monitoring, then an admin reads the copy and either restores a fixed record or erases it. A string of the raw value that is not valid UTF-8 is kept in the copy as a buffer of the same bytes, since a data store refuses such a string.
 
 <!-- example: recipes/repairCorrupt -->
 ```luau

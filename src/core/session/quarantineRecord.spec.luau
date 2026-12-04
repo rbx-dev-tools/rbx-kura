@@ -60,7 +60,10 @@ local function recordStamp(value: unknown): string
     local last: { [unknown]: unknown } = asTable(meta.lastSession) or {}
     local data: { [unknown]: unknown } = asTable(fields.data) or {}
     local coins: { [unknown]: unknown } = asTable(data.coins) or {}
-    return `{last.session} {last.revision} {coins.balance} {coins.name == "\xff"}`
+    -- A quarantine copy keeps the string as a buffer of its bytes (`storableBytes`).
+    local name = coins.name
+    local bytes = if type(name) == "buffer" then buffer.tostring(name) else name
+    return `{last.session} {last.revision} {coins.balance} {bytes == "\xff"}`
 end
 
 return function(spec: SpecTypes.Spec)

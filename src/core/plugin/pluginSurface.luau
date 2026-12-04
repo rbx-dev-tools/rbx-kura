@@ -37,6 +37,7 @@ local safeCall = require("../../libraries/safeCall")
 local safeRun = require("../../libraries/safeRun")
 local sortedKeys = require("../../libraries/sortedKeys")
 local stampWritten = require("../record/stampWritten")
+local storableBytes = require("../../libraries/storableBytes")
 local writeRecord = require("../record/writeRecord")
 
 return table.freeze({
@@ -91,4 +92,5 @@ return table.freeze({
     safeCall = safeCall,
     safeRun = safeRun,
     sortedKeys = sortedKeys,
+    storableBytes = storableBytes,
 })

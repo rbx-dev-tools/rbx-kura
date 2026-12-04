@@ -701,4 +701,5 @@ value Kura.internal.safeCall :: safeCall
 value Kura.internal.safeRun :: safeRun
 value Kura.internal.sortedKeys :: sortedKeys
 value Kura.internal.stampWritten :: stampWritten
+value Kura.internal.storableBytes :: storableBytes
 value Kura.internal.writeRecord :: writeRecord
