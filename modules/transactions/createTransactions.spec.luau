@@ -8,8 +8,10 @@ local asTable = require("../../src/libraries/asTable")
 local countStoreCalls = require("../../bench/transactions/countStoreCalls")
 local createItemStore = require("../../bench/transactions/createItemStore")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
+local createStore = require("../../src/core/store/createStore")
 local createTransactions = require("./createTransactions")
 local loadAdvancing = require("../../bench/transactions/loadAdvancing")
+local serializers = require("../../src/serializers/serializers")
 
 local USER, FRIEND = 1234567890, 2345678901
 local WORLD, CHEST, LOOT = "plot", "box", "table"
@@ -25,6 +27,41 @@ local function hold(expect: SpecTypes.Expect, one: TradeTypes.ItemStore, id: Kur
 end
 
 return function(spec: SpecTypes.Spec)
+    spec.test("a step whose arguments hold bytes that are not UTF-8 commits (a region file)", function(expect)
+        local world = createMemoryWorld()
+        local services = world.server("job")
+        local players = createItemStore(services, "Players")
+        local regions = createStore({ services = services, storeName = "Regions" })
+        type Region = { file: string }
+        local region = regions.slice<<Region>>({
+            key = "region",
+            default = { file = "" },
+            serializer = serializers.record({ file = "" }, { file = serializers.bytes }),
+        })
+        local write = region.operation({
+            name = "Regions.write",
+            run = function(_, file: string): (Region?, nil)
+                return { file = file }, nil
+            end,
+        })
+        local transactions = createTransactions(players.store, { instances = { regions } })
+        hold(expect, players, USER, {})
+        expect.truthy(regions.loadAsync(WORLD).ok, "loaded the region")
+        -- The frame of a zstd file starts with these bytes; 0xB5 alone is no UTF-8.
+        local file = "\x28\xB5\x2F\xFD\x00\xFF\xC0\x80"
+        expect.equal(utf8.len(file), nil, "the file is not UTF-8")
+
+        local committed = transactions.transact({
+            transactions.step(USER, players.put, "stone"),
+            transactions.step(WORLD, write, file),
+        })
+        world.advance(5)
+        expect.equal(committed.result(), { ok = true })
+        local held = regions.read(WORLD, region)
+        expect.equal(if held ~= nil then held.file == file else nil, true, "the region holds the file")
+        expect.equal(players.holds(USER, "stone"), true)
+    end)
+
     spec.test("one trade spans three instances, all or nothing, in one call", function(expect)
         local world = createMemoryWorld()
         local services = world.server("job")

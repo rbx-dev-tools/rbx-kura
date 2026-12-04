@@ -19,6 +19,7 @@ local TestingFormat = require("./TestingFormat")
 local TestingTypes = require("./TestingTypes")
 local createPlayersPort = require("./createPlayersPort")
 local deepCopy = require("../libraries/deepCopy")
+local isStorable = require("../libraries/isStorable")
 local resumeThread = require("../libraries/resumeThread")
 
 type Entry = { value: unknown, version: number, created: number, updated: number, userIds: { number } }
@@ -122,6 +123,11 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
     end
 
     local function write(path: string, value: unknown, userIds: { number }?)
+        -- The service refuses what it cannot store, so a game test meets the refusal a server would
+        -- (a string that is not UTF-8 in a value: `serializers.bytes` stores it as a buffer).
+        if not isStorable(value) then
+            error(TestingFormat.ERROR_CANNOT_STORE, 0)
+        end
         local millis = (EPOCH_SECONDS + now) * 1000
         keepVersion(path, millis, value)
         local entry = entries[path]

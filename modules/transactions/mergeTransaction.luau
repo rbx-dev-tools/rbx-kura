@@ -25,6 +25,7 @@
 -- `data` in the write that removes it from the zone and records the outcome.
 local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
+local storedPrepared = require("./storedPrepared")
 
 local function mergeTransaction(stored: unknown, memory: unknown, kept: number): TransactionTypes.Zone?
     local key, asked = readZone(stored), readZone(memory)
@@ -62,8 +63,9 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
         resolved[oldest] = nil
         held -= 1
     end
-    -- A pending state that could not be read is put back as it was.
-    local carried: unknown = if pending ~= nil then pending else foreign
+    -- A pending state that could not be read is put back as it was. One that was read is stored
+    -- with the bytes of its arguments as buffers (`encodeArgs`), which `readPrepared` turns back.
+    local carried: unknown = if pending ~= nil then storedPrepared(pending) else foreign
     if carried == nil and held == 0 then
         return nil
     end

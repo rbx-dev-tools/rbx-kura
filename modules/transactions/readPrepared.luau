@@ -2,6 +2,7 @@
 -- here assumes the value was written by this build.
 local Kura = require("./roblox_packages/Kura")
 local TransactionTypes = require("./TransactionTypes")
+local decodeArgs = require("./decodeArgs")
 local asTable = Kura.internal.asTable
 
 local function readStrings(value: unknown): { string }?
@@ -37,7 +38,7 @@ local function readPrepared(value: unknown): TransactionTypes.Prepared?
         if step == nil or type(operation) ~= "string" then
             return nil
         end
-        table.insert(steps, { operation = operation, args = step.args })
+        table.insert(steps, { operation = operation, args = decodeArgs(step.args) })
     end
     return {
         id = id,

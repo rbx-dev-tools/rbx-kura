@@ -64,6 +64,17 @@ items:
 | 3 | 6 | 2 | 8 |
 | 4 | 8 | 2 | 10 |
 
+**The arguments of the steps are stored too.** A prepare writes the steps of its record beside
+the data until the resolve, so a record in a trade holds its arguments twice for that time: once
+as they are, and once applied at the resolve. An argument may be a string of any bytes (the file
+of a region): a string that is not UTF-8 is stored as a buffer, base64 as `serializers.bytes`
+stores it, and the operation receives the same string back (`encodeArgs`, spec "a step whose
+arguments hold bytes that are not UTF-8 commits"). Before 2026-12-04 such a string made every
+prepare fail with `PrepareFailed`. Plan the size of a record with its largest step: a step that
+carries a whole region file needs the record to fit the file twice, plus a third of it for base64,
+under `maxBytes`. A step that carries only what changed (the chunks a batch touched) keeps that
+small.
+
 These are gross counts: each record write is a full save that renews the lease and moves the
 next renewal of its session a period later, so the net cost over a minute is lower. The table
 below plans with the gross count.

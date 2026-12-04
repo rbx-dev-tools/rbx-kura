@@ -37,6 +37,9 @@ end
 table.freeze(MODULE_ZONE_PREFIXES)
 
 return table.freeze({
+    -- What the service answers to a write of a value it cannot store (a string that is not UTF-8,
+    -- a number that is not finite, a mixed table), as the bench's fake answers it.
+    ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
     MODULE_ZONES = MODULE_ZONES,
     MODULE_ZONE_PREFIXES = MODULE_ZONE_PREFIXES,
     -- The instance the declarations are loaded on.
