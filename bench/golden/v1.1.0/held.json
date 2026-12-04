@@ -1,0 +1,107 @@
+{
+  "about": "the same record saved by a server that then crashed: its session is still held in the key",
+  "keys": [
+    {
+      "key": "u1234567890",
+      "store": "golden",
+      "value": {
+        "data": {
+          "badge": {
+            "image": {
+              "$buffer": "cG5n"
+            },
+            "stars": 3
+          },
+          "bag": {
+            "items": [
+              "potion",
+              "map"
+            ],
+            "owned": {
+              "sword": true
+            }
+          },
+          "coins": {
+            "balance": 120
+          },
+          "level": {
+            "level": 1
+          },
+          "settings": {
+            "music": false,
+            "volume": 2
+          }
+        },
+        "format": 2,
+        "meta": {
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#1",
+              "since": 1800000000
+            },
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 1,
+            "session": "job-a#1"
+          },
+          "owner": {
+            "epoch": 1,
+            "lease": 30,
+            "renewCount": 1,
+            "sessionId": "job-a#1"
+          },
+          "serializers": {
+            "badge": 1
+          },
+          "versions": {
+            "level": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    }
+  ],
+  "name": "held",
+  "reads": [
+    {
+      "id": "1234567890",
+      "slice": "coins",
+      "value": {
+        "balance": 120
+      }
+    },
+    {
+      "id": "1234567890",
+      "slice": "bag",
+      "value": {
+        "items": [
+          "potion",
+          "map"
+        ],
+        "owned": {
+          "sword": true
+        }
+      }
+    },
+    {
+      "id": "1234567890",
+      "slice": "settings",
+      "value": {
+        "music": false,
+        "volume": 2
+      }
+    },
+    {
+      "id": "1234567890",
+      "slice": "badge",
+      "value": {
+        "image": "png",
+        "stars": 3
+      }
+    }
+  ]
+}

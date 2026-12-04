@@ -2,7 +2,7 @@
 # It is not intended for manual editing.
 format = 2
 name = "kura/workspace"
-version = "1.0.1"
+version = "1.1.0"
 target = "roblox"
 
 [workspace."kura/drops"]

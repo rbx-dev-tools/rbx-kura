@@ -2,38 +2,38 @@
 # It is not intended for manual editing.
 format = 2
 name = "kura/gifts"
-version = "1.0.1"
+version = "1.1.0"
 target = "roblox"
 
-[graph."kura/inbox@1.0.1 roblox"]
+[graph."kura/inbox@1.1.0 roblox"]
 direct = ["Inbox", { workspace = "kura/inbox", version = "^" }, "standard"]
 
-[graph."kura/inbox@1.0.1 roblox".dependencies]
-Kura = ["kura/kura@1.0.1 roblox", "standard"]
+[graph."kura/inbox@1.1.0 roblox".dependencies]
+Kura = ["kura/kura@1.1.0 roblox", "standard"]
 
-[graph."kura/inbox@1.0.1 roblox".pkg_ref]
+[graph."kura/inbox@1.1.0 roblox".pkg_ref]
 ref_ty = "workspace"
 path = "modules/inbox"
 
-[graph."kura/inbox@1.0.1 roblox".pkg_ref.dependencies]
+[graph."kura/inbox@1.1.0 roblox".pkg_ref.dependencies]
 Kura = [{ workspace = "kura/kura", version = "^" }, "standard"]
 
-[graph."kura/kura@1.0.1 roblox"]
+[graph."kura/kura@1.1.0 roblox"]
 direct = ["Kura", { workspace = "kura/kura", version = "^" }, "standard"]
 
-[graph."kura/kura@1.0.1 roblox".pkg_ref]
+[graph."kura/kura@1.1.0 roblox".pkg_ref]
 ref_ty = "workspace"
 path = "src"
 
-[graph."kura/receipts@1.0.1 roblox"]
+[graph."kura/receipts@1.1.0 roblox"]
 direct = ["Receipts", { workspace = "kura/receipts", version = "^" }, "standard"]
 
-[graph."kura/receipts@1.0.1 roblox".dependencies]
-Kura = ["kura/kura@1.0.1 roblox", "standard"]
+[graph."kura/receipts@1.1.0 roblox".dependencies]
+Kura = ["kura/kura@1.1.0 roblox", "standard"]
 
-[graph."kura/receipts@1.0.1 roblox".pkg_ref]
+[graph."kura/receipts@1.1.0 roblox".pkg_ref]
 ref_ty = "workspace"
 path = "modules/receipts"
 
-[graph."kura/receipts@1.0.1 roblox".pkg_ref.dependencies]
+[graph."kura/receipts@1.1.0 roblox".pkg_ref.dependencies]
 Kura = [{ workspace = "kura/kura", version = "^" }, "standard"]
