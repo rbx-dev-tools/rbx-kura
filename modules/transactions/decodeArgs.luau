@@ -1,5 +1,5 @@
 -- The arguments of a step read from the zone `tx`: a copy where every buffer is a string of the
--- same bytes again (`encodeArgs`). Arguments are plain data, as a live value is, so an operation
+-- same bytes again (`storableBytes`). Arguments are plain data, as a live value is, so an operation
 -- that a record resolves from its key receives strings: a game that passed a buffer itself gets
 -- it back as a string there. Pure; tables are copied, never changed in place.
 local Kura = require("./roblox_packages/Kura")

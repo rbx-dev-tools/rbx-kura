@@ -16,6 +16,7 @@ local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local nameQuarantine = require("../naming/nameQuarantine")
 local safeCall = require("../../libraries/safeCall")
+local storableBytes = require("../../libraries/storableBytes")
 
 local function quarantineRecord(
     context: SessionTypes.Context,
@@ -36,7 +37,9 @@ local function quarantineRecord(
             local copy: KuraTypes.QuarantineCopy = {
                 store = session.name.store,
                 key = session.name.key,
-                raw = read.value,
+                -- A string that is not UTF-8 (which `JSONDecode` can read) is kept as a buffer of
+                -- its bytes, so the copy is a value the service stores.
+                raw = storableBytes(read.value),
                 detail = detail,
                 version = if info ~= nil then info.Version else nil,
                 updatedTime = if info ~= nil then info.UpdatedTime else nil,

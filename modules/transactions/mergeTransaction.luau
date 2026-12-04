@@ -64,7 +64,7 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
         held -= 1
     end
     -- A pending state that could not be read is put back as it was. One that was read is stored
-    -- with the bytes of its arguments as buffers (`encodeArgs`), which `readPrepared` turns back.
+    -- with the bytes of its arguments as buffers (`storedPrepared`), which `readPrepared` turns back.
     local carried: unknown = if pending ~= nil then storedPrepared(pending) else foreign
     if carried == nil and held == 0 then
         return nil

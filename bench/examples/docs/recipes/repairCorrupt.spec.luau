@@ -21,11 +21,11 @@ return function(spec: SpecTypes.Spec)
         store.apply(USER, game.earn, 30)
         expect.equal(store.releaseAsync(loaded.value), "Saved")
 
-        -- A tool outside the library breaks the slice: its balance becomes a table with mixed keys.
+        -- A tool outside the library breaks the slice: its balance becomes a string.
         local name = store.nameOf(USER)
         local stored: { [unknown]: unknown } = asTable(world.stored(name.store, name.key)) or {}
         local data: { [unknown]: unknown } = asTable(stored.data) or {}
-        data.coins = { balance = { 30, unit = "coins" } }
+        data.coins = { balance = "30 coins" }
         world.put(name.store, name.key, stored)
         local refused = store.loadAsync(USER)
         expect.equal(if refused.ok then "ok" else refused.reason, "Corrupt")

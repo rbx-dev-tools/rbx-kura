@@ -122,12 +122,16 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
         end
     end
 
-    local function write(path: string, value: unknown, userIds: { number }?)
-        -- The service refuses what it cannot store, so a game test meets the refusal a server would
-        -- (a string that is not UTF-8 in a value: `serializers.bytes` stores it as a buffer).
+    -- The service refuses what it cannot store, so a game test meets the refusal a server would
+    -- (a string that is not UTF-8 in a value: `serializers.bytes` stores it as a buffer). `put`
+    -- does not ask: a test plants there what another writer could have left in a key.
+    local function refuseUnstorable(value: unknown)
         if not isStorable(value) then
             error(TestingFormat.ERROR_CANNOT_STORE, 0)
         end
+    end
+
+    local function write(path: string, value: unknown, userIds: { number }?)
         local millis = (EPOCH_SECONDS + now) * 1000
         keepVersion(path, millis, value)
         local entry = entries[path]
@@ -153,6 +157,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
                 if value == nil then
                     return nil, nil
                 end
+                refuseUnstorable(value)
                 write(path, value, userIds)
                 if raiseAfter then
                     error("502: API Services rejected request with error. HTTP 500 (Internal Server Error)", 0)
@@ -161,6 +166,7 @@ local function createMemoryWorld(json: ServiceTypes.Json?): TestingTypes.MemoryW
             end,
             SetAsync = function(_, key: string, value: unknown): string
                 faultOf("SetAsync", key)
+                refuseUnstorable(value)
                 write(storeName .. "/" .. key, value, nil)
                 return tostring(entries[storeName .. "/" .. key].version)
             end,
