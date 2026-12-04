@@ -10,7 +10,9 @@
 # Environment: TLA2TOOLS (required), JAVA (default `java`), TLC_WORKERS (default `auto`),
 # TLC_JAVA_OPTS (default `-XX:+UseParallelGC`; add `-Xmx4g` on a machine shared with other jobs),
 # TLC_OUT (default `.scratch/tlc` at the root of the repository: the full output of each run and
-# TLC's state folders, both kept out of git).
+# TLC's state folders, both kept out of git), TLC_LIMIT (seconds; a model still running then is
+# stopped and reported `unfinished` with the distinct states of its last progress line, which
+# fails it; default: no limit).
 #
 # A line of progress is printed every 20 s. The last line of each model is
 # `<config> | <verdict> | <distinct states> | <depth or trace> | <time>`, and the script exits
@@ -21,6 +23,7 @@ out=${TLC_OUT:-$root/.scratch/tlc}
 java=${JAVA:-java}
 workers=${TLC_WORKERS:-auto}
 opts=${TLC_JAVA_OPTS:--XX:+UseParallelGC}
+limit=${TLC_LIMIT:-}
 if [ -z "$TLA2TOOLS" ]; then
     echo "tlc.sh: set TLA2TOOLS to the path of tla2tools.jar" >&2
     exit 2
@@ -51,16 +54,26 @@ run_one() {
         -config "$cfg" "$module" > "$log" 2>&1 &
     pid=$!
     start=$(date +%s)
+    stopped=""
     while kill -0 $pid 2>/dev/null; do
         sleep 5
         now=$(( $(date +%s) - start ))
-        if [ $(( now % 20 )) -lt 5 ] && kill -0 $pid 2>/dev/null; then
+        if [ -n "$limit" ] && [ "$now" -ge "$limit" ] && kill -0 $pid 2>/dev/null; then
+            kill $pid
+            stopped="$now s"
+        elif [ $(( now % 20 )) -lt 5 ] && kill -0 $pid 2>/dev/null; then
             echo "  $cfg: $now s, $(grep -c '^Progress' "$log") progress lines"
         fi
     done
     wait $pid
+    if [ -n "$stopped" ]; then
+        states=$(grep -E "^Progress" "$log" | tail -1 | sed -E 's/.*, ([0-9][0-9,.]*) distinct states found.*/\1/; s/[^0-9]//g')
+        depth=$(grep -E "^Progress\(" "$log" | tail -1 | sed -E 's/^Progress\(([0-9]+)\).*/\1/')
+        echo "$cfg | unfinished, stopped at the limit | ${states:-?} | depth ${depth:-?} so far | $stopped"
+        return 1
+    fi
     states=$(grep -E "distinct states found" "$log" | tail -1 | sed -E 's/.*generated[^0-9]*([0-9][^ ]*) distinct.*/\1/; s/[^0-9]//g')
-    took=$(grep -E "^Finished in" "$log" | sed -E 's/Finished in ([^ ]*( [0-9]+s)?) at.*/\1/')
+    took=$(grep -E "^Finished in" "$log" | sed -E 's/Finished in (.*) at \(.*/\1/')
     violated=$(grep -E "is violated|Deadlock reached|Temporal properties were violated" "$log" | head -1 \
         | sed -E 's/Error: //; s/Invariant ([A-Za-z]+) is violated.*/\1/; s/Action property ([A-Za-z]+) is violated.*/\1/')
     if grep -q "No error has been found" "$log"; then

@@ -1,8 +1,9 @@
 ------------------------------ MODULE Transfer ------------------------------
 (***************************************************************************)
-(* Value moving between TWO keys, a source A and a target B (requirements  *)
-(* T1 to T4, E2).  DataStore has no transaction across keys, so the spec   *)
-(* models the two mechanisms that replace one:                             *)
+(* Value moving between keys (requirements T1 to T4, E2): a gift from a    *)
+(* source A to a target B, and a trade over two or three keys.  DataStore  *)
+(* has no transaction across keys, so the spec models the two mechanisms   *)
+(* that replace one:                                                       *)
 (*                                                                         *)
 (*  1. Outbox and inbox (a gift).  The debit and a pending outgoing entry  *)
 (*     go in ONE write of the source, numbered by a sequence per pair of   *)
@@ -12,9 +13,10 @@
 (*     it credits and advances `applied` in one write.  The source drops   *)
 (*     its entry after a confirmed deposit.                                *)
 (*                                                                         *)
-(*  2. Two-phase transaction (a trade).  Prepare: each participant stores  *)
-(*     its future state beside the current one.  Decide: one conditional   *)
-(*     write in a decision key creates the marker, commit or abort.        *)
+(*  2. Two-phase transaction (a trade over every key: A and B, or A, B     *)
+(*     and C).  Prepare: each participant stores its future state beside   *)
+(*     the current one.  Decide: one conditional write in a decision key   *)
+(*     creates the marker, commit or abort.                                *)
 (*     Whoever lifts the lock of an undecided transaction writes the abort *)
 (*     first.  Resolve: each participant applies or drops its future state *)
 (*     and keeps the outcome under the transaction id.  Acknowledgements   *)
@@ -36,23 +38,32 @@ EXTENDS Integers, FiniteSets, TLC
 
 CONSTANTS
     NGifts,     \* number of outbox transfers; each moves 1 from A to B
-    Txs,        \* ids of the transactions; each moves 1 from A to B
+    NParts,     \* participants of every transaction: 2 (A, B) or 3 (A, B, C)
+    Txs,        \* ids of the transactions; each adds Delta(k) to every key k
     NoTx,       \* no pending transaction (model value)
     MaxFlight,  \* copies of one message that may be in flight together
     StartBal,   \* initial balance of each key
-    InMemory,   \* TRUE: the coordinators hold both keys and resolve them in memory first
+    InMemory,   \* TRUE: the coordinators hold every key and resolve them in memory first
     Bug         \* "none", or the name of a deliberately broken variant
 
-ASSUME /\ NGifts \in Nat /\ MaxFlight \in Nat \ {0} /\ StartBal \in Nat
-       /\ InMemory \in BOOLEAN
+ASSUME /\ NGifts \in Nat /\ NParts \in {2, 3} /\ MaxFlight \in Nat \ {0}
+       /\ StartBal \in Nat /\ InMemory \in BOOLEAN
        /\ Bug \in {"none", "ForgetApplied", "AckBeforeConfirm", "MergeDuringPending",
                    "DepositOutOfOrder", "CreditBeforeDebit", "LiftWithoutAbort",
                    "RemoveBeforeAcks", "PrepareIgnoresOutcome", "CommitBeforeAllPrepared",
-                   "ReportFromMarker", "StepsSavedWithoutOutcome", "SavedCountsAsWritten"}
+                   "ReportFromMarker", "StepsSavedWithoutOutcome", "SavedCountsAsWritten",
+                   "CommitOnMajority", "RemoveOnMajority"}
 
 Gifts == 1..NGifts          \* a gift is its sequence number for the pair (A, B)
-Keys == {"A", "B"}
-Delta(k) == IF k = "A" THEN -1 ELSE 1
+\* The keys, all of them participants of every transaction.  The gifts use A
+\* and B only.  A trade moves 1 from A to B; with three keys C pays 1 more to
+\* B.  The deltas sum to zero, so Conservation keeps its meaning, and every
+\* delta is nonzero, so a participant applied or dropped alone changes Total.
+Keys == IF NParts = 2 THEN {"A", "B"} ELSE {"A", "B", "C"}
+Delta(k) == CASE k = "A" -> -1 [] k = "B" -> NParts - 1 [] k = "C" -> -1
+
+\* More than half of the keys: the same as all of them when there are two.
+Majority(S) == 2 * Cardinality(S) > NParts
 
 VARIABLES
     bal,       \* per key: the balance, owned data
@@ -225,7 +236,9 @@ LandPrep(t, k, ok) ==
 \* Every prepare was confirmed: ask for the commit.
 PrepDone(t) ==
     /\ cs[t] = "prepare"
-    /\ prepOk[t] = Keys \/ (Bug = "CommitBeforeAllPrepared" /\ prepOk[t] # {})
+    /\ \/ prepOk[t] = Keys
+       \/ Bug = "CommitBeforeAllPrepared" /\ prepOk[t] # {}
+       \/ Bug = "CommitOnMajority" /\ Majority(prepOk[t])
     /\ cs' = [cs EXCEPT ![t] = "decide"]
     /\ want' = [want EXCEPT ![t] = "commit"]
     /\ UNCHANGED <<bal, giftVars, keyTxVars, belief, report, prepOk, mark, ackd, clean, net>>
@@ -303,7 +316,7 @@ LandResolve(t, k, d, ok) ==
 
 ----------------------------------------------------------------------------
 (* 2. Two-phase transaction: the resolve in memory (transactions module).  *)
-(* One server holds both keys and coordinates.  It puts the decision in    *)
+(* One server holds every key and coordinates.  It puts the decision in    *)
 (* the memory of each session it still holds, the steps and the outcome to *)
 (* record together, then an owned write of that session carries both.  A   *)
 (* late copy of an owned write cannot land (Session.tla), so that write is *)
@@ -369,7 +382,9 @@ LandAck(t, k) ==
 \* the decision key alone (see LandResolve).
 SendRemove(t) ==
     /\ mark[t] # "absent"
-    /\ ackd[t] = Keys \/ (Bug = "RemoveBeforeAcks" /\ ackd[t] # {})
+    /\ \/ ackd[t] = Keys
+       \/ Bug = "RemoveBeforeAcks" /\ ackd[t] # {}
+       \/ Bug = "RemoveOnMajority" /\ Majority(ackd[t])
     /\ Send(M("remove", t, "-", "-"))
     /\ UNCHANGED <<bal, giftVars, keyTxVars, coordVars, mark, ackd, clean>>
     /\ UNCHANGED memVars
@@ -457,10 +472,15 @@ TypeOK ==
 \* committed transaction a participant has not applied yet.
 GiftsInFlight == Cardinality({g \in Gifts : (g \in outbox /\ g > applied) \/ g \in inbox})
 InDoubt(k) == IF pend[k] # NoTx /\ mark[pend[k]] = "commit" THEN fut[k] - bal[k] ELSE 0
-Total == bal["A"] + bal["B"] + GiftsInFlight + InDoubt("A") + InDoubt("B")
+
+RECURSIVE SumOver(_)
+SumOver(S) == IF S = {} THEN 0
+              ELSE LET k == CHOOSE j \in S : TRUE IN bal[k] + InDoubt(k) + SumOver(S \ {k})
+
+Total == SumOver(Keys) + GiftsInFlight
 
 \* T1, T2, T3, T4.  The sum over the keys plus the value in flight is constant.
-Conservation == Total = 2 * StartBal
+Conservation == Total = NParts * StartBal
 
 \* T3, E2.  A credit is applied at most once per transfer id, and a
 \* transaction at most once per participant.
@@ -471,7 +491,7 @@ AtMostOnce ==
 \* T1.  The debit is durable before the credit exists anywhere.
 DebitBeforeCredit == \A g \in Gifts : (g \in inbox \/ credits[g] > 0) => g \in started
 
-\* T2.  A transaction applied on one participant is applied on the other,
+\* T2.  A transaction applied on one participant is applied on every other,
 \* or is still pending there under a commit marker: never aborted, never lost.
 AllOrNothing ==
     \A t \in Txs, k \in Keys :
@@ -495,6 +515,43 @@ MarkerOutlivesPending ==
 NeverTradeDone ==
     ~(\E t \in Txs : (\A k \in Keys : outcome[k][t] = "applied") /\ mark[t] = "absent" /\ report[t] = "commit")
 NeverGiftDone == ~(\E g \in Gifts : credits[g] = 1 /\ g \in started /\ g \notin outbox)
+
+\* Sanity for three keys (expected to FAIL): each says that an interleaving
+\* which needs three participants is unreachable.  TLC must give a trace.
+Prepared(t) == {k \in Keys : pend[k] = t}
+Untouched(t) == {k \in Keys : pend[k] # t /\ outcome[k][t] = "none"}
+NoResolveFor(t, k) == \A d \in {"commit", "abort"} : net[M("resolve", t, k, d)] = 0
+
+\* The coordinator stopped with two participants prepared and one not.
+NeverStopTwoOfThree ==
+    ~(\E t \in Txs : cs[t] = "crashed" /\ Cardinality(Prepared(t)) = 2
+                     /\ Cardinality(Untouched(t)) = 1)
+
+\* Every participant prepared, the commit on its way, and two aborts of
+\* lifters on their way too, with the decision key still empty.  Lifters are
+\* not tied to a record here (any pending participant enables LiftAbort), so
+\* two lifters of two records are two copies of the same abort.
+NeverTwoLiftersRace ==
+    ~(\E t \in Txs : /\ cs[t] = "decide" /\ want[t] = "commit" /\ mark[t] = "absent"
+                     /\ Prepared(t) = Keys
+                     /\ net[M("decide", t, "-", "commit")] > 0
+                     /\ net[M("decide", t, "-", "abort")] = 2)
+
+\* The coordinator stopped after its resolve reached one participant: the two
+\* others are still prepared and no resolve is on its way to them.
+NeverResolveOneOfThree ==
+    ~(\E t \in Txs, k \in Keys :
+        /\ cs[t] = "crashed" /\ outcome[k][t] = "applied"
+        /\ \A j \in Keys \ {k} : pend[j] = t /\ NoResolveFor(t, j)
+        /\ Cardinality(Keys) = 3)
+
+\* A prepare is on its way to a participant never prepared while the two
+\* others already hold an outcome: it lands after their resolve.
+NeverLatePrepareAfterResolve ==
+    ~(\E t \in Txs, k \in Keys :
+        /\ k \in Untouched(t) /\ net[M("prep", t, k, "-")] > 0
+        /\ \A j \in Keys \ {k} : outcome[j][t] # "none"
+        /\ Cardinality(Keys) = 3)
 
 Symm == Permutations(Txs)
 =============================================================================

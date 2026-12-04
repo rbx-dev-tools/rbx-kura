@@ -1,0 +1,106 @@
+name: tlc
+
+# The TLA+ models of spec/ checked with TLC (spec/README.md), on GitHub's runners instead of a
+# developer's machine. Each word of the list is its own job, so a list runs side by side: a config
+# relative to spec/, or a group of spec/tlc.sh (`pass`, `broken`, `all`). A config of broken/
+# passes when TLC reports the violation of the invariant its first line names. The full output
+# of TLC is kept as an artifact, and the result line of each model goes to the summary of the run.
+#
+# By hand, the large models; on a push that changes spec/ or this file, on any branch, the quick
+# model of three participants and every broken variant, which are fast.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Configs relative to spec/, or groups of spec/tlc.sh, separated by spaces"
+        required: true
+        default: "Transfer_three.cfg Transfer_three_memory.cfg"
+  push:
+    branches: ["**"]
+    paths:
+      - "spec/**"
+      - ".github/workflows/tlc.yml"
+
+permissions:
+  contents: read
+
+env:
+  # What a push checks.
+  PUSH_MODELS: "Transfer_three_quick.cfg broken"
+  # TLC 2.19 of 08 August 2024 (rev 5a47802), the version of the results in spec/README.md.
+  TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+  TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.list.outputs.models }}
+    steps:
+      - id: list
+        env:
+          MODELS: ${{ github.event_name == 'workflow_dispatch' && inputs.models || env.PUSH_MODELS }}
+        run: |
+          json=$(printf '%s\n' $MODELS | jq -R . | jq -cs .)
+          echo "models=$json" >> "$GITHUB_OUTPUT"
+
+  tlc:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download tla2tools.jar and check its sha256
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/tla2tools.jar" "$TLA_TOOLS_URL"
+          echo "$TLA_TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
+
+      - name: Name of the artifact
+        id: name
+        env:
+          MODEL: ${{ matrix.model }}
+        run: echo "name=tlc-$(printf '%s' "$MODEL" | tr '/.' '__')" >> "$GITHUB_OUTPUT"
+
+      # The preinstalled JDK 21 of the runner. TLC_LIMIT stops a model that would outlive the job,
+      # so that its states so far are still reported.
+      - name: Run TLC
+        env:
+          MODEL: ${{ matrix.model }}
+          TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
+          TLC_OUT: ${{ runner.temp }}/tlc
+          TLC_WORKERS: auto
+          TLC_JAVA_OPTS: -XX:+UseParallelGC -Xmx12g
+          TLC_LIMIT: "16800"
+        run: |
+          set -o pipefail
+          export JAVA="${JAVA_HOME_21_X64:-$JAVA_HOME}/bin/java"
+          code=0
+          sh spec/tlc.sh "$MODEL" 2>&1 | tee "$RUNNER_TEMP/tlc.log" || code=$?
+          {
+            echo "### $MODEL"
+            echo
+            echo "$(nproc) cores, $(free -g | awk '/^Mem:/ { print $2 }') GB, $("$JAVA" -version 2>&1 | head -1)"
+            echo "$(grep -h -m1 -E '^TLC2 Version' "$TLC_OUT"/*.out | head -1)"
+            echo
+            echo "| Model | Result | Distinct states | Depth or trace | Time |"
+            echo "|---|---|---|---|---|"
+            grep -E '^[^ ]+\.cfg \| ' "$RUNNER_TEMP/tlc.log" | sed -E 's/^/| /; s/$/ |/' || echo "| no result line | | | | |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      - name: Keep the output of TLC
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: |
+            ${{ runner.temp }}/tlc/*.out
+            ${{ runner.temp }}/tlc.log
+          if-no-files-found: warn
