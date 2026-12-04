@@ -336,6 +336,39 @@ end
 
 The call takes no session and no lock: one conditional write adds the order to the player's record, wherever the player is, and whoever holds the record applies it once, by the operation it names, in the same write that removes it. A player who never played gets a record that waits for them. A hold, a lift and refunds go through the same call: see [Orders](../modules/orders.md). A support bot or a web service with no Roblox server places the same order with `lune run order` over Open Cloud: see [Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game).
 
+### Reward another player, online or not
+
+A new player joins through an invitation, and the player who invited them earns 50 coins. The referrer may be on this server, on another one, or offline: the reward is an order, placed in their record, applied once by whoever holds it.
+
+<!-- example: recipes/rewardReferrer -->
+```luau
+return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>)
+    local creditReferral = coins.operation({
+        name = "Referral.credit",
+        run = function(data)
+            data.balance += 50 -- a reward creates coins: no other record paid them
+            return data, nil
+        end,
+    })
+    local orders = Orders.create(store) -- before the first load
+    -- Yields. Call it when `newUserId` joins for the first time, with the id of whoever invited them.
+    return function(referrerId: number, newUserId: number): string
+        -- One order per new player: its id makes a retry or a second join safe, and its sender
+        -- is its own, so a popular referrer never fills the 10 orders one sender may leave.
+        local placed =
+            orders.applyAsync(referrerId, "invite-" .. newUserId, creditReferral, nil, { by = "invite-" .. newUserId })
+        if not placed.ok and placed.reason ~= "Duplicate" then
+            return `Not credited: {placed.reason}. Try again with the same call.`
+        end
+        return "Credited: at the referrer's next load, or their server's next save."
+    end
+end
+```
+
+The order id `"invite-" .. newUserId` makes a retry or a second join of the same player safe: the call answers `Duplicate`, which means the order is already there, and the reward is given once. The sender (`by`) is also one per new player, because the record accepts only 10 pending orders of the same sender (`maxPerSender`): with one fixed sender, a referrer who is offline while 11 friends join would refuse the eleventh. The 100 pending orders of a record (`maxPending`) still bound the wait, and an owner applies them at its next save or load. The reasons and limits are on [the Orders page](../modules/orders.md#what-the-calls-answer).
+
+Why not the [inbox](../modules/transfers.md) or the gifts: a gift moves value that a debit took from the sender, and nobody pays this reward, so it creates value and has no debit to pair with.
+
 ## Showing data
 
 ### A leaderboard
