@@ -7,7 +7,7 @@ spec of the session handover and of the transaction" asked for in section 8 of
 | File | Content |
 |---|---|
 | `Session.tla` | Several servers and one record: load, takeover, renewal, save, release, teleport, the local lease. |
-| `Transfer.tla` | Two keys: the outbox and inbox delivery, and the two-phase transaction with its decision key. |
+| `Transfer.tla` | Two or three keys: the outbox and inbox delivery between two of them, and the two-phase transaction over all of them with its decision key. |
 | `*.cfg` | Models that must pass. |
 | `broken/*.cfg` | Models that must fail: deliberately broken variants, and two sanity checks. |
 
@@ -109,6 +109,13 @@ and rates 1 and 2: the bound holds with equality, the tightest case. The design'
 
 ## `Transfer.tla`
 
+**Keys.** The constant `NParts` is 2 or 3: the keys are A and B, or A, B and C, and every
+transaction runs over all of them, as a trade between a player, a world and a chest does. A trade
+adds `Delta(k)` to each key: -1 to A and +1 to B with two keys; -1 to A, +2 to B and -1 to C with
+three. The deltas sum to zero, so `Conservation` sums over every key, and none is zero, so a
+participant applied or dropped alone shows in the total. Gifts go from A to B in both. With
+`NParts = 2` the specification is the one of two keys, state for state.
+
 **State.** Per key: `bal` (owned data). Outbox and inbox: `outbox` at the source, `inbox` and
 `applied` (the last sequence number credited) at the target. Transaction: `pend` and `fut` (the
 future state beside the current one), `outcome` (per transaction id: `none`, `applied`, `aborted`,
@@ -148,8 +155,11 @@ transaction, which may be slow at any step or stop for ever (`CrashCoordinator`)
 
 - Sessions are abstracted away. The owner's writes are atomic, and a lifter does not have to take
   the session first, which only gives the adversary more moves.
-- Balances are integers and every transfer moves one unit from A to B. The future state is the
-  future balance.
+- Balances are integers. A gift moves one unit from A to B, a trade adds `Delta(k)` to each key.
+  The future state is the future balance.
+- A lifter is not tied to a record: any key with a pending transaction enables `LiftAbort`, and
+  two lifters that took over two records send the same abort, so they are two copies of one
+  message. Two of them race with the coordinator's commit when `MaxFlight` is 2.
 - The credit applied directly in memory when both records are held by the same server (design
   11.3, step 3) is not modelled; it is the inbox path with no message.
 - Quotas, parked entries, the switch, the sweeper's age and the erasure are not modelled. No
@@ -163,7 +173,7 @@ transaction, which may be slow at any step or stop for ever (`CrashCoordinator`)
 | `Conservation` | T1 to T4 | The balances, plus the gifts debited and not yet credited, plus the part of a committed transaction not yet applied, sum to a constant. |
 | `AtMostOnce` | T3, E2 | A gift is credited at most once, and a transaction is applied at most once per participant. |
 | `DebitBeforeCredit` | T1 | A gift is in an inbox or credited only if its debit is durable. |
-| `AllOrNothing` | T2 | A transaction applied on one participant is applied on the other or still pending there under a commit marker. |
+| `AllOrNothing` | T2 | A transaction applied on one participant is applied on every other or still pending there under a commit marker. |
 | `MarkerOutlivesPending` | T2 | A commit marker outlives every prepared participant. |
 | `ReportMatchesKeys` | T2, A6 | The outcome the coordinator reports is the one the keys hold. |
 
@@ -178,7 +188,15 @@ java -cp /path/to/tla2tools.jar tlc2.TLC -workers auto -metadir /tmp/tlc -config
 ```
 
 `-metadir` keeps TLC's `states/` folder out of the tree. A model in `broken/` passes its test when
-TLC reports a violation.
+TLC reports the violation of the invariant its first line names. `tlc.sh` runs a list of models
+and decides that for each (its header says how); with `TLC_LIMIT` it stops a model that runs too
+long and reports the states it reached.
+
+The workflow `.github/workflows/tlc.yml` runs `tlc.sh` on GitHub's runners (4 cores, 16 GB), one
+job per model, with a pinned `tla2tools.jar` whose sha256 it checks. A push that changes `spec/`
+runs the quick model of three participants and every model of `broken/`; the large models are run
+by hand (`gh workflow run tlc.yml -f models="Transfer_three.cfg Transfer_large.cfg"`). Each job
+keeps TLC's output as an artifact and puts its result line in the summary of the run.
 
 ## Results
 
@@ -196,6 +214,12 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 | `Transfer.cfg` | 1 gift, 1 transaction, 2 copies in flight | pass | 12,060,334 | 50 | 1 min 17 s |
 | `Transfer_gifts.cfg` | 3 gifts, no transaction, 2 copies in flight | pass | 1,948 | 22 | under 1 s |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 | 59 | 4 min 2 s |
+| `Transfer_memory.cfg` | resolve in memory, 1 gift, 1 transaction, 2 copies in flight | pass | 18,162,848 | 52 | 13 min 26 s (GitHub) |
+| `Transfer_memory_large.cfg` | resolve in memory, 2 transactions, 1 copy in flight | pass | 40,655,621 | 61 | 44 min 52 s (GitHub) |
+| `Transfer_three_quick.cfg` | 3 participants, 1 transaction, 1 copy in flight | pass | 218,466 | 38 | 6 s (GitHub) |
+| `Transfer_three.cfg` | 3 participants, 1 transaction, 2 copies in flight | pass | 42,509,381 | 56 | 37 min 31 s (GitHub) |
+| `Transfer_three_memory.cfg` | 3 participants, resolve in memory, 1 transaction, 2 copies in flight | pass | 86,263,184 | 59 | 1 h 13 min (GitHub) |
+| `Transfer_three_large.cfg` | 3 participants, 2 transactions, 1 copy in flight | unfinished, no violation | 338,690,301 so far | 27 so far | stopped at 4 h 40 min (GitHub) |
 
 The safety models of the session use symmetry over the servers, and `Transfer_large.cfg` over the
 transactions. Depth is the length of the longest shortest path TLC explored. A model with two
@@ -206,6 +230,18 @@ The two teleport models were added on 2026-12-01, and every session model was ru
 changed specification that day: the five older ones, which have `Teleports = FALSE`, found exactly
 the distinct states of the table (`Session_large.cfg` in 18 min 10 s on a busier machine).
 
+The rows marked GitHub, and every model of `broken/`, were run on 2026-12-04 by `tlc.yml` (run
+47302230131) on `ubuntu-latest` runners: 4 cores, 16 GB, Temurin 21, 4 workers, the same TLC
+2.19. In that run `Transfer.cfg` (8 min 47 s), `Transfer_large.cfg` (29 min 40 s) and
+`Transfer_gifts.cfg` found exactly the distinct states and the depth of the table: the
+specification of three participants is the one of two keys, state for state, when `NParts = 2`.
+The models of three participants have no gift (gifts only touch A and B, which the models of two
+keys cover) and no symmetry over the keys, whose deltas differ.
+`Transfer_three_large.cfg` did not finish: the job stops TLC at 4 h 40 min (`TLC_LIMIT`), one hour
+before GitHub's limit of the job, and it had then explored 338,690,301 distinct states to depth 27
+with no violation. Two transactions over three keys and no symmetry outgrow a runner of 16 GB; it
+is a bounded check, not a proof, and the models of one transaction over three keys are the ones
+that pass.
 `Session_live.cfg` has no symmetry and no state constraint, so its temporal check is sound. Run
 without fairness (`SPECIFICATION Spec`), the same model violates `EventuallyLoads`, as it should.
 
@@ -340,19 +376,42 @@ stopped; it moves a little from run to run because the search is parallel.
 | `Transfer_RemoveBeforeAcks` | The marker is removed before every acknowledgement. | `AllOrNothing` | 56,430 | 15 |
 | `Transfer_PrepareIgnoresOutcome` | Hole 5: a late prepare is accepted after the outcome. | `AtMostOnce` | 49,086 | 15 |
 | `Transfer_ReportFromMarker` | Hole 4: the coordinator reports what it read in the decision key. | `ReportMatchesKeys` | 190,515 | 22 |
+| `Transfer_StepsSavedWithoutOutcome` | Resolve in memory: the steps reach a saved write that does not carry their outcome. | `AtMostOnce` | 31,424 | 14 |
+| `Transfer_SavedCountsAsWritten` | Resolve in memory: a save answered with nothing written, its session gone, counts as the outcome recorded. | `AllOrNothing` | 305,721 | 19 |
+| `Transfer_CommitOnMajority` | Three keys: the commit is asked for when more than half of the participants were prepared. | `AllOrNothing` | 4,225 | 11 |
+| `Transfer_RemoveOnMajority` | Three keys: the marker is removed when more than half of the participants acknowledged. | `AllOrNothing` | 181,089 | 21 |
 
 "Trace" is the number of states of the counter-example. `FrozenClockStops` is why the design's
 `elapsedSince` takes the larger of two local durations for the holder and the smaller for the
 taker: the lease is only as good as a clock that keeps counting through a freeze.
 
+The last four rows are from the run of `tlc.yml` on GitHub described under "Results"; the others
+are from the first runs. The two majority variants are the correct protocol with two keys, since
+more than half of two participants is both of them, and they fail with three: a coordinator that
+commits with A and B prepared and C not (11 states), and a marker removed with C still prepared,
+which a lifter then aborts (21 states). They are the bugs only the model of three participants can
+show. No mutant of the module plays them yet; the places they would change are the prepare loop
+and the `#cleaned == #run.holds` of `runTransaction`, and `acknowledgeTransform`.
+
 Two more models in `broken/` are sanity checks, not variants: `Transfer_SanityTrade.cfg` and
 `Transfer_SanityGift.cfg` state that a completed trade and a completed gift are unreachable. TLC
-answers with a trace of each, which shows the passing models are not vacuous.
+answers with a trace of each, which shows the passing models are not vacuous. Four more show that
+the model of three participants reaches the interleavings that need three: a coordinator that
+stops with two participants prepared and the third not (`Transfer_SanityThreeStop`, 7 states);
+two aborts of lifters on their way with the coordinator's commit, every participant prepared
+(`Transfer_SanityThreeLifters`, 12 states); a coordinator that stops after the resolve reached
+one participant, the two others still prepared (`Transfer_SanityThreeResolve`, 14 states); a
+prepare on its way to the third participant after the two others were resolved
+(`Transfer_SanityThreeLatePrepare`, 13 states).
 
 ## Limits
 
 - Small models: two or three servers, one record, a lease of three clock units; one or two
-  transactions, up to three gifts, two keys, one or two copies of a message in flight.
+  transactions, up to three gifts, two or three keys, one or two copies of a message in flight.
+  The library allows four participants by default (`maxParticipants`), and a game may set
+  more; no model has four. Every transaction runs over every key: two transactions over
+  different but overlapping sets of participants are not modelled.
+- A lifter is not tied to the record it took over (see the abstractions of `Transfer.tla`).
 - The specifications do not cover the data format, migrations, quotas, the sweepers, shutdown, or
   anything about budgets and throttling.
 - Liveness is checked for the session only, with a bounded number of faults.
