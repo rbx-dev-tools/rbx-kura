@@ -2,8 +2,8 @@
 
 Data for Roblox games, players, worlds, regions or indexes, that does not lose or duplicate what players own.
 
-> **Version 0.1.0, before 1.0.** The API a game writes against is final for 0.1
-> ([`CHANGELOG.md`](CHANGELOG.md)), and the table below says what is ready to use
+> **Version 1.0.0.** The API a game writes against is stable: it changes only with a new major
+> version ([`CHANGELOG.md`](CHANGELOG.md)), and the table below says what is ready to use
 > today and what is not done yet. It installs from this repository's git tags with pesde,
 > never from a registry, and no game with live players runs on it yet: start with a game in
 > development.

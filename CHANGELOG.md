@@ -3,7 +3,9 @@
 What changes for a game that uses the library. The requirements have their own changelog in
 [`docs/requirements.md`](docs/requirements.md#changelog).
 
-## 0.1.x (unreleased)
+## 1.0.x (unreleased)
+
+## 1.0.0 (2026-12-04)
 
 ### Removed
 
