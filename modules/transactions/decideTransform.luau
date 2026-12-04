@@ -6,6 +6,11 @@
 -- nothing, and the answer is "unreadable". Written over, a commit in a later format would turn
 -- into the abort a load asks for, with the other side of the trade applied.
 --
+-- A decision is adopted only when it names the participants of the asker, in any order. One that
+-- names others is the decision of another transaction under the same id (a job id a game's own
+-- services repeat, a decision store two games share): it is left as it is, and the answer is
+-- "mismatched". Adopted, it would apply or drop this transaction by another one's outcome.
+--
 -- The value is written again when the key already holds a decision, instead of cancelling the
 -- write: the first run of a transform may be given a cached value (requirement P7), and a write
 -- that commits is run again on what the service holds, where a cancel would only be an opinion
@@ -22,6 +27,13 @@ local function decideTransform(
 ): (TransactionTypes.Decision?, TransactionTypes.Answer)
     local held = readDecision(stored)
     if held ~= nil then
+        local same = #held.participants == #participants
+        for _, name in participants do
+            same = same and table.find(held.participants, name) ~= nil
+        end
+        if not same then
+            return nil, "mismatched"
+        end
         return held, held.state
     elseif stored ~= nil then
         return nil, "unreadable"

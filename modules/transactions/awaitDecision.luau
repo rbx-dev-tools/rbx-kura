@@ -20,7 +20,8 @@ local function awaitDecision(
     local want: TransactionTypes.DecisionState = first
     while true do
         local answer: TransactionTypes.Answer? = decide(state, run.id, want, run.participants)
-        -- A key this build cannot read is waited on as a store it cannot reach.
+        -- A key this build cannot read, or one that holds another transaction's decision, is waited
+        -- on as a store it cannot reach: the other's key goes once its participants are resolved.
         if answer == "committed" then
             return "committed"
         elseif answer == "aborted" then

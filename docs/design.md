@@ -1897,7 +1897,10 @@ session ids count the loads (7.2). A decision key keeps the decision it holds wh
 two instances that share a decision store (two stores, each with `storeName = "TradeDecisions"`)
 counting apart would both name their first transaction `"<jobId>.1"`, and the second, refused at
 its prepare, would adopt the commit of the first (review m145, point 2, the last spec of
-`startTransaction.spec.luau`).
+`startTransaction.spec.luau`). Since the review of 2026-12-04 a decision is adopted only when it
+names the participants of the asker, in any order: one that names others is another
+transaction's under the same id (services that repeat a job id, a decision store two games
+share), left as it is and answered `mismatched` (below, "A decision this build cannot read").
 
 **Protocol.** `transactions.transact(steps) -> Pending<nil>`.
 
@@ -1966,10 +1969,14 @@ into `unresolved`.
 **A decision this build cannot read** (review of 2026-12-04). A decision key that holds a value
 `readDecision` cannot read (a later format of the decision, a store the game gave that holds
 something else) is never written over: `decideTransform` writes nothing and answers `unreadable`.
-A load fails, counted (`transactions.decisionUnreadable`, `loadUndecided`) and reported, as for
-a pending state it cannot read; a coordinator settles `unresolved` and asks again, as for a store
-it cannot reach. Written over, a commit met by an older server during a rolling update turned
-into the abort a load asks for, with the other side of the trade applied.
+A decision that names other participants than the asker's is not adopted either, and answers
+`mismatched`: an id used twice. Either way a load fails, counted
+(`transactions.decisionUnreadable` or `decisionMismatched`, then `loadUndecided`) and reported,
+as for a pending state it cannot read; a coordinator settles `unresolved` and asks again, as for
+a store it cannot reach, and decides once the other transaction's key is removed. Written over,
+a commit met by an older server during a rolling update turned into the abort a load asks for,
+with the other side of the trade applied; adopted, another transaction's outcome decided this
+one.
 
 **Decided steps and the size limits** (review of 2026-12-04). The steps a prepare accepted and
 the decision committed always apply: no soft limit of the library refuses them, neither the

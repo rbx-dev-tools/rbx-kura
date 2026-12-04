@@ -208,7 +208,7 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 | All or nothing (T2) | The data of a participant changes in one write only: the one that removes its pending state and records `applied`. That write is asked for only with a `committed` decision in hand, and `committed` is asked for only when every prepare was saved. |
 | An abort has nothing to undo (T2) | A prepare never touches the data: the steps are run as a trial, and the future state is stored beside the current one. |
 | An undecided transaction never commits behind a lifted lock (T2) | `resolveLoad` asks for the abort in the decision key before it does anything with the record, and resolves with what the key answers, never with what it asked. |
-| A decision is made once (T2) | `decideTransform` keeps what the key holds. The value is written again instead of cancelling the write, so the answer is the one the key held at the commit, never a cached one (P7). A value this build cannot read as a decision is never written over: the transaction stays undecided here, counted (`transactions.decisionUnreadable`) and reported, and a load of its record fails. |
+| A decision is made once (T2) | `decideTransform` keeps what the key holds. The value is written again instead of cancelling the write, so the answer is the one the key held at the commit, never a cached one (P7). A value this build cannot read as a decision is never written over, and a decision that names other participants (another transaction under the same id) is never adopted: the transaction stays undecided here, counted (`transactions.decisionUnreadable`, `decisionMismatched`) and reported, and a load of its record fails. |
 | The key outlives every prepared participant (T2) | `finishDecision` removes it only when the caller saw every participant resolved by a saved write, or when the acknowledgements in the key are complete. `sweepTransaction` acknowledges a record only from inside a session that found no pending state for the transaction. |
 | A retry, or a late copy, applies at most once (E2) | `mergeTransaction` refuses a prepare for a transaction the key holds an outcome of; `resolveInMemory` applies the steps once per hold; a resolve asked again finds the outcome recorded and changes nothing. The revision check of write 2 refuses late copies before any of this. |
 | The result is what the keys hold (T2, A6) | `settleSave` reads the outcome from what a saved write of the participant left in its key: the zone its transform saw merged with its snapshot when the call wrote, the zone it saw and nothing else when the core answered `Saved` without writing (`SaveContext.written`). The decision the coordinator read is never reported. |
@@ -315,6 +315,12 @@ requirements.
     abort with the other side applied. `decideTransform` now writes nothing over such a value
     and answers `unreadable`; the coordinator waits on it as on a store it cannot reach, and a
     load fails, as for a pending state it cannot read (item 9).
+18. **A decision is adopted only for its own participants** (review of 2026-12-04). Ids are
+    unique only as long as job ids are: services a game made itself, a test harness, or a
+    decision store two games share can give two transactions one id, and the second adopted the
+    decision of the first. `decideTransform` compares the participants, in any order, and on a
+    mismatch writes nothing and answers `mismatched`: counted, reported as an id used twice, and
+    waited on as an unreachable store, so the coordinator decides once the other key is removed.
 
 Not built: a two-server
 transaction (out of version 1).
