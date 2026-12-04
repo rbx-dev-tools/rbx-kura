@@ -5,7 +5,34 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 1.0.x (unreleased)
 
+## 1.0.1 (2026-12-04)
+
+### Fixed
+
+- **A committed trade always applies.** Its steps no longer meet the size limits of the library
+  (a slice's `maxBytes`, the record's 3 MiB): a slice the trade does not reserve may grow between
+  the prepare and the resolve, and the trade then stayed stuck with a record that no longer
+  loaded. The save still measures the 4 MiB limit of the service.
+- **A decision key this build cannot read is never written over**, and a stored decision is
+  adopted only when it names the same participants: either case leaves the trade unresolved,
+  counted and warned, instead of applying it by another outcome.
+
+### Changed
+
+- **The limits of the transactions module are checked at `create`**: `abortSeconds` 1 to 300,
+  `outcomesKept` 1 to 100, `maxParticipants` 1 to 32. A value out of range raises; before,
+  `outcomesKept = 0` left a record `Busy` for the rest of its session.
+
 ## 1.0.0 (2026-12-04)
+
+### Fixed
+
+- **A step may carry bytes that are not UTF-8** (the file of a terrain region): such a string is
+  stored as a buffer and the operation receives the same string. Before, every prepare of such a
+  trade failed with `PrepareFailed`. A quarantine copy keeps such strings as buffers too.
+- **The memory world of `Kura.Testing`** refuses a value the service cannot store
+  (`104: Cannot store this value in a data store`), so a game test meets that refusal; `put`
+  still plants anything.
 
 ### Removed
 
