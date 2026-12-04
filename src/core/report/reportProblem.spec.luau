@@ -75,7 +75,9 @@ return function(spec: SpecTypes.Spec)
                 .. "allowed in a data store); Kura tries again",
         })
 
-        -- With a listener: it gets the problem, and the line is still printed, once.
+        -- With a listener: it gets the problem, and the line is still printed, once. A save lands
+        -- first, or the next failure would be the same streak.
+        expect.equal(store.saveAsync(USER), "Saved")
         local problems = watch(store)
         table.insert(raise, "103: Value is not allowed in a data store")
         expect.equal(store.saveAsync(USER), "Failed")
@@ -103,11 +105,34 @@ return function(spec: SpecTypes.Spec)
         local problems = watch(store)
         world.failNext("UpdateAsync", KEY, "after")
         expect.equal(store.saveAsync(USER), "Unknown")
+        expect.equal(store.saveAsync(USER), "Saved")
         table.insert(raise, "StandardWrite request was throttled by experience limits.")
         expect.equal(store.saveAsync(USER), "Unknown")
         expect.equal(kindsOf(problems), { "SaveUnknown", "Unhealthy", "Throttled" })
         expect.equal(#world.warnings, 3, "one line each")
         expect.equal(problems[3].key, KEY)
+    end)
+
+    spec.test("a streak of failed saves of one record is one problem, until a save lands", function(expect)
+        local world = createMemoryWorld()
+        local raise: { string } = {}
+        local store = raisingStore(world, raise)
+        assert(store.loadAsync(USER).ok, "loaded")
+        local problems = watch(store)
+        for _ = 1, 3 do
+            table.insert(raise, "103: Value is not allowed in a data store")
+            expect.equal(store.saveAsync(USER), "Failed")
+        end
+        expect.equal(store.saveAsync(USER), "Saved")
+        table.insert(raise, "103: Value is not allowed in a data store")
+        expect.equal(store.saveAsync(USER), "Failed")
+        local saves = 0
+        for _, problem in problems do
+            if problem.kind == "SaveFailed" then
+                saves += 1
+            end
+        end
+        expect.equal(saves, 2, "the first of each streak")
     end)
 
     spec.test("a corrupt record is Corrupt, with where its raw value is", function(expect)

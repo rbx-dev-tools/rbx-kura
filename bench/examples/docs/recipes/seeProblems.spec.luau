@@ -69,8 +69,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#posts, 11, "ten problems, then the line that says the rest is in the console")
         expect.truthy(string.find(posts[11].body, "more problems this minute", 1, true) ~= nil, posts[11].body)
 
-        -- The next minute sends again.
+        -- The next minute sends again (a save of the first player lands, so its next failure is a
+        -- new problem: a streak of failures of one record is told once).
         time += 60
+        expect.equal(store.saveAsync(USER), "Saved")
         world.failNext("UpdateAsync", name.key, "before")
         store.saveAsync(USER)
         expect.equal(#posts, 12)

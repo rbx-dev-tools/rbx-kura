@@ -1101,7 +1101,7 @@ end)
 
 | `kind` | What happened | What to do |
 |---|---|---|
-| `SaveFailed` | A save failed: nothing of it landed. The changes wait in memory and Kura tries again. | Nothing for one; many in a row mean the data stores are down or the record is refused (the detail says which: a record over 4 MB is never sent). |
+| `SaveFailed` | A save failed: nothing of it landed. The changes wait in memory and Kura tries again. | Nothing for one. Only the first failure of a streak is told, for each record: the next comes after a save of it lands. Many records at once mean the data stores are down; one record again and again, that it is refused (the detail says which: a record over 4 MB is never sent). |
 | `SaveUnknown` | A save got no sure answer: it may have landed. The next write finds out. | Nothing for one; `saveResolved` tells how it ended. |
 | `Throttled` | A save met a throttle code: the server writes past its budget. Kura waits and tries again. | Fewer `saveAsync` calls; let the periodic saves carry changes. |
 | `LoadFailed` | A load was refused for a reason a person must look at: a read that failed, `Timeout`, `NewerData`, `MigrationFailed`, `MissingField`, `UnknownKeys`, or a module that could not resolve the record. The detail names it. | The player was not served and nothing was written. Fix the build (a migration, a field), or wait out the outage. [Reasons](reasons.md). |

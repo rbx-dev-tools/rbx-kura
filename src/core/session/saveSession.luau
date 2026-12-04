@@ -200,9 +200,11 @@ local function saveSession(
             logStep(context, "releaseRequest", session, { outcome = "Received" })
         end
     end
-    if outcome == "Failed" or outcome == "Unknown" then
+    if (outcome == "Failed" or outcome == "Unknown") and session.failures == 1 then
         -- A throttle code says the game writes past its budget, which a person fixes otherwise; it
-        -- may leave the outcome unknown (`classifyError`).
+        -- may leave the outcome unknown (`classifyError`). Only the first failure of a streak is a
+        -- problem: during an outage every held record fails at each retry, and one line a record
+        -- says it; the next is told after a save of that record lands.
         local why = sent.why or "?"
         if sent.throttle ~= nil then
             reportProblem(
