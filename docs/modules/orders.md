@@ -154,7 +154,7 @@ Each call yields and answers a `Result`. The `orderId` is yours: a ticket number
 |---|---|
 | `Duplicate` | The id is in the record already, pending or done. |
 | `TooMany` | 100 orders wait in the record, or 10 of the same sender (`by`). The owner applies them at its next save, or the player's next load. |
-| `TooLarge` | The order takes over 2000 bytes. |
+| `TooLarge` | The order takes over 500 bytes (`maxBytes`). |
 | `Invalid` | An empty id or sender, an `apply` with no operation, arguments a data store does not keep. |
 | `Erased`, `Corrupt`, `NewerData` | The record cannot take an order. |
 | `SaveFailed` | The write failed or could not be confirmed. Try again with the same id. |

@@ -2,6 +2,31 @@
 
 What an admin tool or a webhook does to a record, outside the gameplay: reset or erase a player, repair a corrupt record, export a player's data, restore a past version. The code runs on a server of the game, with a store set up as in [the recipes](recipes.md#the-setup).
 
+## Never write a held record by hand
+
+Read as much as you like, and change a record only through a call of Kura:
+
+<!-- example: recipes/changeSafely -->
+```luau
+-- Yields. Reading is always safe: no session, nothing written, whoever holds the record.
+-- Changing goes through a call of Kura, which checks the session first.
+local function changeSafely(store: Kura.Store, userId: number): string
+    local viewed = store.viewAsync(userId)
+    if not viewed.ok or not viewed.value.exists then
+        return "Nothing to change."
+    elseif viewed.value.held then
+        return "Not reset: the player is playing." -- a live server holds the record
+    end
+    local reset = store.resetAsync(userId)
+    return if reset.ok then "Reset." else `Not reset: {reset.reason}.`
+end
+```
+
+A record is held by a server under a lease, and Kura checks that session before every write. A plain write from outside skips the check: the data store editor of the Roblox dashboard, an Open Cloud set, a generic data store browser. If a live server holds the record, its next save writes over your edit. If nothing holds it, the edit can still break the lock and session fields stored with the record, and the next load refuses it.
+
+- **Reading is always safe**: `viewAsync` and `exportAsync` ([Export a player's data](#export-a-players-data)) write nothing, and so does reading the key itself ([Read a record in Studio](studio-and-testing.md#read-a-record-in-studio)).
+- **To change a record**, call `resetAsync` or `restoreAsync` ([Reset or erase a player](#reset-or-erase-a-player), [Restore a player](#restore-a-player)) from a support script or [an Open Cloud task](#from-an-open-cloud-task), or send an [order](../modules/orders.md) that the holder applies: it works while the player plays. A tool with no Roblox server places it with `lune run order` ([Placing an order from outside the game](../modules/orders.md#placing-an-order-from-outside-the-game)).
+
 ## Reset or erase a player
 
 An admin resets a player to the defaults with `resetAsync`, and a request to erase a player's data is answered with `eraseAsync`. Both take a record this server holds through its session, or one nobody holds by a tool's load, and refuse with `Held` while the player plays on another server: try again later. A reset keeps the purchase ids, so it never grants a purchase twice; a field of a slice that says a starter pack was claimed goes back to its default with the slice.

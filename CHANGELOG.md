@@ -5,6 +5,14 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 1.1.x (unreleased)
 
+### Added
+
+- [Never write a held record by hand](docs/guides/support-tools.md#never-write-a-held-record-by-hand):
+  why a plain write from outside skips the session check, what is safe (reading), and the calls
+  that change a record safely.
+- The recipe [Reward another player, online or not](docs/guides/recipes.md#reward-another-player-online-or-not):
+  a referral credit placed as an order, once, wherever the referrer is.
+
 ## 1.1.0 (2026-12-04)
 
 ### Added
