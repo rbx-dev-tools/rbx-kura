@@ -3,7 +3,30 @@
 What changes for a game that uses the library. The requirements have their own changelog in
 [`docs/requirements.md`](docs/requirements.md#changelog).
 
-## 1.0.x (unreleased)
+## 1.1.x (unreleased)
+
+### Added
+
+- **`store.signals.problem`**: one event for each save or trade problem a game must notice, with
+  a closed `kind` (`SaveFailed`, `SaveUnknown`, `Throttled`, `LoadFailed`, `Corrupt`,
+  `SessionLost`, `ReleaseFailed`, `CollectRefused`, `Unhealthy`, `TradeStuck`, `TradeUnresolved`,
+  `TradeUnreadable`), the record's `id`, `store` and `key`, a `detail` sentence, the trade's id,
+  the server and the time. Each problem is also printed as one `[kura]` line, with or without a
+  listener; a trade problem comes once per record. New types `Kura.Problem` and
+  `Kura.ProblemKind`. A recipe forwards them to a webhook with a rate limit
+  ([See problems during a playtest](docs/guides/recipes.md#see-problems-during-a-playtest)).
+- **`store.setDebug(on, ids?)`**: with a list of ids, the debug log covers only those records.
+  `setDebug(on)` works as before.
+- **`host.problem`**, for a module: reports a problem through the same signal. The transactions
+  module reports `TradeStuck`, `TradeUnresolved` and `TradeUnreadable` through it.
+
+### Changed
+
+- The warnings of a failed save, a refused load, a corrupt record, a lost session, a refused
+  `beforeSave` value and a stuck or unreadable trade are now the line of their problem,
+  `<kind> <store>/<key>: <detail>`. A save that failed or got no answer, a load that timed out,
+  a release that did not land and data stores turning `Degraded` or `Outage`, which printed
+  nothing before, now print their line.
 
 ## 1.0.1 (2026-12-04)
 

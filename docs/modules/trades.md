@@ -141,7 +141,7 @@ A trade stores its steps in each record, by the name of their operation and with
 - **Keep accepting the arguments of earlier versions.** A new field is optional and does what the old version did when it is absent; a field is never removed and never changes its meaning.
 - **Keep its rules.** A new refusal must not refuse what an earlier version accepted.
 
-A load that meets a step it cannot run (a name this version does not declare, arguments its operation refuses, an error) cannot finish the trade: the record does not load, `transactions.stuck` is counted and a warning names the trade. Nothing is lost: the step stays in the record, and the first load by a version that runs it again applies it.
+A load that meets a step it cannot run (a name this version does not declare, arguments its operation refuses, an error) cannot finish the trade: the record does not load, `transactions.stuck` is counted and a `TradeStuck` [problem](../reference/api.md#problems) names the trade and the record. Nothing is lost: the step stays in the record, and the first load by a version that runs it again applies it.
 
 ## Recipe: a trade window
 

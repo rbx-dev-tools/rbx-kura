@@ -125,7 +125,7 @@ Under 10 seconds the renewals of a full server would take more than the 35 % of 
 
 ### `debug`
 
-Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[kura]`. **Turn it on** to see why a load waits or a save fails. `store.setDebug(on)` switches it live on one server.
+Logs every step of the protocol (acquire, renewal, save, release, transfers) at the level `debug` through `report.log`, one line each, prefixed `[kura]`. **Turn it on** to see why a load waits or a save fails. `store.setDebug(on)` switches it live on one server, and `store.setDebug(true, { userId })` traces one player's record alone.
 
 ### `rollout`
 

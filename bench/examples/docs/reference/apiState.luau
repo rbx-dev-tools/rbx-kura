@@ -44,6 +44,7 @@ return function(store: Kura.Store, userId: number)
     --- end piece
     --- piece setDebug
     store.setDebug(true) -- the debug events of the protocol, live, on this server
+    store.setDebug(true, { userId }) -- only those of this player's record
     --- end piece
     --- end
     startRound()
