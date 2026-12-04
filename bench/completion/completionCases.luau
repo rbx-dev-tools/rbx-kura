@@ -539,7 +539,7 @@ local cases: { CompletionTypes.Fixture } = {
             },
             {
                 marker = "signals",
-                what = "the signals of the instance, the shutdown among them (E4)",
+                what = "the signals of the instance, the shutdown (E4) and the problems (X8) among them",
                 expect = {
                     items = {
                         "applied",
@@ -549,6 +549,7 @@ local cases: { CompletionTypes.Fixture } = {
                         "corrupt",
                         "healthChanged",
                         "loaded",
+                        "problem",
                         "released",
                         "saveResolved",
                         "saved",
