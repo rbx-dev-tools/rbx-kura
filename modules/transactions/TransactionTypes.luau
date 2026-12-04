@@ -25,6 +25,14 @@ export type DecisionStore = {
 
 export type DecisionState = "committed" | "aborted"
 
+-- What a decision key answers when a decision is asked of it (`decideTransform`): the decision it
+-- holds, or why it holds none this server may use. "unreadable": a value this build cannot read as
+-- one (a later format of the decision, or a store the game gave that holds something else).
+-- "mismatched": the decision of other participants, another transaction under the same id. That
+-- value is never written over: the transaction stays undecided here, as a pending state this
+-- build cannot read stays in its record (`readZone`).
+export type Answer = DecisionState | "unreadable" | "mismatched"
+
 -- The stored shape of a decision key (design 11.4).
 export type Decision = {
     state: DecisionState,
@@ -152,6 +160,10 @@ export type Limits = {
     maxParticipants: number,
 }
 
+-- The values a limit of the config takes (`resolveLimits`): from `low` to `high`, both included,
+-- and only whole numbers when `whole`.
+export type LimitRange = { low: number, high: number, whole: boolean }
+
 export type State = {
     -- The host of the first instance: its services, its clock, its decision store.
     host: Kura.Host,
@@ -173,12 +185,20 @@ export type State = {
 export type Config = {
     -- Where the decisions are written. When absent, the built-in store: a data store of the
     -- instance named by the naming function, "<game>.decisions.<env>.v<n>" (design 11.4).
+    -- Never changed while a record may hold a pending transaction: its next load asks this store
+    -- for the abort, and nothing tells it the trade was decided in another (design 36.6).
     decisions: DecisionStore?,
     -- The name of the built-in decision store, chosen by the game and used as is (N3), with the
-    -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`.
+    -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`. Never
+    -- changed while a record may hold a pending transaction, as `decisions`.
     storeName: string?,
+    -- How long a coordinator may take to prepare before it asks for the abort, in seconds: from 1
+    -- to 300, 20 when absent. Each limit out of its range makes `create` raise.
     abortSeconds: number?,
+    -- How many outcomes of resolved transactions a record remembers: a whole number from 1 to 100,
+    -- 20 when absent.
     outcomesKept: number?,
+    -- The most records one transaction may change: a whole number from 1 to 32, 4 when absent.
     maxParticipants: number?,
     -- The other instances of this server a trade may take participants from (design 36): a store
     -- of worlds, of chests, of anything. One module over all of them, with one decision store,
@@ -190,7 +210,9 @@ export type Config = {
 
 export type Transactions = {
     -- One step, for the list `transact` takes: a named operation of the game on the record of
-    -- `id`, and what it is given, checked against the operation's own argument.
+    -- `id`, and what it is given, checked against the operation's own argument. A record may keep
+    -- the step until its next load, on a later version of the game: the operation stays declared
+    -- under this name and keeps accepting these arguments (docs/modules/trades.md).
     step: <A, R, T>(
         id: Kura.Id,
         operation: Kura.Operation<A, R, T>,

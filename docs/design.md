@@ -570,7 +570,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | | `OUTBOX_MAX_ENTRIES` | 20 | A sender with this many undelivered transfers is refused at once. |
 | | `DELIVERY_RETRY_SECONDS` | 2 to 60, doubling | |
 | `TransactionFormat` | `TX_MAX_PARTICIPANTS` | 4 | |
-| | `TX_OUTCOMES_KEPT` | 20 | Outcomes of resolved transactions a record remembers (11.4). Far more than can be in doubt at once, since a record has one transaction at a time. |
+| | `TX_OUTCOMES_KEPT` | 20 | Outcomes of resolved transactions a record remembers (11.4). Far more than can be in doubt at once, since a record has one transaction at a time. A game sets 1 to 100 (`outcomesKept`, checked at `create` with the other limits of the module): at 0 the write that records an outcome would drop it, and the record would stay `Busy`. |
 | | `TX_ABORT_SECONDS` | 15 | An undecided transaction this old is aborted by its coordinator (T6). |
 | | `TX_SWEEP_SECONDS` | 86400 | Age at which the sweeper looks at a marker. |
 | `SwitchFormat` | `SWITCH_POLL_SECONDS` | 30 | The delay before a switch takes effect is at most this plus a round trip (X1). |
@@ -1602,7 +1602,7 @@ written over, and a save a listener starts finds the record as all the steps lef
 | `zone`, `setZone` | The zones of a session in memory. |
 | `apply(session, operation, args, counterpart, origin)` | A named operation on the memory of a session, with what it moved: the differences of the totals, the unique ids in and out, the totals after. `origin` (`debit`, `credit`, `restore`) is what the game's `allow` hooks see; a `credit` is never asked about (A14). A name this build does not declare answers `UnknownOperation` and an operation that throws answers `Raised`: nothing raises, because the name and the arguments may come from a record another build wrote. |
 | `within(origin, run, settle)` | Runs `run` with every operation and update it applies in this thread counted as coming from `origin`: the receipts module grants a purchase through it, as a `receipt`, which no `allow` hook is asked about. Answers the `Failure` of `run` (raised or yielded) and whether it changed the memory of a session, a slice or a zone (`setZone` counts: a gift in the outbox is a change). `settle` gets the same two answers, and no save of the instance takes its snapshot before it returned, even a save `run` started at once (`inbox.send` asks one): the purchase id `settle` records leaves in the same write as the grant (T5). |
-| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes; decided steps ask only its time, not whether the session releases or the server closes, and are kept on a releasing session, whose release waits for them (11.4). The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
+| `steps(session, steps, mode, counterpart, by)` | Named operations on the memory of a session, all or nothing, with the slices they touch. `"trial"` keeps nothing and tells nobody: the answer says whether the steps would be accepted now. `"decided"` keeps them without asking the plug-ins whether value may leave, for steps whose move a prepare decided and a write made durable: it is accepted only for the plug-in `by` and on slices that plug-in reserves (see "Reserved slices"). The lease of the core is asked in both modes; decided steps ask only its time, not whether the session releases or the server closes, and are kept on a releasing session, whose release waits for them (11.4). The game's `allow` hooks are asked about trial steps, as about a `debit`, so a hook that refuses a trade refuses it before anything is prepared; they are never asked about decided steps, which complete what a prepare accepted, as a `credit` does (A14), and which no size limit of the library refuses (11.4, "Decided steps and the size limits"). Never raises, as `apply`: an operation that throws answers `Raised` with its `Failure` as the detail. |
 | `supports(hook)` | Whether this core calls the member of `Plugin` of that name. A module that cannot keep its guarantees without a hook asks before it registers. |
 | `canMoveValue(session)` | The lease check of 7.3, with the plug-ins' `moveBlocked`. |
 | `ended(listener)` | A session that was acquired ended, however it ended. |
@@ -1897,7 +1897,10 @@ session ids count the loads (7.2). A decision key keeps the decision it holds wh
 two instances that share a decision store (two stores, each with `storeName = "TradeDecisions"`)
 counting apart would both name their first transaction `"<jobId>.1"`, and the second, refused at
 its prepare, would adopt the commit of the first (review m145, point 2, the last spec of
-`startTransaction.spec.luau`).
+`startTransaction.spec.luau`). Since the review of 2026-12-04 a decision is adopted only when it
+names the participants of the asker, in any order: one that names others is another
+transaction's under the same id (services that repeat a job id, a decision store two games
+share), left as it is and answered `mismatched` (below, "A decision this build cannot read").
 
 **Protocol.** `transactions.transact(steps) -> Pending<nil>`.
 
@@ -1962,6 +1965,40 @@ safe.
 `meta.resolved` keeps the last `TX_OUTCOMES_KEPT` outcomes of a record. Dropping an old one is
 safe for prepares, which the revision check refuses anyway, and can only turn a very late report
 into `unresolved`.
+
+**A decision this build cannot read** (review of 2026-12-04). A decision key that holds a value
+`readDecision` cannot read (a later format of the decision, a store the game gave that holds
+something else) is never written over: `decideTransform` writes nothing and answers `unreadable`.
+A decision that names other participants than the asker's is not adopted either, and answers
+`mismatched`: an id used twice. Either way a load fails, counted
+(`transactions.decisionUnreadable` or `decisionMismatched`, then `loadUndecided`) and reported,
+as for a pending state it cannot read; a coordinator settles `unresolved` and asks again, as for
+a store it cannot reach, and decides once the other transaction's key is removed. Written over,
+a commit met by an older server during a rolling update turned into the abort a load asks for,
+with the other side of the trade applied; adopted, another transaction's outcome decided this
+one.
+
+**Decided steps and the size limits** (review of 2026-12-04). The steps a prepare accepted and
+the decision committed always apply: no soft limit of the library refuses them, neither the
+slice's `maxBytes` nor the record's `RECORD_MAX_BYTES` (23.5). The trial of step 0 asks both, where
+a refusal costs nothing. After it, the reservation keeps the slices the steps touch as they were,
+but not the other slices of the record, which the game may grow between the prepare and the
+resolve. With the record's check on decided steps, a trade could commit on a record at 2.9 MiB,
+the record reach its 3 MiB before the resolve, and the committed steps answer `TooLarge`: a
+refusal that does not pass by itself, so the trade stayed stuck, one side applied alone, and
+every later load of the record ran the same steps on the same data and failed. So `applySteps`
+skips both size checks in the mode `"decided"`, and only there.
+
+What still holds: the save measures the record against the value limit of the service (4 MiB)
+at the write itself, as it always did (23.5); the mebibyte between the two limits is what the
+steps of a trade grow into. A load that resolves a committed transaction applies the steps the
+same way (`resolveInMemory`, `applyDecision`), so a record whose other slices grew while it was
+prepared loads. Nothing is copied and nothing is dropped: the steps run once, on the slices as
+they are, and a record over its soft limit afterwards is the case 23.5 already handles (every
+slice may shrink, none may grow). Considered and left: keeping the growth of the steps as
+headroom from step 0 to the resolve, which refuses other slices' growth into it. It holds the
+same rule with more state to keep right, and still needs the skip at a load, where the stored
+record can be anything a build wrote.
 
 **Meeting a prepared record.** `resolveOnLoad` of a server that acquires a record with `meta.tx`:
 
@@ -3223,7 +3260,9 @@ Two checks close that.
   `checkSlice` or the load measured it (`sliceBytes`, kept by value), and a write that makes its
   slice larger while the sum is over `RECORD_MAX_BYTES` (3 MiB) is refused with `TooLarge`. A
   slice may always shrink. The mebibyte left under the limit of a key is for the zones of the
-  plug-ins and the slices of other builds, which an edit does not see.
+  plug-ins and the slices of other builds, which an edit does not see. The steps of a committed
+  transaction are not refused by it, nor by the slice's `maxBytes` (11.4, "Decided steps and the
+  size limits").
 - **At the save** (`sendSave`, `recordBytes`): the record is measured in the transform, on the
   size the service computes, and one whose JSON would reach `VALUE_LIMIT_BYTES` (4,194,304: the
   service accepts 4,194,303, section 0) is not sent. The save answers `Failed` and says the size.
@@ -6602,6 +6641,13 @@ fails the load, counts `transactions.loadForeign` and warns. Resolving through a
 the one the transaction was decided in could abort one side of a committed trade. To change a
 group, empty its decision store first (the sweep), or keep the old group until it is empty.
 
+What is not checked: a new decision store for the same group, a game that changes
+`config.storeName` or `config.decisions` and keeps its participant names. Its loads ask the new
+store for the abort, find nothing, and abort what the old store says committed. The rule is on
+the trades page with an example, beside the config it constrains, and in the comments of
+`Config.decisions` and `Config.storeName` (review of 2026-12-04, F5); the spec of that example
+shows the abort, so the page says what the code does.
+
 No field naming the decision store is added to the stored pending state. Considered and left: a
 build before this one carries a pending state through its merge by the fields it knows
 (`readPrepared`), so it would drop such a field from the records of the first instance, and a
@@ -6642,9 +6688,14 @@ is why `maxParticipants` keeps its default of 4.
 
 ### 36.10 Ids
 
-Session ids and transaction ids carry a nonce of their instance (requirement P1, mission 149), so
-the holds of the group, kept by session id, never mix two instances, and a group's one counter of
-transaction ids never meets another group's that writes to the same decision store.
+Session ids and transaction ids are counted on the write window that every instance of a server
+shares (`ServiceTypes.WriteWindow`, `serverShareOf`), never per instance: a session id is
+`"<jobId>#<n>"` (`buildSessionId`) and a transaction id `"<jobId>.<n>"` (`startTransaction`). So the
+holds of the group, kept by session id, never mix two instances, and two groups of one server that
+write to the same decision store never give two transactions one id (11.4, review m145, point 2).
+Both are unique only as long as job ids are; a decision is adopted only by the participants it
+names, so services that repeat a job id cannot make one transaction take another's outcome (11.4,
+"A decision this build cannot read").
 
 ### 36.11 What does not cross: the inbox between two store names
 

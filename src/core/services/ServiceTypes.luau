@@ -187,7 +187,7 @@ export type BudgetPort = {
 --
 -- Being the one table every instance of a server shares, it also carries the counters that name
 -- what the server starts: the loads, for the session ids "<jobId>#<n>" (`createSession`), and
--- the transactions, for their ids "<jobId>:<n>" (`startTransaction`). Counted per instance, two
+-- the transactions, for their ids "<jobId>.<n>" (`startTransaction`). Counted per instance, two
 -- instances of one store name (or two sharing a decision store) would give two sessions, or two
 -- transactions, one id, and one would adopt the lease or the decision of the other.
 export type WriteWindow = {

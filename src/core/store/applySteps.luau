@@ -26,7 +26,9 @@
 -- and neither a plug-in nor an `allow` hook of the game is asked whether they may run: they
 -- complete what a prepare accepted and a write made durable. The reservation of any other plug-in
 -- still refuses them. The lease of the core is asked in every mode; decided steps ask only its
--- time (`leaseRunning`), not whether the session releases or the server closes.
+-- time (`leaseRunning`), not whether the session releases or the server closes. They pass the size
+-- limits of the library too, the slice's `maxBytes` and the record's `RECORD_MAX_BYTES`: the slices
+-- they do not reserve may have grown since the trial. The save still measures the value limit.
 --
 -- Every slice is kept before any listener is told, and told once whatever the number of steps
 -- that changed it: a listener that changes a slice a later step also changed is not written over,
@@ -146,7 +148,15 @@ local function applySteps(
                 results,
                 applied
         end
+        -- Decided steps pass the size limits of the library (design 11.4, "Decided steps and the
+        -- size limits"): the slice's `maxBytes` here, the record's `RECORD_MAX_BYTES` below. A
+        -- trial asked both before the prepare; refused now, a committed trade would stay stuck
+        -- and every load of the record would fail. The save still measures the value limit of the
+        -- service, exactly. A value the validator or the service refuses is refused in every mode.
         local reason: KuraTypes.Reason? = ran.refusal
+        if decided and reason == "TooLarge" then
+            reason = nil
+        end
         if reason ~= nil then
             if reason == "Invalid" then
                 local who = if operation ~= nil then operation.name else planned.what
@@ -157,7 +167,7 @@ local function applySteps(
                 results,
                 applied
         end
-        if outcome.changed then
+        if outcome.changed and not decided then
             local tooLarge: KuraTypes.Reason?, why = recordRefusal(context, session, key, outcome.data, working)
             if tooLarge ~= nil then
                 local message: string = why or tooLarge

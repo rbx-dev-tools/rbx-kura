@@ -28,16 +28,43 @@ return function(spec: SpecTypes.Spec)
         local decided = decideTransform(nil, "committed", PARTICIPANTS, "job", 7)
         local acknowledged = acknowledgeTransform(decided, { "player/u1001" })
         local value = decideTransform(acknowledged, "aborted", PARTICIPANTS, "other", 9)
+        assert(value ~= nil, "no value")
         expect.equal(value.acknowledged, { ["player/u1001"] = true })
     end)
 
-    spec.test("a value that is not a decision counts as an absent key", function(expect)
-        local odd: { unknown } = { 12, "committed", { state = "maybe", participants = {} }, { state = "committed" } }
+    spec.test("a value this build cannot read is never written over", function(expect)
+        -- A later format of the decision, a bare string as DataForge stores it, a game's own store
+        -- that holds something else.
+        local odd: { unknown } = {
+            12,
+            "committed",
+            { state = "maybe", participants = {} },
+            { state = "committed" },
+            { state = "committed", participants = { 1 } },
+        }
         for _, stored in odd do
-            local _, state = decideTransform(stored, "aborted", PARTICIPANTS, "job", 7)
-            expect.equal(state, "aborted")
+            local value, state = decideTransform(stored, "aborted", PARTICIPANTS, "job", 7)
+            expect.equal(value, nil, "nothing is written")
+            expect.equal(state, "unreadable")
         end
         expect.equal(readDecision({ state = "aborted", participants = { 1 } }), nil)
+    end)
+
+    spec.test("a decision of other participants is never adopted nor written over", function(expect)
+        local theirs = decideTransform(nil, "committed", { "player/u1001", "player/u1003" }, "job", 7)
+        local value, state = decideTransform(theirs, "aborted", PARTICIPANTS, "lifter", 9)
+        expect.equal(value, nil, "nothing is written")
+        expect.equal(state, "mismatched")
+        local more = decideTransform(nil, "aborted", { "player/u1001", "player/u1002", "player/u1003" }, "job", 7)
+        local _, over = decideTransform(more, "committed", PARTICIPANTS, "job", 9)
+        expect.equal(over, "mismatched")
+        local fewer = decideTransform(nil, "aborted", { "player/u1001" }, "job", 7)
+        local _, under = decideTransform(fewer, "committed", PARTICIPANTS, "job", 9)
+        expect.equal(under, "mismatched")
+        -- The same participants in another order are the same transaction.
+        local reversed = decideTransform(nil, "aborted", { "player/u1002", "player/u1001" }, "job", 7)
+        local _, kept = decideTransform(reversed, "committed", PARTICIPANTS, "job", 9)
+        expect.equal(kept, "aborted")
     end)
 
     spec.test("an acknowledgement is complete only when every participant is in it", function(expect)

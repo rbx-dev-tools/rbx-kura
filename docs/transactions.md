@@ -33,6 +33,14 @@ end)
 - The decisions go to a store the library keeps (design 11.4, "The built-in decision store"): a
   data store of the instance named by the naming function, `<storeName>.decisions`.
   `config.decisions` takes a store of the game's own instead.
+- An operation a step names **stays declared and keeps accepting the arguments of earlier
+  versions** for as long as a record may hold the step: a record whose server stopped mid-trade
+  runs it at its next load, perhaps on a newer version of the game, and fails every load until a
+  version runs it ([Trades](modules/trades.md#updating-a-game-that-trades)).
+- The decision store **never changes while a record may hold a pending transaction**: keep
+  `config.storeName` and `config.decisions` from one version to the next. A load asks the store
+  it is given for the abort, and nothing tells it the trade was decided in another one (design
+  36.6) ([Trades](modules/trades.md#where-the-decisions-are-kept)).
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, what an `allow` hook of the game answers,
   the refusal of an operation (`Refused` with its detail), `Invalid`.
@@ -208,12 +216,12 @@ outcomes of its last transactions. One decision key per transaction, in a store 
 | All or nothing (T2) | The data of a participant changes in one write only: the one that removes its pending state and records `applied`. That write is asked for only with a `committed` decision in hand, and `committed` is asked for only when every prepare was saved. |
 | An abort has nothing to undo (T2) | A prepare never touches the data: the steps are run as a trial, and the future state is stored beside the current one. |
 | An undecided transaction never commits behind a lifted lock (T2) | `resolveLoad` asks for the abort in the decision key before it does anything with the record, and resolves with what the key answers, never with what it asked. |
-| A decision is made once (T2) | `decideTransform` keeps what the key holds. The value is written again instead of cancelling the write, so the answer is the one the key held at the commit, never a cached one (P7). |
+| A decision is made once (T2) | `decideTransform` keeps what the key holds. The value is written again instead of cancelling the write, so the answer is the one the key held at the commit, never a cached one (P7). A value this build cannot read as a decision is never written over, and a decision that names other participants (another transaction under the same id) is never adopted: the transaction stays undecided here, counted (`transactions.decisionUnreadable`, `decisionMismatched`) and reported, and a load of its record fails. |
 | The key outlives every prepared participant (T2) | `finishDecision` removes it only when the caller saw every participant resolved by a saved write, or when the acknowledgements in the key are complete. `sweepTransaction` acknowledges a record only from inside a session that found no pending state for the transaction. |
 | A retry, or a late copy, applies at most once (E2) | `mergeTransaction` refuses a prepare for a transaction the key holds an outcome of; `resolveInMemory` applies the steps once per hold; a resolve asked again finds the outcome recorded and changes nothing. The revision check of write 2 refuses late copies before any of this. |
 | The result is what the keys hold (T2, A6) | `settleSave` reads the outcome from what a saved write of the participant left in its key: the zone its transform saw merged with its snapshot when the call wrote, the zone it saw and nothing else when the core answered `Saved` without writing (`SaveContext.written`). The decision the coordinator read is never reported. |
 | One transaction at a time per record (T2) | `startTransaction` refuses `Busy` while a hold or a stored pending state exists; `mergeTransaction` refuses a prepare while another is pending. |
-| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a support hold) stops them. The other slices keep working. |
+| A committed step is still accepted at the resolve (T2) | `changeBlocked` answers `Busy` for the reserved slices of a held record until the steps are in memory: no update, no operation, no `beforeSave` collector and no listener of the steps changes them, whether or not value leaves. The steps are then applied as decided, so no plug-in that blocks moves of value meanwhile (a support hold) stops them, and no size limit of the library either: the other slices keep working and may grow meanwhile, so a record at its limit at the resolve still takes the steps (design 11.4, "Decided steps and the size limits"). The value limit of the service still holds at the save. |
 | The steps and their resolution are one write (E2) | `applyDecision` asks for the resolution before it runs the steps, and the core keeps every slice before it tells a listener: a snapshot taken while the steps run, by a listener that starts a save, holds all the steps and the ask. A key never holds the steps in its data with the transaction still pending, which its next owner would apply a second time. |
 | Only the module runs decided steps (X1) | The core accepts `"decided"` for one registered plug-in and only on slices that plug-in reserves at that instant (`NotReserved` otherwise). `host` is public: without this, any game code moved value past a block of moves by asking. |
 | What a collector holds is not lost to a trade (A5) | The reservation ends when the steps are in memory, not when a saved write resolved them, so the save that releases a player who leaves right after a trade collects the traded slices. Before the decision, the release waits for the reserved slice up to one renewal period, while it keeps 10 s for its write; an abort frees it at once. |
@@ -303,6 +311,24 @@ requirements.
     waits its five seconds and goes without that slice's collectors; the next load applies the
     steps. All or nothing is kept; what those collectors held for that one slice is lost, and
     counted (`collect.reserved`). The window is the one call that writes the commit.
+16. **Decided steps pass the size limits of the library** (review of 2026-12-04), the slice's
+    `maxBytes` and the record's `RECORD_MAX_BYTES`. The reservation keeps the touched slices as
+    they were, not the others: grown to the record's limit between the prepare and the resolve,
+    they made the committed steps answer `TooLarge`, which is no transient reason, so the trade
+    stayed stuck and every load of the record failed. The trial still asks both limits, and the
+    save the value limit of the service.
+17. **A decision key this build cannot read is left as it is** (review of 2026-12-04). It was
+    taken for an absent key, so a load asked for the abort and wrote it over: a commit in a
+    later format of the decision, met by a server of 1.0.0 during a rolling update, became an
+    abort with the other side applied. `decideTransform` now writes nothing over such a value
+    and answers `unreadable`; the coordinator waits on it as on a store it cannot reach, and a
+    load fails, as for a pending state it cannot read (item 9).
+18. **A decision is adopted only for its own participants** (review of 2026-12-04). Ids are
+    unique only as long as job ids are: services a game made itself, a test harness, or a
+    decision store two games share can give two transactions one id, and the second adopted the
+    decision of the first. `decideTransform` compares the participants, in any order, and on a
+    mismatch writes nothing and answers `mismatched`: counted, reported as an id used twice, and
+    waited on as an unreachable store, so the coordinator decides once the other key is removed.
 
 Not built: a two-server
 transaction (out of version 1).

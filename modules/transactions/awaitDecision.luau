@@ -19,9 +19,13 @@ local function awaitDecision(
     local services = state.host.services
     local want: TransactionTypes.DecisionState = first
     while true do
-        local decision: TransactionTypes.DecisionState? = decide(state, run.id, want, run.participants)
-        if decision ~= nil then
-            return decision
+        local answer: TransactionTypes.Answer? = decide(state, run.id, want, run.participants)
+        -- A key this build cannot read, or one that holds another transaction's decision, is waited
+        -- on as a store it cannot reach: the other's key goes once its participants are resolved.
+        if answer == "committed" then
+            return "committed"
+        elseif answer == "aborted" then
+            return "aborted"
         end
         if not run.reported then
             run.reported = true
