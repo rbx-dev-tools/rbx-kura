@@ -2,6 +2,10 @@
 -- decision key. Pure. An absent key takes the decision asked for; a key that holds one keeps it,
 -- whoever wrote it. Returns the value to write and the decision the key then holds.
 --
+-- A key that holds a value this build cannot read as a decision is left as it is: nil writes
+-- nothing, and the answer is "unreadable". Written over, a commit in a later format would turn
+-- into the abort a load asks for, with the other side of the trade applied.
+--
 -- The value is written again when the key already holds a decision, instead of cancelling the
 -- write: the first run of a transform may be given a cached value (requirement P7), and a write
 -- that commits is run again on what the service holds, where a cancel would only be an opinion
@@ -15,10 +19,12 @@ local function decideTransform(
     participants: { string },
     by: string,
     at: number
-): (TransactionTypes.Decision, TransactionTypes.DecisionState)
+): (TransactionTypes.Decision?, TransactionTypes.Answer)
     local held = readDecision(stored)
     if held ~= nil then
         return held, held.state
+    elseif stored ~= nil then
+        return nil, "unreadable"
     end
     local decision: TransactionTypes.Decision = {
         state = want,

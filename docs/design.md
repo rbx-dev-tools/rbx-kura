@@ -1963,6 +1963,14 @@ safe.
 safe for prepares, which the revision check refuses anyway, and can only turn a very late report
 into `unresolved`.
 
+**A decision this build cannot read** (review of 2026-12-04). A decision key that holds a value
+`readDecision` cannot read (a later format of the decision, a store the game gave that holds
+something else) is never written over: `decideTransform` writes nothing and answers `unreadable`.
+A load fails, counted (`transactions.decisionUnreadable`, `loadUndecided`) and reported, as for
+a pending state it cannot read; a coordinator settles `unresolved` and asks again, as for a store
+it cannot reach. Written over, a commit met by an older server during a rolling update turned
+into the abort a load asks for, with the other side of the trade applied.
+
 **Decided steps and the size limits** (review of 2026-12-04). The steps a prepare accepted and
 the decision committed always apply: no soft limit of the library refuses them, neither the
 slice's `maxBytes` nor the record's `RECORD_MAX_BYTES` (23.5). The trial of step 0 asks both, where

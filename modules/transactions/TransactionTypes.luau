@@ -25,6 +25,13 @@ export type DecisionStore = {
 
 export type DecisionState = "committed" | "aborted"
 
+-- What a decision key answers when a decision is asked of it (`decideTransform`): the decision it
+-- holds, or "unreadable" for a value this build cannot read as one (a later format of the
+-- decision, or a store the game gave that holds something else). That value is never written over:
+-- the transaction stays undecided here, as a pending state this build cannot read stays in its
+-- record (`readZone`).
+export type Answer = DecisionState | "unreadable"
+
 -- The stored shape of a decision key (design 11.4).
 export type Decision = {
     state: DecisionState,

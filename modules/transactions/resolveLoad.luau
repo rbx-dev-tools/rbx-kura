@@ -51,7 +51,13 @@ local function resolveLoad(
         )
         return false
     end
-    local decision: TransactionTypes.DecisionState? = decide(state, prepared.id, "aborted", prepared.participants)
+    local answer: TransactionTypes.Answer? = decide(state, prepared.id, "aborted", prepared.participants)
+    -- A decision key this build cannot read fails the load as an unreachable one does: written
+    -- over, it could turn a commit into an abort.
+    local decision: TransactionTypes.DecisionState? = if answer == "committed"
+        then "committed"
+        elseif answer == "aborted" then "aborted"
+        else nil
     if decision == nil then
         services.report.count("transactions.loadUndecided", 1)
         return false

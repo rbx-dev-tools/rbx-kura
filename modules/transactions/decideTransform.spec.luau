@@ -28,14 +28,24 @@ return function(spec: SpecTypes.Spec)
         local decided = decideTransform(nil, "committed", PARTICIPANTS, "job", 7)
         local acknowledged = acknowledgeTransform(decided, { "player/u1001" })
         local value = decideTransform(acknowledged, "aborted", PARTICIPANTS, "other", 9)
+        assert(value ~= nil, "no value")
         expect.equal(value.acknowledged, { ["player/u1001"] = true })
     end)
 
-    spec.test("a value that is not a decision counts as an absent key", function(expect)
-        local odd: { unknown } = { 12, "committed", { state = "maybe", participants = {} }, { state = "committed" } }
+    spec.test("a value this build cannot read is never written over", function(expect)
+        -- A later format of the decision, a bare string as DataForge stores it, a game's own store
+        -- that holds something else.
+        local odd: { unknown } = {
+            12,
+            "committed",
+            { state = "maybe", participants = {} },
+            { state = "committed" },
+            { state = "committed", participants = { 1 } },
+        }
         for _, stored in odd do
-            local _, state = decideTransform(stored, "aborted", PARTICIPANTS, "job", 7)
-            expect.equal(state, "aborted")
+            local value, state = decideTransform(stored, "aborted", PARTICIPANTS, "job", 7)
+            expect.equal(value, nil, "nothing is written")
+            expect.equal(state, "unreadable")
         end
         expect.equal(readDecision({ state = "aborted", participants = { 1 } }), nil)
     end)

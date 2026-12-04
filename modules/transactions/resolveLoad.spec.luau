@@ -246,6 +246,33 @@ return function(spec: SpecTypes.Spec)
         )
     end)
 
+    spec.test("a decision key this build cannot read fails the load and is never written over", function(expect)
+        local bench = createTransactionBench()
+        local session = bench.load(USER)
+        local future: TransactionTypes.Prepared = {
+            id = "t1",
+            participants = { session.record },
+            steps = { { operation = "Coins.earn", args = 5 } },
+            slices = { "coins" },
+            by = "b",
+            at = 1,
+        }
+        -- A commit a later build wrote, in a format this one does not know.
+        local later = { format = 2, decision = { state = "committed", participants = { session.record } } }
+        bench.keys.t1 = later
+        local seen: { [string]: unknown } = {
+            [TransactionFormat.ZONE] = { pending = future, resolved = {}, count = 0 },
+        }
+        expect.equal(resolveLoad(bench.state, bench.state.members[1], session, seen), false)
+        expect.equal(bench.keys.t1, later, "the key holds what it held")
+        expect.equal(bench.world.counts["transactions.decisionUnreadable"], 1)
+        expect.equal(bench.world.counts["transactions.loadUndecided"], 1)
+        local warning = bench.world.warnings[#bench.world.warnings]
+        expect.truthy(string.find(warning, "t1 holds a value this build cannot read", 1, true), "and reported")
+        expect.equal(bench.balance(USER), 0, "nothing applied")
+        expect.equal(bench.state.holds[session.sessionId], nil)
+    end)
+
     spec.test("a session that ended during the save of a load is asked nothing more", function(expect)
         local held, tried, saves = true, 0, 0
         local bench = createTransactionBench(function(host: KuraTypes.Host)
