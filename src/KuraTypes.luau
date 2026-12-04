@@ -6,6 +6,7 @@ local DeclarationTypes = require("./DeclarationTypes")
 local HostTypes = require("./HostTypes")
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local ProblemTypes = require("./ProblemTypes")
 local RecordInfoTypes = require("./RecordInfoTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
@@ -67,6 +68,9 @@ export type SaveInfo = RecordInfoTypes.SaveInfo
 export type QuarantineCopy = RecordInfoTypes.QuarantineCopy
 export type RecordHolder = RecordInfoTypes.RecordHolder
 export type RecordInfo = RecordInfoTypes.RecordInfo
+-- What `signals.problem` tells (X8), defined in `ProblemTypes.luau`.
+export type ProblemKind = ProblemTypes.ProblemKind
+export type Problem = ProblemTypes.Problem
 -- What a slice is declared with, defined in `DeclarationTypes.luau` (S2, S4, S6, design 30.2).
 export type Migration = DeclarationTypes.Migration
 export type Serializer<T> = DeclarationTypes.Serializer<T>
@@ -232,6 +236,10 @@ export type StoreSignals = {
     -- reason of the check that refused it, as `slice.update` would have been refused. The slice
     -- kept its value and the save went on.
     beforeSaveRefused: Signal<Id, string, Reason>,
+    -- A problem a game must notice (X8): a save that failed, a lost session, a stuck trade... One
+    -- event each, with the record's store and key. Each is also printed as one `[kura]` line
+    -- (`report.warn`), whether a listener is connected or not.
+    problem: Signal<Problem>,
 }
 
 -- A record read with no session (requirement A17, design 29.1): a copy, frozen, that grants
@@ -365,8 +373,9 @@ export type Store = {
     -- hook also gets why the session ends (A30), the reason `released` will give; nil otherwise.
     beforeSave: (hook: (id: Id, last: boolean, reason: EndReason?) -> ()) -> Cleanup,
     -- Switches the `debug` events of every protocol step on or off on this server, live (X7): from
-    -- a switch, ConfigService or an admin command. Starts as the option `debug`.
-    setDebug: (on: boolean) -> (),
+    -- a switch, ConfigService or an admin command. Starts as the option `debug`. With `ids`, only
+    -- the events of those records (an event of no record is left out); without, every record.
+    setDebug: (on: boolean, ids: { Id }?) -> (),
     signals: StoreSignals,
     -- Where the record of an id lives (N1): the only way from an id to a store and a key.
     nameOf: (id: Id) -> NamingTypes.Name,

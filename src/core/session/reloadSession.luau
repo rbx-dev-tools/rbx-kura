@@ -5,12 +5,13 @@
 --
 -- A player who left meanwhile (`cancelled`) has nothing to load. A load that fails for any other
 -- reason leaves a player in this server with no session: it is announced as `sessionLost`, which
--- is what that player is to the game, and counted.
+-- is what that player is to the game, counted, and reported as a `SessionLost` problem (X8).
 local KuraTypes = require("../../KuraTypes")
 local SessionTypes = require("./SessionTypes")
 local answerLoadRefused = require("./answerLoadRefused")
 local loadSession = require("./loadSession")
 local markReload = require("./markReload")
+local reportProblem = require("../report/reportProblem")
 
 local function reloadSession(
     context: SessionTypes.Context,
@@ -31,7 +32,15 @@ local function reloadSession(
     if reason ~= "Cancelled" and reason ~= "Closing" then
         local report = context.services.report
         report.count("teleport.reloadFailed", 1)
-        report.warn(`the record of {tostring(id)} could not be loaded again after its teleport: {reason or "?"}`)
+        reportProblem(
+            context,
+            "SessionLost",
+            id,
+            `the record could not be loaded again after a teleport that did not happen ({reason or "?"}): `
+                .. "the player has no session here",
+            nil,
+            nil
+        )
         context.signals.sessionLost.fire(id)
     end
     return false, reason

@@ -23,6 +23,7 @@ local createAppliedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<K
 local createHealthSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Health> = createSignal
 local createRefusedSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<Id, string, KuraTypes.Reason> =
     createSignal
+local createProblemSignal: (raise: Raise, yielded: Raise?) -> KuraTypes.Signal<KuraTypes.Problem> = createSignal
 
 -- `detectYields` (A12): the library fires every signal synchronously with what it tells, so a
 -- listener that yields is reported and stopped there, whichever signal it listens to.
@@ -40,6 +41,7 @@ local function createSignals(raise: Raise, detectYields: boolean): KuraTypes.Sto
         healthChanged = createHealthSignal(raise, yielded),
         corrupt = createCorruptSignal(raise, yielded),
         beforeSaveRefused = createRefusedSignal(raise, yielded),
+        problem = createProblemSignal(raise, yielded),
     }
 end
 

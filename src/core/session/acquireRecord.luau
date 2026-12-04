@@ -33,6 +33,7 @@ local readFresh = require("./readFresh")
 local readKeyFacts = require("../record/readKeyFacts")
 local readStamp = require("../../libraries/readStamp")
 local reportMissingField = require("./reportMissingField")
+local reportProblem = require("../report/reportProblem")
 local stampWritten = require("../record/stampWritten")
 local takeoverDue = require("./takeoverDue")
 local tellCall = require("../health/tellCall")
@@ -159,9 +160,18 @@ local function acquireRecord(
         local prepared = seen.prepared
         if seen.outcome == "Refused" then
             if seen.reason == "MissingField" then
-                reportMissingField(context, session.name.key, seen.detail or "")
-            elseif seen.detail ~= nil then
-                services.report.warn(`the load of {session.name.key} is refused ({seen.reason}): {seen.detail}`)
+                reportMissingField(context, session, seen.detail or "")
+            elseif seen.reason ~= nil and seen.reason ~= "Corrupt" and seen.reason ~= "Erased" then
+                -- A corrupt record is reported with its quarantine copy (`quarantineRecord`), and
+                -- an erased one is no problem: the player was erased on purpose.
+                reportProblem(
+                    context,
+                    "LoadFailed",
+                    session.id,
+                    `the load is refused ({seen.reason}): {seen.detail or ""}`,
+                    nil,
+                    nil
+                )
             end
             logStep(context, "acquire", session, { outcome = seen.reason or "Corrupt" })
             if seen.reason == nil or seen.reason == "Corrupt" then

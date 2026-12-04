@@ -174,7 +174,7 @@ return function(spec: SpecTypes.Spec)
         expectQuoted(expect, quoted(late))
     end)
 
-    spec.test("10: with the data stores down a load times out and nothing is printed", function(expect)
+    spec.test("10: with the data stores down a load times out, and the problems are printed", function(expect)
         local world, store = start(false)
         world.setOutage(true)
         local reason: Kura.Reason? = nil
@@ -186,7 +186,10 @@ return function(spec: SpecTypes.Spec)
         end)()
         world.advance(120)
         expect.equal(reason, "Timeout")
-        expect.equal(world.warnings, {})
+        expect.equal(#world.warnings, 3, "the health twice, then the load")
+        for _, warning in world.warnings do
+            expectQuoted(expect, warning)
+        end
         expect.equal(world.failures, {})
     end)
 

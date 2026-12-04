@@ -150,6 +150,40 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#eventsOf(world.logs, "save"), 1)
     end)
 
+    spec.test("setDebug with ids traces those records alone, and without them every record", function(expect)
+        local world = createMemoryWorld()
+        local store = coinsGame(world.server("a"), false)
+        store.setDebug(true, { ALICE })
+        store.loadAsync(ALICE)
+        store.loadAsync(BOB)
+        store.saveAsync(ALICE)
+        store.saveAsync(BOB)
+        local users: { [number | string]: boolean } = {}
+        for _, event in world.logs do
+            local user = event.user
+            if event.level == "debug" and user ~= nil then
+                users[user] = true
+            end
+        end
+        expect.equal(users[ALICE], true, "the events of Alice")
+        expect.equal(users[BOB], nil, "and none of Bob")
+        expect.equal(#eventsOf(world.logs, "save"), 1)
+
+        store.setDebug(true)
+        store.saveAsync(BOB)
+        expect.equal(eventsOf(world.logs, "save")[2].user, BOB, "every record again")
+        store.setDebug(false)
+        store.saveAsync(BOB)
+        expect.equal(#eventsOf(world.logs, "save"), 2)
+        local wrong = expect.fails(function()
+            local ids: { unknown } = { true }
+            -- `any`: the analysis refuses a list that is not of ids, which a live config can hold.
+            local call: any = store.setDebug
+            call(true, ids)
+        end)
+        expect.truthy(string.find(wrong, "setDebug: each id is a user id or a world id, got a boolean", 1, true) ~= nil)
+    end)
+
     spec.test("a sink put in the report port by the game receives every event", function(expect)
         local world = createMemoryWorld()
         local services = world.server("a")

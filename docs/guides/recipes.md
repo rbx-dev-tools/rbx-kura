@@ -833,4 +833,62 @@ The record is saved and released in one write, and your function runs only once 
 
 **A restart announced ahead of time** needs no code. When `game.ServerRestartScheduled` fires, the library saves every record at once, and again shortly before the announced time. Sessions stay open, since a restart may come late: the real shutdown is handled as any other (`BindToClose`). Move your players when the event fires if you want them elsewhere before it.
 
+## See problems during a playtest
+
+<!-- example: recipes/seeProblems.connect -->
+```luau
+store.signals.problem.connect(function(problem)
+    print(problem.kind, problem.key, problem.detail) -- SaveFailed  u1234567890  the save failed (...)
+end)
+```
+
+Every save or trade problem of the server comes through this one signal: a save that failed, a session another server took, a corrupt record, a stuck trade. Each also prints one line in the server console, `[kura] SaveFailed mygame/u1234567890: the save failed (...)`, whether a listener is connected or not, so a playtest in Studio or on a live server shows them with no code at all. The event has `kind`, `id`, `store` and `key` (the data store and the key of the record, as `store.nameOf(id)` gives them), `detail` (one sentence), `transaction` (for a trade problem), `server` (the `JobId`) and `at`. Every kind, and what to do about it, is listed in [Problems](../reference/api.md#problems).
+
+**Send them where you look.** With a few players, nobody has to report anything: forward each problem to a webhook, a Discord channel, your own server. Kura never calls an outside service itself; your code does, with a limit so that an outage does not flood the channel:
+
+<!-- example: recipes/seeProblems.webhook -->
+```luau
+local HttpService = game:GetService("HttpService")
+local WEBHOOK_URL = "https://example.com/your-webhook" -- yours: a Discord or Guilded webhook, your server
+local PER_MINUTE = 10
+local clock = os.time
+
+local minute, sent = -1, 0
+store.signals.problem.connect(function(problem)
+    -- An outage brings a burst: ten a minute, then one line that says the rest is in the console.
+    local thisMinute = math.floor(clock() / 60)
+    if thisMinute ~= minute then
+        minute, sent = thisMinute, 0
+    end
+    sent += 1
+    local text = `{problem.kind} {problem.store}/{problem.key or "-"} on {problem.server}: {problem.detail}`
+    if sent == PER_MINUTE + 1 then
+        text = "more problems this minute: see the server console"
+    elseif sent > PER_MINUTE then
+        return
+    end
+    -- A listener never yields: the request goes in a thread of its own.
+    task.spawn(function()
+        pcall(HttpService.PostAsync, HttpService, WEBHOOK_URL, HttpService:JSONEncode({ content = text }))
+    end)
+end)
+```
+
+`HttpService` needs **Allow HTTP Requests** in the game settings. To count problems on a dashboard instead, send `problem.kind` as a custom event of `AnalyticsService` from the same listener. A trade problem comes once per record it concerns, each with its own key.
+
+**Follow one player.** When a problem names a player, the [debug log](../reference/options.md#debug) of that player alone shows every step of their record (load, saves, release, trades), without the noise of the others:
+
+<!-- example: recipes/seeProblems.trace -->
+```luau
+-- From an admin command or a live config: the debug log of one player, then off on its own.
+local function tracePlayer(userId: number, minutes: number)
+    store.setDebug(true, { userId })
+    task.delay(minutes * 60, function()
+        store.setDebug(false)
+    end)
+end
+```
+
+The time limit is yours: an admin command, or a value of your live config (`ConfigService`) that names the player and the minutes. `store.setDebug(true)` with no list traces every record again.
+
 Resetting, erasing, repairing, exporting and restoring a record are for a tool, not the game: [Support tools](support-tools.md).

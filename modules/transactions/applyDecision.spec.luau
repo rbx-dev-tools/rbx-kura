@@ -7,6 +7,7 @@ local SpecTypes = require("../../bench/spec/SpecTypes")
 local TradeFormat = require("../../bench/transactions/TradeFormat")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
+local anyHasText = require("../../bench/libraries/anyHasText")
 local atWrite = require("../../bench/transactions/atWrite")
 local balance = require("../../bench/transactions/heldCoins")
 local createTransactionBench = require("../../bench/modules/createTransactionBench")
@@ -178,10 +179,11 @@ return function(spec: SpecTypes.Spec)
         end
         bench.transactions.transact({ bench.spend(SELLER, 20), bench.transactions.step(BUYER, receive, 20) })
         expect.equal(bench.world.counts["transactions.stuck"], 1)
-        local warning = bench.world.warnings[#bench.world.warnings]
-        local said = string.find(warning, "cannot be applied to player/u1002 (Raised: this build cannot", 1, true)
+        local warnings = bench.world.warnings
+        local said = anyHasText(warnings, "cannot be applied to player/u1002 (Raised: this build cannot")
         expect.truthy(said, "the reason, then the error")
-        expect.truthy(string.find(warning, "function fragile", 1, true), "the function that raised is in the report")
+        expect.truthy(anyHasText(warnings, "function fragile"), "the function that raised is in the report")
+        expect.truthy(anyHasText(warnings, "TradeStuck "), "a TradeStuck problem")
     end)
 
     spec.test(
@@ -211,8 +213,8 @@ return function(spec: SpecTypes.Spec)
             local trade = bench.transactions.transact({ bench.spend(SELLER, 20), bench.earn(BUYER, 20) })
             expect.equal(trade.result(), { ok = false, reason = "Unresolved" })
             expect.equal(bench.world.counts["transactions.stuck"], 2, "not waited for as a lease that reopens")
-            local warning = bench.world.warnings[#bench.world.warnings]
-            expect.truthy(string.find(warning, "(PluginFailed)", 1, true), "reported with the reason of its own")
+            local said = anyHasText(bench.world.warnings, "(PluginFailed)")
+            expect.truthy(said, "reported with the reason of its own")
             local failed =
                 string.find(bench.world.failures[1], 'changeBlocked of the plug-in "spec-broken" raised: boom', 1, true)
             expect.equal(failed, 1, "the error of the plug-in goes to the report")

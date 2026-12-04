@@ -181,9 +181,13 @@ store.beforeSave(function(id, last, reason) -- before each save; `last` for the 
 end)
 
 local saved = store.saveAsync(userId) -- "Saved", "NotOwned", "Failed" or "Unknown"
+
+store.signals.problem.connect(function(problem) -- every save or trade problem, also printed
+    print(problem.kind, problem.key, problem.detail) -- "SaveFailed", "u1234567890", "..."
+end)
 ```
 
-Saves happen on their own every few seconds and when a player leaves: `saveAsync` is for a moment that matters. Page: [Sessions](concepts/sessions.md#saves).
+Saves happen on their own every few seconds and when a player leaves: `saveAsync` is for a moment that matters. Page: [Sessions](concepts/sessions.md#saves). Every problem, and how to see them during a playtest: [Problems](reference/api.md#problems).
 
 ## Change how data is stored
 

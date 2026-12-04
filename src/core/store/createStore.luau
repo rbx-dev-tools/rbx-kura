@@ -47,6 +47,7 @@ local narrowReason = require("../../libraries/narrowReason")
 local observe = require("./observe")
 local readEnvironment = require("../control/readEnvironment")
 local recordState = require("../session/recordState")
+local reportProblem = require("../report/reportProblem")
 local resolveContext = require("../naming/resolveContext")
 local resolveOptions = require("../control/resolveOptions")
 local restartSessions = require("../session/restartSessions")
@@ -55,6 +56,7 @@ local schemaOf = require("../slices/schemaOf")
 local sessionInfo = require("../session/sessionInfo")
 local sessionTimes = require("../session/sessionTimes")
 local startRelease = require("../session/startRelease")
+local traceSet = require("./traceSet")
 local unexpectedReason = require("./unexpectedReason")
 local userIdOf = require("./userIdOf")
 
@@ -117,6 +119,7 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         environment = environment,
         settings = settings,
         debug = settings.debug,
+        debugIds = nil,
         strictUpdates = settings.strictUpdates,
         detectYields = settings.detectYields,
         missingFieldRaised = false,
@@ -142,6 +145,16 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         return context.budget.waitFor("changed") > 0
     end, function(health: KuraTypes.Health)
         services.report.count(`health.{health}`, 1)
+        if health ~= "Healthy" then
+            reportProblem(
+                context,
+                "Unhealthy",
+                nil,
+                `the data stores look {health} from this server: saves may fail or wait`,
+                nil,
+                nil
+            )
+        end
         context.signals.healthChanged.fire(health)
     end)
     local host = createHost(context)
@@ -341,9 +354,10 @@ local function createStore(config: KuraTypes.Config): KuraTypes.Store
         beforeSave = function(hook: (id: Id, last: boolean, reason: KuraTypes.EndReason?) -> ()): KuraTypes.Cleanup
             return addRemovable(context.saveHooks, hook)
         end,
-        setDebug = function(on: boolean)
+        setDebug = function(on: boolean, ids: { Id }?)
             context.debug = on
             context.settings.debug = on
+            context.debugIds = if on and ids ~= nil then traceSet(ids) else nil
         end,
         signals = context.signals,
         nameOf = function(id: Id)

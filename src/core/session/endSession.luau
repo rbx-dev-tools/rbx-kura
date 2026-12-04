@@ -1,13 +1,15 @@
 -- Ends a session, once: nothing is read, changed or written through it again (design 7.1).
 -- `how` is "lost" when another server holds the record, or what the release ended with: "Saved",
 -- "Requested", "NotOwned", "Unknown"; `released` adds why it ended (A30). The session leaves the tables of the instance before
--- anything is announced, so a listener that looks finds no session.
+-- anything is announced, so a listener that looks finds no session. A session lost, and a release
+-- whose write did not land for sure, are problems the game is told of (X8).
 --
 -- `between` runs once the session is out of the tables and before anyone is told: a save that
 -- ends its session tells the plug-ins of the save there, so they hear of the write first and of
 -- the end second, and find the session no longer held in both.
 local SessionTypes = require("./SessionTypes")
 local announceCanMoveValue = require("./announceCanMoveValue")
+local reportProblem = require("../report/reportProblem")
 local safeRun = require("../../libraries/safeRun")
 
 local function endSession(
@@ -62,8 +64,28 @@ local function endSession(
     end
     if wasLoaded then
         if how == "lost" then
+            reportProblem(
+                context,
+                "SessionLost",
+                session.id,
+                "another server took the record while this one held it: changes since the last landed save are lost",
+                nil,
+                nil
+            )
             context.signals.sessionLost.fire(session.id)
         else
+            if how == "NotOwned" or how == "Unknown" then
+                reportProblem(
+                    context,
+                    "ReleaseFailed",
+                    session.id,
+                    if how == "NotOwned"
+                        then "another server took the record before its release landed: changes since the last landed save are lost"
+                        else "the release gave up with no save landed for sure: changes since the last landed save may be lost",
+                    nil,
+                    nil
+                )
+            end
             context.signals.released.fire(session.id, how, session.releaseReason)
         end
     end

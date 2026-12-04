@@ -40,8 +40,8 @@ The steps run on a copy, before the player is loaded. If one fails (it raises, o
 -- What the load answers:
 { ok = false, reason = "MigrationFailed" }
 -- What the output shows, with the stack:
--- the load of u1234567890 is refused (MigrationFailed): slice "inventory" step 1 ("goldIsCoins"):
--- Inventory:12: attempt to perform arithmetic (add) on nil and number
+-- [kura] LoadFailed mygame/u1234567890: the load is refused (MigrationFailed): slice "inventory"
+-- step 1 ("goldIsCoins"): Inventory:12: attempt to perform arithmetic (add) on nil and number
 ```
 
 ## Adding a field

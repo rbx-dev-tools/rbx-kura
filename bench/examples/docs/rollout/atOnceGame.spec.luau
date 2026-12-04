@@ -44,7 +44,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(loaded, { ok = false, reason = "NewerData" }, "the answer the page shows")
         expect.equal(
             world.warnings[1],
-            `the load of u{USER} is refused (NewerData): the record holds slice "inventory" at migration version 1, and this build declares 0 steps`,
+            `LoadFailed mygame/u{USER}: the load is refused (NewerData): the record holds slice "inventory" at migration version 1, and this build declares 0 steps`,
             "the warning the page shows"
         )
         local record = asTable(saved)

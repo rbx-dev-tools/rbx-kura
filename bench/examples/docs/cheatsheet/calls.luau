@@ -118,6 +118,10 @@ return function(Kura: DocsTypes.Library, player: Player, receiptInfo: Receipts.R
     end)
 
     local saved = store.saveAsync(userId) -- "Saved", "NotOwned", "Failed" or "Unknown"
+
+    store.signals.problem.connect(function(problem) -- every save or trade problem, also printed
+        print(problem.kind, problem.key, problem.detail) -- "SaveFailed", "u1234567890", "..."
+    end)
     --- end piece
     --- end
     stop()

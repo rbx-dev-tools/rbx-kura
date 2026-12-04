@@ -23,6 +23,7 @@ local mergeZones = require("./mergeZones")
 local nextBackoff = require("../../libraries/nextBackoff")
 local readStamp = require("../../libraries/readStamp")
 local reopenSession = require("./reopenSession")
+local reportProblem = require("../report/reportProblem")
 local resolveUnknown = require("./resolveUnknown")
 local runSaveHooks = require("./runSaveHooks")
 local scheduleSaves = require("./scheduleSaves")
@@ -141,7 +142,7 @@ local function saveSession(
             owner = session.ownerWrites,
         }, forms, seconds)
     else
-        services.report.warn(`the save of {session.name.key} could not encode its slices: {encodeFailure.traceback}`)
+        sent.why = `its slices could not be encoded: {encodeFailure.traceback}`
     end
     if session.state == "Ended" then
         -- The session ended while the call was away: its answer changes nothing any more.
@@ -197,6 +198,34 @@ local function saveSession(
         })
         if outcome == "Saved" and seen ~= nil and seen.requested then
             logStep(context, "releaseRequest", session, { outcome = "Received" })
+        end
+    end
+    if (outcome == "Failed" or outcome == "Unknown") and session.failures == 1 then
+        -- A throttle code says the game writes past its budget, which a person fixes otherwise; it
+        -- may leave the outcome unknown (`classifyError`). Only the first failure of a streak is a
+        -- problem: during an outage every held record fails at each retry, and one line a record
+        -- says it; the next is told after a save of that record lands.
+        local why = sent.why or "?"
+        if sent.throttle ~= nil then
+            reportProblem(
+                context,
+                "Throttled",
+                session.id,
+                `the save met a throttle code ({why}); Kura waits and tries again`,
+                nil,
+                nil
+            )
+        elseif outcome == "Failed" then
+            reportProblem(context, "SaveFailed", session.id, `the save failed ({why}); Kura tries again`, nil, nil)
+        else
+            reportProblem(
+                context,
+                "SaveUnknown",
+                session.id,
+                `the save may have landed ({why}); the next write finds out`,
+                nil,
+                nil
+            )
         end
     end
     context.signals.saved.fire(session.id, outcome, revision)

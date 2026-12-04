@@ -47,8 +47,8 @@ A **Stored** tab shows `data` and the `meta` field the change touches; the other
     -- store.loadAsync(userId), or the load bindPlayers runs:
     { ok = false, reason = "NewerData" }
     -- and in the output:
-    -- the load of u1234567890 is refused (NewerData): the record holds slice "inventory"
-    -- at migration version 1, and this build declares 0 steps
+    -- [kura] LoadFailed mygame/u1234567890: the load is refused (NewerData): the record holds
+    -- slice "inventory" at migration version 1, and this build declares 0 steps
     ```
 
 === "Stored before"

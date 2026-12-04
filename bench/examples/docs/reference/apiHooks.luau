@@ -34,6 +34,13 @@ return function(store: Kura.Store)
         print(id, "saved:", outcome)
     end)
     --- end piece
+    --- piece problem
+    store.signals.problem.connect(function(problem) -- every problem, also printed as one line
+        if problem.kind == "TradeStuck" then
+            print("trade", problem.transaction, "stuck on", problem.store, problem.key)
+        end
+    end)
+    --- end piece
     --- end
     store.signals.saved.connect(function(_, outcome)
         table.insert(heard, outcome)

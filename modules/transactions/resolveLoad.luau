@@ -21,6 +21,7 @@ local decide = require("./decide")
 local finishDecision = require("./finishDecision")
 local readZone = require("./readZone")
 local resolveInMemory = require("./resolveInMemory")
+local undecidedProblem = require("./undecidedProblem")
 
 local function resolveLoad(
     state: TransactionTypes.State,
@@ -34,7 +35,12 @@ local function resolveLoad(
     local prepared = stored.pending
     if stored.foreign ~= nil then
         services.report.count("transactions.loadUnreadable", 1)
-        services.report.warn(`transactions: {session.record} holds a pending transaction this build cannot read`)
+        host.problem(
+            "TradeUnreadable",
+            session.id,
+            `{session.record} holds a pending transaction this build cannot read; the load is refused`,
+            nil
+        )
         return false
     elseif prepared == nil then
         return true
@@ -46,8 +52,12 @@ local function resolveLoad(
     local name = member.prefix .. session.record
     if table.find(prepared.participants, name) == nil then
         services.report.count("transactions.loadForeign", 1)
-        services.report.warn(
-            `transactions: {session.record} holds the pending transaction {prepared.id} of another group of instances`
+        host.problem(
+            "TradeUnreadable",
+            session.id,
+            `{session.record} holds the pending transaction {prepared.id} of another group of instances; `
+                .. "the load is refused",
+            prepared.id
         )
         return false
     end
@@ -61,6 +71,12 @@ local function resolveLoad(
         else nil
     if decision == nil then
         services.report.count("transactions.loadUndecided", 1)
+        if answer ~= nil then
+            -- A store that cannot be reached is the load's own refusal (`Unresolved`), tried again
+            -- at the next load; a key this build cannot read needs a person.
+            local undecided = undecidedProblem(prepared.id, answer)
+            host.problem(undecided.kind, session.id, `{undecided.detail}; the load is refused`, prepared.id)
+        end
         return false
     end
     local hold: TransactionTypes.Hold = {

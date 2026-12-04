@@ -33,7 +33,7 @@ How to read the entries:
 | [`store.info(id)`](#storeinfo), [`store.saveInfo(id)`](#storesaveinfo) | no | First visit, time away; the last save |
 | [`store.canMoveValue(id)`](#storecanmovevalue) | no | Whether value can leave the record now |
 | [`store.closing()`](#storeclosing), [`store.health()`](#storehealth), [`store.storage()`](#storestorage) | no | The state of the server and of the data stores |
-| [`store.nameOf(id)`](#storenameof), [`store.setDebug(on)`](#storesetdebug) | no | The key of a record; the debug log |
+| [`store.nameOf(id)`](#storenameof), [`store.setDebug(on, ids?)`](#storesetdebug) | no | The key of a record; the debug log |
 | [`store.observe(bind)`](#storeobserve) | no | Run code for each held record |
 | [`store.allow(hook)`](#storeallow) | no | A rule asked before each change |
 | [`store.beforeSave(hook)`](#storebeforesave) | no | Run code before each save |
@@ -628,15 +628,18 @@ local name = store.nameOf(userId) -- { store = "mygame", key = "u1234567890" }
 ### `store.setDebug`
 
 ```lua
-store.setDebug(on: boolean)
+store.setDebug(on: boolean, ids: { Kura.Id }?)
 ```
 
-Switches the `debug` events of the log on or off, live, on this server.
+Switches the `debug` events of the log on or off, live, on this server. With `ids`, only the events of those records are emitted (an event of no record is left out); without, every record's.
 
 <!-- example: reference/apiState.setDebug -->
 ```luau
 store.setDebug(true) -- the debug events of the protocol, live, on this server
+store.setDebug(true, { userId }) -- only those of this player's record
 ```
+
+Trace one player for a while: [See problems during a playtest](../guides/recipes.md#see-problems-during-a-playtest).
 
 [`debug`](options.md#debug).
 
@@ -1079,8 +1082,37 @@ On `store.signals`, each with `connect(listener)` and `once(listener)` ([example
 | `healthChanged` | the answer of `health` changed | the new health |
 | `corrupt` | a load was refused as `Corrupt` | `id`, what is wrong, whether a copy was kept |
 | `beforeSaveRefused` | a value of a `slice.beforeSave` was refused | `id`, the slice, the reason |
+| `problem` | a problem the game must notice: see [Problems](#problems) | a `Kura.Problem` |
 
 `released` gives how the last write ended (`Saved`, `Requested`, `NotOwned`, `Unknown`) and why the session ended: `Left`, `Released`, `Shutdown`, `Teleported`, `Requested`, `Replaced`, `Erased` or `LoadStopped`. A coin log on `applied`: [Reacting to changes](../guides/reacting-to-changes.md#a-coin-log).
+
+## Problems
+
+<!-- example: reference/apiHooks.problem -->
+```luau
+store.signals.problem.connect(function(problem) -- every problem, also printed as one line
+    if problem.kind == "TradeStuck" then
+        print("trade", problem.transaction, "stuck on", problem.store, problem.key)
+    end
+end)
+```
+
+`signals.problem` gives one `Kura.Problem` for each problem a game must notice, and Kura also prints it as one line, `[kura] <kind> <store>/<key>: <detail>`, whether a listener is connected or not. The fields: `kind` (below), `id` (the record's id), `store` and `key` (where the record lives, as [`nameOf`](#storenameof) gives them), `detail` (one sentence for a person), `transaction` (the trade's id, for a trade problem), `server` (the `JobId`) and `at` (`os.time()` on that server). `Unhealthy` is about the server: its `id` and `key` are `nil`. A trade problem comes once per record it concerns, on the server that sees it. The event is frozen; a listener never yields. Forward them with a rate limit: [See problems during a playtest](../guides/recipes.md#see-problems-during-a-playtest).
+
+| `kind` | What happened | What to do |
+|---|---|---|
+| `SaveFailed` | A save failed: nothing of it landed. The changes wait in memory and Kura tries again. | Nothing for one. Only the first failure of a streak is told, for each record: the next comes after a save of it lands. Many records at once mean the data stores are down; one record again and again, that it is refused (the detail says which: a record over 4 MB is never sent). |
+| `SaveUnknown` | A save got no sure answer: it may have landed. The next write finds out. | Nothing for one; `saveResolved` tells how it ended. |
+| `Throttled` | A save met a throttle code: the server writes past its budget. Kura waits and tries again. | Fewer `saveAsync` calls; let the periodic saves carry changes. |
+| `LoadFailed` | A load was refused for a reason a person must look at: a read that failed, `Timeout`, `NewerData`, `MigrationFailed`, `MissingField`, `UnknownKeys`, or a module that could not resolve the record. The detail names it. | The player was not served and nothing was written. Fix the build (a migration, a field), or wait out the outage. [Reasons](reasons.md). |
+| `Corrupt` | A load found a value that is not a valid record. The detail says what is wrong and whether the raw value is in quarantine. | Read it with `readQuarantineAsync`, then repair or erase it: [Support tools](../guides/support-tools.md). |
+| `SessionLost` | This server lost a record it held: another server took it, or a teleport that did not happen could not load it again. Changes since the last landed save are lost. | Look for long freezes or outages on that server; `bindPlayers` kicks the player. |
+| `ReleaseFailed` | The save that released a record did not land for sure. Changes since the last landed save may be lost. | Look at the `SaveFailed` lines before it: an outage at the time of a leave or a shutdown. |
+| `CollectRefused` | A value a `beforeSave` collector handed over was refused (it lowered a valuable, failed its check, or raised). The save went without it. | Fix the collector: the detail says why. |
+| `Unhealthy` | The data stores look `Degraded` or `Outage` from this server ([`health`](#storehealth)). | Nothing to fix in the game; Kura retries. Tell players if it lasts. |
+| `TradeStuck` | A committed trade cannot be applied to a record (an operation this build no longer declares, one that raises). The record stays reserved. | Publish a build that runs the operation again; the next load applies the trade. |
+| `TradeUnresolved` | The outcome of a trade cannot be told yet (its decision store cannot be reached, or a write could not confirm it). The records stay reserved. | Nothing: Kura asks again, and the next load of each record resolves it. |
+| `TradeUnreadable` | A pending trade, or its decision, is stored in a form this build cannot read, or belongs to another trade. It is left as it is, and the record does not load. | Publish the build that wrote it, or look at the decision key: [Trades](../modules/trades.md). |
 
 ## Modules
 
