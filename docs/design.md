@@ -6688,9 +6688,14 @@ is why `maxParticipants` keeps its default of 4.
 
 ### 36.10 Ids
 
-Session ids and transaction ids carry a nonce of their instance (requirement P1, mission 149), so
-the holds of the group, kept by session id, never mix two instances, and a group's one counter of
-transaction ids never meets another group's that writes to the same decision store.
+Session ids and transaction ids are counted on the write window that every instance of a server
+shares (`ServiceTypes.WriteWindow`, `serverShareOf`), never per instance: a session id is
+`"<jobId>#<n>"` (`buildSessionId`) and a transaction id `"<jobId>.<n>"` (`startTransaction`). So the
+holds of the group, kept by session id, never mix two instances, and two groups of one server that
+write to the same decision store never give two transactions one id (11.4, review m145, point 2).
+Both are unique only as long as job ids are; a decision is adopted only by the participants it
+names, so services that repeat a job id cannot make one transaction take another's outcome (11.4,
+"A decision this build cannot read").
 
 ### 36.11 What does not cross: the inbox between two store names
 
