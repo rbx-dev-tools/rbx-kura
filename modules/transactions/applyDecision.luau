@@ -20,7 +20,7 @@
 -- that throws). The transaction then stays stored and its slices reserved; nothing is applied in
 -- part and nothing is dropped. `first` says the steps were not tried before: a refusal that does
 -- not pass by itself is counted once and reported with what the host said, the stack of the error
--- included. Whatever the host does, the hold leaves "applying".
+-- included, as a `TradeStuck` problem of this record (X8). Whatever the host does, the hold leaves "applying".
 local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
@@ -78,8 +78,11 @@ local function applyDecision(
                 end
                 local detail = if said ~= nil then `{reason}: {tostring(said)}` else reason
                 host.services.report.count("transactions.stuck", 1)
-                host.services.report.warn(
-                    `transactions: the committed transaction {prepared.id} cannot be applied to {hold.session.record} ({detail})`
+                host.problem(
+                    "TradeStuck",
+                    hold.session.id,
+                    `the committed transaction {prepared.id} cannot be applied to {hold.session.record} ({detail})`,
+                    prepared.id
                 )
             end
             return false

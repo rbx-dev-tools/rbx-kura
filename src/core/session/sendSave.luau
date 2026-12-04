@@ -68,25 +68,42 @@ local function sendSave(
         if throttle ~= nil then
             context.budget.throttled(throttle)
         end
-        return { seen = nil, committed = false, outcome = classifyError(answer.failure.message), throttle = throttle }
+        return {
+            seen = nil,
+            committed = false,
+            outcome = classifyError(answer.failure.message),
+            throttle = throttle,
+            why = `the data store call raised: {answer.failure.message}`,
+        }
     elseif answer.status == "timeout" then
-        return { seen = nil, committed = false, outcome = "Unknown" }
+        return {
+            seen = nil,
+            committed = false,
+            outcome = "Unknown",
+            why = `no answer within {math.ceil(seconds)} seconds`,
+        }
     elseif answer.status ~= "returned" then
         return exhaustiveMatch(answer.status)
     end
     local seen = last.seen
     if seen == nil then
         -- A transform that throws cancels silently: nothing was written.
-        services.report.warn(`the save of {session.name.key} was cancelled: its transform did not run to its end`)
-        return { seen = nil, committed = false, outcome = "Failed" }
+        return {
+            seen = nil,
+            committed = false,
+            outcome = "Failed",
+            why = "the save was cancelled: its transform did not run to its end",
+        }
     end
     if last.tooLarge then
         services.report.count("record.tooLarge", 1)
-        services.report.warn(
-            `the save of {session.name.key} was not sent: its record takes {last.bytes or 0} bytes, and a key holds `
-                .. `{SliceFormat.VALUE_LIMIT_BYTES - 1}`
-        )
-        return { seen = nil, committed = false, outcome = "Failed" }
+        return {
+            seen = nil,
+            committed = false,
+            outcome = "Failed",
+            why = `the save was not sent: its record takes {last.bytes or 0} bytes, and a key holds `
+                .. `{SliceFormat.VALUE_LIMIT_BYTES - 1}`,
+        }
     end
     if answer.value then
         watchRecordSize(context, session, last.bytes or 0)
@@ -99,7 +116,12 @@ local function sendSave(
     -- The cancel may only be an opinion about the cache: the same function on a fresh read decides.
     local fresh = readFresh(context, session.name, seconds)
     if fresh == nil then
-        return { seen = nil, committed = false, outcome = "Failed" }
+        return {
+            seen = nil,
+            committed = false,
+            outcome = "Failed",
+            why = "the read that confirms a refused write failed",
+        }
     end
     local record, confirmed = saveTransform(input, fresh.value)
     if record == nil and confirmed.outcome == "NotOwned" then
@@ -108,7 +130,12 @@ local function sendSave(
         end
         return { seen = confirmed, committed = false, outcome = "NotOwned" }
     end
-    return { seen = nil, committed = false, outcome = "Failed" }
+    return {
+        seen = nil,
+        committed = false,
+        outcome = "Failed",
+        why = "the write was cancelled on a cached value and wrote nothing",
+    }
 end
 
 return sendSave

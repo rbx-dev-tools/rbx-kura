@@ -2,6 +2,7 @@
 -- host and what they exchange. `KuraTypes.luau` names each of them.
 local LibraryTypes = require("./libraries/LibraryTypes")
 local NamingTypes = require("./core/naming/NamingTypes")
+local ProblemTypes = require("./ProblemTypes")
 local RecordInfoTypes = require("./RecordInfoTypes")
 local ResultTypes = require("./ResultTypes")
 local ServiceTypes = require("./core/services/ServiceTypes")
@@ -211,6 +212,11 @@ export type Host = {
     -- Emits the `debug` event of a step a module takes (a transfer, a transaction phase) about a
     -- session, while the game has `debug` on (X7). Costs nothing while it is off.
     log: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> (),
+    -- Reports a problem the game must notice about the record of `id` (X8), as the core reports
+    -- its own: one `[kura]` line, and `signals.problem` with the store and key of that record.
+    -- `transaction` is the id of the trade, for a trade problem. A problem that concerns several
+    -- records is reported once per record, each on the host of the instance that holds it.
+    problem: (kind: ProblemTypes.ProblemKind, id: Id, detail: string, transaction: string?) -> (),
 }
 
 return nil

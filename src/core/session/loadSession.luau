@@ -6,7 +6,8 @@
 -- who holds the record: the answer would be this server. A load that acquired the record after
 -- its caller gave up, or after the shutdown began, releases it before it answers, and so does one
 -- a plug-in refused (design 11.1): between the acquisition and `loaded`, every plug-in resolves
--- the load with the zones the record held.
+-- the load with the zones the record held. A load that fails for a reason a person must look at
+-- is a `LoadFailed` problem (X8): reported here, or where the record itself was refused.
 --
 -- A quiet load (`KuraTypes.LoadMode`) disturbs nobody: it ends with "Held" when this server
 -- has a session on the record, and never asks another server for it (`acquireRecord`).
@@ -26,6 +27,7 @@ local endSession = require("./endSession")
 local failureVerb = require("../../libraries/failureVerb")
 local mergeSaveKinds = require("./mergeSaveKinds")
 local releaseSession = require("./releaseSession")
+local reportProblem = require("../report/reportProblem")
 local resolvePlugins = require("./resolvePlugins")
 local safeRun = require("../../libraries/safeRun")
 local saveSession = require("./saveSession")
@@ -74,6 +76,11 @@ local function loadSession(
     local stopped: KuraTypes.Reason?, detail: string? = acquireRecord(context, session, cancelled, mode)
     if stopped ~= nil then
         endSession(context, session, stopped, "NotOwned")
+        if stopped == "ReadFailed" or stopped == "Timeout" then
+            -- The refusals of the record itself were reported where they were found.
+            local why = if detail ~= nil then `: {detail}` else ""
+            reportProblem(context, "LoadFailed", id, `the load stopped ({stopped}){why}`, nil, nil)
+        end
         return nil, stopped, detail
     end
 

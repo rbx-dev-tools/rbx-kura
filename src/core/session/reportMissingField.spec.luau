@@ -67,7 +67,10 @@ return function(spec: SpecTypes.Spec)
         expect.equal(#world.warnings, 2, "warned at each refusal")
         expect.equal(#world.failures, 1, "raised once")
         local failure = world.failures[1] or ""
-        expect.truthy(string.find(failure, world.warnings[1] or "?", 1, true) ~= nil, failure)
+        -- The warning is the `LoadFailed` problem's line, which names the store and the key first.
+        local told = string.match(world.warnings[1] or "", "%(MissingField%).*$") or "?"
+        expect.truthy(string.find(world.warnings[1] or "", "LoadFailed spec/u1234567890: ", 1, true) == 1)
+        expect.truthy(string.find(failure, told, 1, true) ~= nil, failure)
     end)
 
     spec.test("a live server warns and raises nothing", function(expect)

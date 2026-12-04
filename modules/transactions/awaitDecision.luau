@@ -1,6 +1,6 @@
 -- Phase 2 of a coordinator (design 11.4, step 2): asks the decision key for `want` and returns
 -- the decision the key holds. Yields. While the store cannot be reached the game is told
--- `unresolved`, the records stay reserved, and the question is asked again later, for as long as
+-- `unresolved`, each record reports the problem once (X8), the records stay reserved, and the question is asked again later, for as long as
 -- this server holds one of them. Nil when it holds none any more: whoever loads them decides.
 --
 -- A coordinator that asked for the commit and never read the answer may ask for the abort later:
@@ -9,6 +9,8 @@ local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local commitRefusal = require("./commitRefusal")
 local decide = require("./decide")
+local reportHolds = require("./reportHolds")
+local undecidedProblem = require("./undecidedProblem")
 
 local function awaitDecision(
     state: TransactionTypes.State,
@@ -30,6 +32,9 @@ local function awaitDecision(
         if not run.reported then
             run.reported = true
             services.report.count("transactions.unresolved", 1)
+            local undecided = undecidedProblem(run.id, answer)
+            local detail = `{undecided.detail}; the records stay reserved, and Kura asks again`
+            reportHolds(run.holds, run.id, undecided.kind, detail)
             run.control.settle("unresolved", { ok = false, reason = "Unresolved" })
         end
         services.tasks.wait(TransactionFormat.UNDECIDED_RETRY_SECONDS)

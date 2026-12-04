@@ -133,6 +133,14 @@ member Kura.PlayersStage.kicks :: {string}
 member Kura.PlayersStage.leave :: (userId: number) -> ()
 member Kura.PlayersStage.port :: ServiceTypes.PlayersPort
 member Kura.PlayersStage.present :: (userId: number) -> boolean
+member Kura.Problem.at :: number
+member Kura.Problem.detail :: string
+member Kura.Problem.id :: Id?
+member Kura.Problem.key :: string?
+member Kura.Problem.kind :: ProblemKind
+member Kura.Problem.server :: string
+member Kura.Problem.store :: string
+member Kura.Problem.transaction :: string?
 member Kura.QuarantineCopy.at :: number
 member Kura.QuarantineCopy.detail :: string
 member Kura.QuarantineCopy.key :: string
@@ -276,7 +284,7 @@ member Kura.Store.saveAsync :: (id: Id) -> SaveOutcome
 member Kura.Store.saveInfo :: (id: Id) -> SaveInfo?
 member Kura.Store.schema :: () -> Schema
 member Kura.Store.sessionOf :: (id: Id) -> Session?
-member Kura.Store.setDebug :: (on: boolean) -> ()
+member Kura.Store.setDebug :: (on: boolean, ids: {Id}?) -> ()
 member Kura.Store.signals :: StoreSignals
 member Kura.Store.slice :: <T>(definition: SliceDefinition<T>) -> Slice<T>
 member Kura.Store.state :: (id: Id) -> (RecordState, LoadPhase?)
@@ -490,6 +498,8 @@ type Kura.PlayerExport :: table
 type Kura.PlayerHandle :: table
 type Kura.PlayersPort :: table
 type Kura.PlayersStage :: table
+type Kura.Problem :: table
+type Kura.ProblemKind :: "SaveFailed" | "SaveUnknown" | "Throttled" | "LoadFailed" | "Corrupt" | "SessionLost" | "ReleaseFailed" | "CollectRefused" | "Unhealthy" | "TradeStuck" | "TradeUnresolved" | "TradeUnreadable"
 type Kura.QuarantineCopy :: table
 type Kura.QuarantineReason :: "Closing" | "ReadFailed"
 type Kura.Reason :: "NotLoaded" | "Releasing" | "Closing" | "Refused" | "NotConfirmed" | "Busy" | "Closed" | "Limited" | "Invalid" | "TooLarge" | "Duplicate" | "SeveralRecords" | "Raised" | "Yielded" | "UnknownOperation" | "PluginFailed" | "NotReserved" | "Cancelled" | "Timeout" | "Corrupt" | "MissingField" | "NewerData" | "MigrationFailed" | "UnknownKeys" | "Erased" | "Unresolved" | "Held" | "Left" | "ReadFailed" | "TooMany" | "SaveFailed" | "SaveUnknown" | "NotOwned" | "SendFailed" | "ReloadFailed" | "SameRecord" | "NoTarget" | "OutboxFull" | "SessionEnded" | "AlreadyDropped" | "NotOnGround" | "Withdrawn" | "TooLate" | "TooOld" | "OnHold" | "NotGranted" | "Aborted"
@@ -617,6 +627,7 @@ member Kura.Host.isHeld :: (session: Session) -> boolean
 member Kura.Host.locate :: (record: string) -> NamingTypes.Name?
 member Kura.Host.log :: (step: ServiceTypes.LogStep, session: Session?, fields: ServiceTypes.LogFields) -> ()
 member Kura.Host.nameStore :: (storeKind: string, subject: NamingTypes.Subject?) -> NamingTypes.Name
+member Kura.Host.problem :: (kind: ProblemTypes.ProblemKind, id: Id, detail: string, transaction: string?) -> ()
 member Kura.Host.recordOf :: (id: Id) -> string
 member Kura.Host.register :: (plugin: Plugin) -> ()
 member Kura.Host.reloading :: (id: Id) -> boolean

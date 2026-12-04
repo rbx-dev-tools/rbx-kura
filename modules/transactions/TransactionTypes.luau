@@ -33,6 +33,10 @@ export type DecisionState = "committed" | "aborted"
 -- build cannot read stays in its record (`readZone`).
 export type Answer = DecisionState | "unreadable" | "mismatched"
 
+-- The problem the records of a transaction with no decision report (X8, `undecidedProblem`): a
+-- table, since the old solver widens a string literal returned among several values.
+export type Undecided = { kind: Kura.ProblemKind, detail: string }
+
 -- The stored shape of a decision key (design 11.4).
 export type Decision = {
     state: DecisionState,

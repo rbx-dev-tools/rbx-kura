@@ -24,6 +24,7 @@ local markMoved = require("./markMoved")
 local moveRefusal = require("../session/moveRefusal")
 local recordName = require("../naming/recordName")
 local refuseForeignChange = require("./refuseForeignChange")
+local reportProblem = require("../report/reportProblem")
 local runWithin = require("./runWithin")
 local sealOrRefuse = require("../session/sealOrRefuse")
 local trySteps = require("./trySteps")
@@ -234,6 +235,9 @@ local function createHost(context: SessionTypes.Context): KuraTypes.Host
             if context.debug then
                 logStep(context, step, if handle ~= nil then sessionBy(handle) else nil, fields)
             end
+        end,
+        problem = function(kind: KuraTypes.ProblemKind, id: KuraTypes.Id, detail: string, transaction: string?)
+            reportProblem(context, kind, id, detail, transaction, nil)
         end,
     }
 end

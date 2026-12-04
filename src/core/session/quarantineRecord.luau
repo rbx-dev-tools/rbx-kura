@@ -7,14 +7,16 @@
 -- stays, and a load tried again, on this server or another, writes nothing more. The record's own
 -- key is never written: the load that refuses it takes no lock and writes nothing (S3), and the
 -- newest corrupt value is always the one the key still holds. Best effort: a copy that fails is
--- warned about and counted, and the load answers `Corrupt` all the same, since nothing touched
--- the key. A key that held nothing (a fresh record a validator refuses) has nothing to copy.
+-- counted, and the load answers `Corrupt` all the same, since nothing touched the key. A key that
+-- held nothing (a fresh record a validator refuses) has nothing to copy. Each refusal is one
+-- `Corrupt` problem (X8), whose detail says what is wrong and where the raw value is.
 local KuraTypes = require("../../KuraTypes")
 local SessionFormat = require("./SessionFormat")
 local SessionTypes = require("./SessionTypes")
 local callWithin = require("../../libraries/callWithin")
 local carryKeyInfo = require("../record/carryKeyInfo")
 local nameQuarantine = require("../naming/nameQuarantine")
+local reportProblem = require("../report/reportProblem")
 local safeCall = require("../../libraries/safeCall")
 local storableBytes = require("../../libraries/storableBytes")
 
@@ -27,10 +29,12 @@ local function quarantineRecord(
     local services = context.services
     services.report.count("records.corrupt", 1)
     local outcome: SessionTypes.QuarantineOutcome = "Empty"
+    -- Why the copy is not in quarantine, when it is not.
+    local missed: string? = nil
     if read.value ~= nil then
         local failure, name = safeCall(nameQuarantine, context.naming, session.id, services.server.isStudio)
         if failure ~= nil or name == nil then
-            services.report.warn(`the quarantine of {session.name.key} has no name: {failure and failure.message}`)
+            missed = `the quarantine has no name: {failure and failure.message}`
             outcome = "Failed"
         else
             local info = read.info
@@ -73,11 +77,17 @@ local function quarantineRecord(
                 services.report.count("records.quarantined", 1)
             elseif outcome == "Failed" then
                 services.report.count("records.quarantineFailed", 1)
-                services.report.warn(`the quarantine copy of {session.name.key} was not written: it stays in its key`)
+                missed = missed or "the quarantine copy was not written: the raw value stays in its key"
             end
         end
     end
-    context.signals.corrupt.fire(session.id, detail, outcome == "Written" or outcome == "Kept")
+    local kept = outcome == "Written" or outcome == "Kept"
+    local copy = if kept
+        then "a copy is in quarantine (readQuarantineAsync)"
+        elseif missed ~= nil then missed
+        else "the key held nothing to copy"
+    reportProblem(context, "Corrupt", session.id, `the load is refused (Corrupt): {detail}; {copy}`, nil, nil)
+    context.signals.corrupt.fire(session.id, detail, kept)
     return outcome
 end
 

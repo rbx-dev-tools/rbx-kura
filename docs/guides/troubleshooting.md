@@ -170,7 +170,15 @@ Receipts, transfers, drops and trades take part in every load and save, so each 
 
 ## 10. The data stores cannot be reached
 
-Players are sent away with your `loadFailed` message after about 90 seconds, and the load answers `Timeout`. **The library prints nothing** for an outage. In Studio with no access to the data stores, the instance uses memory stores instead and warns once (`memory stores in use (...)`): if you see neither that warning nor a load, the cause is [the universe id](studio-and-testing.md#studio-setup), the option `storage = "roblox"`, or an outage. On a live server it is an outage of the data stores. Roblox's own errors, when you call a data store yourself, read:
+Players are sent away with your `loadFailed` message after about 90 seconds, and the load answers `Timeout`. The library prints [problems](recipes.md#see-problems-during-a-playtest), one line each, here for a store named `docs`:
+
+```text
+[kura] Unhealthy docs: the data stores look Degraded from this server: saves may fail or wait
+[kura] Unhealthy docs: the data stores look Outage from this server: saves may fail or wait
+[kura] LoadFailed docs/u1234567890: the load stopped (Timeout)
+```
+
+In Studio with no access to the data stores, the instance uses memory stores instead and warns once (`memory stores in use (...)`): if you see neither that warning nor a load, the cause is [the universe id](studio-and-testing.md#studio-setup), the option `storage = "roblox"`, or an outage. On a live server it is an outage of the data stores. Roblox's own errors, when you call a data store yourself, read:
 
 ```text
 502: API Services rejected request with error. Error code: 7 Reason: Studio access to APIs is not allowed.

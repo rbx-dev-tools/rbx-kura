@@ -15,6 +15,7 @@ local commitRefusal = require("./commitRefusal")
 local finishDecision = require("./finishDecision")
 local isServing = require("./isServing")
 local prepareParticipant = require("./prepareParticipant")
+local reportHolds = require("./reportHolds")
 local resolveInMemory = require("./resolveInMemory")
 local resolveParticipant = require("./resolveParticipant")
 
@@ -91,6 +92,20 @@ local function runTransaction(state: TransactionTypes.State, run: TransactionTyp
             run.control.settle("failed", { ok = false, reason = "Aborted", detail = why })
         else
             services.report.count("transactions.unresolved", 1)
+            -- One problem per record whose write could not say how it ended (X8).
+            local open: { TransactionTypes.Hold } = {}
+            for _, hold in run.holds do
+                if hold.found == nil then
+                    table.insert(open, hold)
+                end
+            end
+            reportHolds(
+                open,
+                run.id,
+                "TradeUnresolved",
+                `the trade was decided {decision}, and this record could not confirm it yet: `
+                    .. "it stays reserved until a save or its next load resolves it"
+            )
             run.control.settle("unresolved", { ok = false, reason = "Unresolved" })
         end
     end

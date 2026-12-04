@@ -259,6 +259,8 @@ export type Context = {
     settings: ControlTypes.Settings,
     -- Whether the `debug` events of the protocol are emitted (X7): the option, then switched live.
     debug: boolean,
+    -- The records `setDebug(true, ids)` traces alone, by id; nil traces every record.
+    debugIds: { [Id]: boolean }?,
     strictUpdates: boolean,
     -- Game code runs through the yield check (A12).
     detectYields: boolean,
@@ -400,6 +402,8 @@ export type Sent = {
     committed: boolean,
     outcome: SaveOutcome,
     throttle: BudgetTypes.ThrottleLevel?,
+    -- Why a save that did not land failed, in words, for the problem it reports (X8).
+    why: string?,
 }
 
 -- What became of the quarantine copy of a record a load refused as `Corrupt` (I4, design 32.4):
