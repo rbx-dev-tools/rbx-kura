@@ -6641,6 +6641,13 @@ fails the load, counts `transactions.loadForeign` and warns. Resolving through a
 the one the transaction was decided in could abort one side of a committed trade. To change a
 group, empty its decision store first (the sweep), or keep the old group until it is empty.
 
+What is not checked: a new decision store for the same group, a game that changes
+`config.storeName` or `config.decisions` and keeps its participant names. Its loads ask the new
+store for the abort, find nothing, and abort what the old store says committed. The rule is on
+the trades page with an example, beside the config it constrains, and in the comments of
+`Config.decisions` and `Config.storeName` (review of 2026-12-04, F5); the spec of that example
+shows the abort, so the page says what the code does.
+
 No field naming the decision store is added to the stored pending state. Considered and left: a
 build before this one carries a pending state through its merge by the fields it knows
 (`readPrepared`), so it would drop such a field from the records of the first instance, and a

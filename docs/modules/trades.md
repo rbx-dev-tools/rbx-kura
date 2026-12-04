@@ -104,6 +104,16 @@ Each trade is decided by one write in a key of its own, outside the records. **T
 
 A game that wants its decisions somewhere else gives a `DecisionStore` of its own, `{ update, remove, read }`, as `config.decisions`: `update(id, transform)` is a compare and set (`UpdateAsync`, where a transform that returns nil writes nothing), `remove(id)` a removal, `read(id)` what the service holds now, never a cached value. Every call yields and may raise. It must be durable for as long as a player may stay away: a MemoryStore is not (its items expire after 45 days at most, and the service promises no durability).
 
+**Never move the decisions while a record may hold a trade in the middle.** Keep `config.storeName` and `config.decisions` as they are from one version of the game to the next:
+
+<!-- example: modules/tradeChanges.decisions -->
+```luau
+-- The decisions of version 2 go where those of version 1 went, always.
+local transactions = Transactions.create(store, { storeName = "TradeDecisions" })
+```
+
+A record whose server stopped mid-trade asks the decision store for the abort at its next load, then does what the store holds. A version that looks in another store finds nothing there, so it aborts, while the old store says the trade committed and the other record applies it: one side of the trade alone. Nothing detects it, because the records name the trade and its participants, not the store. To move the decisions, keep the old store until it is empty, every record of every trade resolved by a load or by `sweepTransactionsAsync`.
+
 ## Updating a game that trades
 
 <!-- example: modules/tradeChanges.steps -->

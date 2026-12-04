@@ -37,6 +37,10 @@ end)
   versions** for as long as a record may hold the step: a record whose server stopped mid-trade
   runs it at its next load, perhaps on a newer version of the game, and fails every load until a
   version runs it ([Trades](modules/trades.md#updating-a-game-that-trades)).
+- The decision store **never changes while a record may hold a pending transaction**: keep
+  `config.storeName` and `config.decisions` from one version to the next. A load asks the store
+  it is given for the abort, and nothing tells it the trade was decided in another one (design
+  36.6) ([Trades](modules/trades.md#where-the-decisions-are-kept)).
 - `transact` never yields. What can be refused with nothing written is refused at once, with the
   reason of the refusal: `NotLoaded`, `NotConfirmed`, `Busy`, `Closing`, what an `allow` hook of the game answers,
   the refusal of an operation (`Refused` with its detail), `Invalid`.

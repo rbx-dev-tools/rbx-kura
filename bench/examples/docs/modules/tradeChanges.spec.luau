@@ -2,6 +2,7 @@ local Kura = require("../../../../src")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
 local Transactions = require("../../../../modules/transactions")
+local asTable = require("../../../../src/libraries/asTable")
 local readRecord = require("../../../../src/core/record/readRecord")
 local tradeChanges = require("./tradeChanges")
 local writeRecord = require("../../../../src/core/record/writeRecord")
@@ -75,5 +76,26 @@ return function(spec: SpecTypes.Spec)
         Transactions.create(store, { storeName = "TradeDecisions" })
         expect.equal(store.loadAsync(BUYER).ok, false, "every load fails until the old name is back")
         expect.equal(world.counts["transactions.stuck"], 1)
+    end)
+
+    spec.test("another decision store is not noticed: the load aborts a committed trade", function(expect)
+        local world = Testing.createMemoryWorld()
+        leftByVersionOne(world)
+        -- The same game, its decisions moved: nothing tells it the trade was decided elsewhere.
+        local store = Kura.createStore({ services = world.server("new-server"), storeName = "mygame" })
+        local bag = store.slice<<Bag>>({ key = "bag", default = { coins = 0, swords = {} } })
+        bag.operation({
+            name = "Bag.buy",
+            run = function(data, deal: { sword: string, price: number }): (Bag?, string?)
+                data.coins -= deal.price
+                data.swords[deal.sword] = true
+                return data, nil
+            end,
+        })
+        Transactions.create(store, { storeName = "OtherDecisions" })
+        expect.truthy(store.loadAsync(BUYER).ok)
+        expect.equal(store.read(BUYER, bag), { coins = 100, swords = {} }, "the buyer never gets the sword")
+        local kept: { [unknown]: unknown } = asTable(world.stored("TradeDecisions", ID)) or {}
+        expect.equal(kept.state, "committed", "while the seller's next load applies the sale")
     end)
 end

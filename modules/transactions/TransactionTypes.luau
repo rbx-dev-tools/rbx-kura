@@ -185,9 +185,12 @@ export type State = {
 export type Config = {
     -- Where the decisions are written. When absent, the built-in store: a data store of the
     -- instance named by the naming function, "<game>.decisions.<env>.v<n>" (design 11.4).
+    -- Never changed while a record may hold a pending transaction: its next load asks this store
+    -- for the abort, and nothing tells it the trade was decided in another (design 36.6).
     decisions: DecisionStore?,
     -- The name of the built-in decision store, chosen by the game and used as is (N3), with the
-    -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`.
+    -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`. Never
+    -- changed while a record may hold a pending transaction, as `decisions`.
     storeName: string?,
     -- How long a coordinator may take to prepare before it asks for the abort, in seconds: from 1
     -- to 300, 20 when absent. Each limit out of its range makes `create` raise.
