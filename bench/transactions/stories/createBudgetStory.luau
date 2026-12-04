@@ -9,6 +9,8 @@
 -- `quiet` leaves the injected faults out (the scenarios named `capacity<records>x<players>`): what
 -- the budget alone allows, for the rule of `docs/guides/recipes.md` ("How many records a server
 -- can hold").
+-- `renewSeconds` is the renewal period of both servers (the default when nil), for the rule at a
+-- longer period.
 --
 -- Measured, as counters of the run (`.max` the largest over the seeds, the others summed):
 --
@@ -40,9 +42,16 @@ local PLAY_SECONDS = 120
 local THROTTLED = "UpdateAsync request was throttled by game server limits or the request queue was full."
 local EXPERIENCE = "UpdateAsync request was throttled by experience limits."
 
-local function createBudgetStory(records: number, players: number, quiet: boolean?): TradeTypes.Scenario
+local function createBudgetStory(
+    records: number,
+    players: number,
+    quiet: boolean?,
+    renewSeconds: number?
+): TradeTypes.Scenario
+    local nodeOptions: TradeTypes.NodeOptions = { budget = true, renewSeconds = renewSeconds }
+    local period = if renewSeconds then `r{renewSeconds}` else ""
     return {
-        name = if quiet then `capacity{records}x{players}` else `shutdownBudget{records}x{players}`,
+        name = if quiet then `capacity{records}x{players}{period}` else `shutdownBudget{records}x{players}{period}`,
         summary = `A server holds {records} region records and {players} players under the budget of `
             .. "Roblox, with writes throttled; value moves and progress go on, then BindToClose "
             .. "cannot release everything; the next server takes every region.",
@@ -51,7 +60,7 @@ local function createBudgetStory(records: number, players: number, quiet: boolea
         run = function(stage)
             local random = stage.random
             local world = stage.world
-            local a = stage.node("A", { budget = true })
+            local a = stage.node("A", nodeOptions)
             local counters = a.base.core.counters
             local regions: { string } = {}
             for index = 1, records do
@@ -228,7 +237,7 @@ local function createBudgetStory(records: number, players: number, quiet: boolea
             end
 
             -- The next server takes every region, and the players follow.
-            local b = stage.node("B", { budget = true })
+            local b = stage.node("B", nodeOptions)
             for _, userId in users do
                 b.server.playerJoined(userId)
                 stage.join(b, userId)

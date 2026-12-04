@@ -148,6 +148,13 @@ What changes for a game that uses the library. The requirements have their own c
 
 ### Changed
 
+- **`renewSeconds` accepts 10 to 60**, where it accepted 10 to 30: a store of records that are
+  cheap to lose, such as the regions of a world whose value moves only through transactions, can
+  save once a minute (`createStore({ storeName = "regions", renewSeconds = 60 })`). At 60 s a
+  record writes once a minute, a crash loses up to a minute, and a record a crashed server held
+  waits about 190 s before another server takes it (its lease is 180 s). A taker now reads a
+  stored lease up to 180 s. A store of players keeps 10
+  ([options](docs/reference/options.md#renewseconds)).
 - **A Roblox value in a slice says what to write instead.** A slice with no serializer that gets a
   `Vector3`, a `CFrame`, any other datatype or an Instance is refused (`Invalid`, or the error of
   its declaration) with `slice "spawn": a Vector3 at position cannot be stored. Keep numbers ({ x =

@@ -14,13 +14,16 @@ local adapterFactories: { [string]: () -> AdapterTypes.Adapter } = {
     ["kura-unfrozen"] = function(): AdapterTypes.Adapter
         return createKuraAdapter(false, nil)
     end,
-    -- The core with a renewal period of 20 s and of 30 s, the longest the option accepts: the
+    -- The core with a renewal period of 20 s, 30 s and 60 s, the longest the option accepts: the
     -- lease and renewal scenarios measure the range of `renewSeconds` (docs/bench.md).
     ["kura-renew20"] = function(): AdapterTypes.Adapter
         return createKuraAdapter(nil, 20)
     end,
     ["kura-renew30"] = function(): AdapterTypes.Adapter
         return createKuraAdapter(nil, 30)
+    end,
+    ["kura-renew60"] = function(): AdapterTypes.Adapter
+        return createKuraAdapter(nil, 60)
     end,
     -- ProfileStore 1.0.3 as patched by Scribe, with the library's own settings.
     profilestore = function(): AdapterTypes.Adapter

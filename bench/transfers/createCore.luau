@@ -27,7 +27,9 @@ local function createCore(
     -- numbers their session ids.
     writes: ServiceTypes.WriteWindow?,
     -- True for an instance that reads its request budget (`TransferTypes.NodeOptions`).
-    budget: boolean?
+    budget: boolean?,
+    -- The renewal period of the instance (option `renewSeconds`), the default when nil.
+    renewSeconds: number?
 ): (TransferTypes.Core, KuraTypes.Store)
     local counters: { [string]: number } = {}
     local warnings: { string } = {}
@@ -41,6 +43,7 @@ local function createCore(
         storeName = storeName or TransferFormat.GAME,
         freezeValues = true,
         strictUpdates = true,
+        renewSeconds = renewSeconds,
     })
     local host = hostOf(store)
     local slices: { [string]: KuraTypes.Slice<unknown> } = {}

@@ -44,6 +44,8 @@ export type NodeOptions = {
     -- True for a server that sells a product acting on a world (`worldPurchase`): the receipts
     -- module on the players' instance, vouchers there and boosts on the worlds (`ShopTypes`).
     shop: boolean?,
+    -- The renewal period of its instances (option `renewSeconds`), the default when nil.
+    renewSeconds: number?,
 }
 
 -- An instance of a server beside the players': the worlds of a server made with `split`, or the

@@ -4,7 +4,7 @@
 --   lune run transactions -- replay <scenario> <seed> [--library ours|naive]
 --   lune run transactions -- sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]
 --   lune run transactions -- cost
---   lune run transactions -- capacity [--seeds <count>]
+--   lune run transactions -- capacity [--seeds <count>] [--renew <seconds>]
 --
 -- `replay` runs one scenario for one seed and prints the violations and the counts. `sweep` runs
 -- the seeds of every scenario, or of the one given (20 by default, from seed 1), prints the
@@ -12,7 +12,8 @@
 -- with `naive` it exits with 1 when a scenario did NOT catch the naive transaction.
 -- `cost` prints the writes of one trade by number of instances and of items (design 36.9).
 -- `capacity` runs the short shutdown with no injected fault over a grid of records and players
--- (3 seeds each by default) and writes the table to `bench-out/capacity.md`.
+-- (3 seeds each by default) and writes the table to `bench-out/capacity.md`, or
+-- `capacity-renew<seconds>.md` with `--renew`, the renewal period of the servers.
 --
 -- The servers run on the core of the library, as the transfer scenarios do.
 local TradeTypes = require("../bench/transactions/TradeTypes")
@@ -133,12 +134,14 @@ elseif command == "replay" then
     end
 elseif command == "capacity" then
     local seeds = tonumber(options.seeds or "3") or 3
+    local renew = if options.renew ~= nil then tonumber(options.renew) else nil
     local text = measureCapacity(seeds, function(line: string)
         stdio.write(line .. "\n")
-    end)
+    end, renew)
+    local file = if renew ~= nil then `{OUT}/capacity-renew{renew}.md` else `{OUT}/capacity.md`
     fs.writeDir(OUT)
-    fs.writeFile(`{OUT}/capacity.md`, text)
-    stdio.write(`\n{text}\nwritten to {OUT}/capacity.md\n`)
+    fs.writeFile(file, text)
+    stdio.write(`\n{text}\nwritten to {file}\n`)
     process.exit(0)
 elseif command == "sweep" then
     local seeds = tonumber(options.seeds or "20") or 20

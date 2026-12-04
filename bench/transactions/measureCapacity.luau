@@ -10,23 +10,31 @@
 --                asked: the renewals did not keep up with the budget
 --   next wait    the longest the next server waited for a record
 --   violations   any breach of the checks of a transaction run (must be 0)
+--
+-- `renewSeconds` is the renewal period of the servers, the default when nil; over 30 s the grid
+-- goes to more records (`CAPACITY_RECORDS_LONG`).
 local TradeFormat = require("./TradeFormat")
 local checkTrades = require("./checkTrades")
 local createBudgetStory = require("./stories/createBudgetStory")
 local runTradeScenario = require("./runTradeScenario")
 
-local function measureCapacity(seeds: number, progress: (line: string) -> ()): string
+local function measureCapacity(seeds: number, progress: (line: string) -> (), renewSeconds: number?): string
+    local grid: { number } = if renewSeconds ~= nil and renewSeconds > 30
+        then TradeFormat.CAPACITY_RECORDS_LONG
+        else TradeFormat.CAPACITY_RECORDS
+    local period = if renewSeconds ~= nil then `, a renewal period of {renewSeconds} s` else ""
     local lines: { string } = {
-        `Seeds 1 to {seeds} of each pair, no injected fault.`,
+        `Seeds 1 to {seeds} of each pair, no injected fault{period}.`,
         "",
         "| Players | Records | Released | Value left | Refused (NotConfirmed) | Next wait, longest | Violations |",
         "|---|---|---|---|---|---|---|",
     }
     for _, players in TradeFormat.CAPACITY_PLAYERS do
-        for _, records in TradeFormat.CAPACITY_RECORDS do
+        for _, records in grid do
             local held, released, valueLeft, refused, moves, longest, violations = 0, 0, 0, 0, 0, 0, 0
             for seed = 1, seeds do
-                local report = checkTrades(runTradeScenario(createBudgetStory(records, players, true), "ours", seed))
+                local report =
+                    checkTrades(runTradeScenario(createBudgetStory(records, players, true, renewSeconds), "ours", seed))
                 local counters = report.counters
                 held += counters["shutdown.records"] or 0
                 released += counters["shutdown.released"] or 0

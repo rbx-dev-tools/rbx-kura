@@ -33,7 +33,7 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("every period of the allowed range keeps the order of the lease", function(expect)
-        for _, period in { SessionFormat.RENEW_PERIOD_MIN_SECONDS, 20, SessionFormat.RENEW_PERIOD_MAX_SECONDS } do
+        for _, period in { SessionFormat.RENEW_PERIOD_MIN_SECONDS, 20, 30, SessionFormat.RENEW_PERIOD_MAX_SECONDS } do
             local times = sessionTimes(period)
             local movesClose = times.lease - SessionFormat.MOVE_MARGIN_SECONDS
             expect.truthy(times.renew * 2 < movesClose, `two failed renewals fit in the lease at {period} s`)

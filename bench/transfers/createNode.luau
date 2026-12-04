@@ -16,7 +16,8 @@ local function createNode(
     options: TransferTypes.NodeOptions?
 ): TransferTypes.Node
     local server = world.addServer(name)
-    local core, store = createCore(server, world, nil, nil, options and options.budget)
+    local core, store =
+        createCore(server, world, nil, nil, options and options.budget, options and options.renewSeconds)
     local inbox = createInbox(store, options and options.limits)
     local drops = createDrops(store, inbox, { maxItems = options and options.maxItems })
     local orders = createOrders(store, options and options.orders)
