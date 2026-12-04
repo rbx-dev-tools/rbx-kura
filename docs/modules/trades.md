@@ -267,7 +267,7 @@ end
 
 ## The calls
 
-`Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `storeName` (the name of the built-in store, `<storeName>.decisions`), `channel` (`"trades"`), `abortSeconds` (20), `outcomesKept` (20) and `maxParticipants` (4) have defaults. `instances` lists the other stores of the same server a trade may include (a store of worlds, of chests, any number): one module, one decision store (the first store's), each step routed to the store that declares its operation ([players and worlds](../transactions.md#players-and-worlds)).
+`Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `storeName` (the name of the built-in store, `<storeName>.decisions`), `abortSeconds` (20, from 1 to 300 seconds), `outcomesKept` (20, a whole number from 1 to 100) and `maxParticipants` (4, a whole number from 1 to 32) have defaults; a limit out of its range makes `create` raise with what it takes. `instances` lists the other stores of the same server a trade may include (a store of worlds, of chests, any number): one module, one decision store (the first store's), each step routed to the store that declares its operation ([players and worlds](../transactions.md#players-and-worlds)).
 
 | Call | Yields | What it does |
 |---|---|---|

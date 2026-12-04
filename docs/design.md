@@ -570,7 +570,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | | `OUTBOX_MAX_ENTRIES` | 20 | A sender with this many undelivered transfers is refused at once. |
 | | `DELIVERY_RETRY_SECONDS` | 2 to 60, doubling | |
 | `TransactionFormat` | `TX_MAX_PARTICIPANTS` | 4 | |
-| | `TX_OUTCOMES_KEPT` | 20 | Outcomes of resolved transactions a record remembers (11.4). Far more than can be in doubt at once, since a record has one transaction at a time. |
+| | `TX_OUTCOMES_KEPT` | 20 | Outcomes of resolved transactions a record remembers (11.4). Far more than can be in doubt at once, since a record has one transaction at a time. A game sets 1 to 100 (`outcomesKept`, checked at `create` with the other limits of the module): at 0 the write that records an outcome would drop it, and the record would stay `Busy`. |
 | | `TX_ABORT_SECONDS` | 15 | An undecided transaction this old is aborted by its coordinator (T6). |
 | | `TX_SWEEP_SECONDS` | 86400 | Age at which the sweeper looks at a marker. |
 | `SwitchFormat` | `SWITCH_POLL_SECONDS` | 30 | The delay before a switch takes effect is at most this plus a round trip (X1). |

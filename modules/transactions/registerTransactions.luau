@@ -24,6 +24,7 @@ local createDecisionStore = require("./createDecisionStore")
 local mergeTransaction = require("./mergeTransaction")
 local outcomeOf = require("./outcomeOf")
 local reserves = require("./reserves")
+local resolveLimits = require("./resolveLimits")
 local resolveLoad = require("./resolveLoad")
 local settleSave = require("./settleSave")
 local startTransaction = require("./startTransaction")
@@ -34,6 +35,8 @@ local function registerTransactions(
     others: { Kura.Host }?
 ): (TransactionTypes.Transactions, TransactionTypes.State)
     local given: TransactionTypes.Config = config or {}
+    -- Checked before anything is registered: a refused config leaves the instance as it was.
+    local limits = resolveLimits(given)
     -- The group (design 36.2): the first instance, then the others in the order given. The
     -- records of the first are named as participants by their record names, those of any other
     -- by "<storeName>:<record>", so two of them may not share a store name.
@@ -128,11 +131,7 @@ local function registerTransactions(
         decisions = decisions,
         decisionStore = decisionStore,
         raise = host.services.report.fail,
-        limits = {
-            abortSeconds = given.abortSeconds or TransactionFormat.ABORT_SECONDS,
-            outcomesKept = given.outcomesKept or TransactionFormat.OUTCOMES_KEPT,
-            maxParticipants = given.maxParticipants or TransactionFormat.MAX_PARTICIPANTS,
-        },
+        limits = limits,
         holds = {},
         active = 0,
     }

@@ -160,6 +160,10 @@ export type Limits = {
     maxParticipants: number,
 }
 
+-- The values a limit of the config takes (`resolveLimits`): from `low` to `high`, both included,
+-- and only whole numbers when `whole`.
+export type LimitRange = { low: number, high: number, whole: boolean }
+
 export type State = {
     -- The host of the first instance: its services, its clock, its decision store.
     host: Kura.Host,
@@ -185,8 +189,13 @@ export type Config = {
     -- The name of the built-in decision store, chosen by the game and used as is (N3), with the
     -- characters of `storeName`. Absent: `<storeName>.decisions`. Unused with `decisions`.
     storeName: string?,
+    -- How long a coordinator may take to prepare before it asks for the abort, in seconds: from 1
+    -- to 300, 20 when absent. Each limit out of its range makes `create` raise.
     abortSeconds: number?,
+    -- How many outcomes of resolved transactions a record remembers: a whole number from 1 to 100,
+    -- 20 when absent.
     outcomesKept: number?,
+    -- The most records one transaction may change: a whole number from 1 to 32, 4 when absent.
     maxParticipants: number?,
     -- The other instances of this server a trade may take participants from (design 36): a store
     -- of worlds, of chests, of anything. One module over all of them, with one decision store,
