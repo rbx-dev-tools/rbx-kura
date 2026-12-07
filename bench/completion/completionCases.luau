@@ -590,7 +590,7 @@ local cases: { CompletionTypes.Fixture } = {
             {
                 marker = "transactions",
                 what = "the calls of the transactions module",
-                expect = { items = { "busy", "outcomeAsync", "step", "transact" }, exact = true },
+                expect = { items = { "busy", "listAsync", "outcomeAsync", "step", "transact" }, exact = true },
             },
             {
                 marker = "step.wrong",

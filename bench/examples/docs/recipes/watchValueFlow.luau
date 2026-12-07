@@ -2,11 +2,19 @@
 -- of AnalyticsService, an alarm on what one player gains in an hour, and the look at a suspect.
 -- The Roblox globals come in one table, `any` for `game` and `task`: the standard platform the
 -- analysis runs on knows no Roblox type. `now` stands for `os.time`, which the spec moves.
+-- `transactions` is the trades module of the game, created on `store`.
 local Kura = require("../../../../src")
+local Transactions = require("../../../../modules/transactions")
 
 type Globals = { game: any, task: any, Enum: RobloxEnums, warn: (text: string) -> () }
 
-return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, globals: Globals, now: () -> number)
+return function(
+    store: Kura.Store,
+    coins: Kura.Slice<{ balance: number }>,
+    globals: Globals,
+    now: () -> number,
+    transactions: Transactions.Transactions
+)
     local game, task, Enum, warn = globals.game, globals.task, globals.Enum, globals.warn
     --- page
     --- piece flow
@@ -186,15 +194,27 @@ return function(store: Kura.Store, coins: Kura.Slice<{ balance: number }>, globa
     end)
     --- end piece
     --- piece check
-    -- The suspect named by an alarm: their coins now, from one read of their key, nothing written,
-    -- wherever they play.
-    local function checkSuspect(userId: number): { balance: number, heldElsewhere: boolean }?
+    type Suspect = { balance: number, heldElsewhere: boolean, trades: { string } }
+    -- The suspect named by an alarm: their coins now and their last trades, from reads of their
+    -- key, nothing written, wherever they play.
+    local function checkSuspect(userId: number): Suspect?
         local view = store.viewAsync(userId)
         if not view.ok or not view.value.exists then
             return nil
         end
         local data = view.value.read(coins)
-        return if data ~= nil then { balance = data.balance, heldElsewhere = view.value.held } else nil
+        if data == nil then
+            return nil
+        end
+        -- The trades the record remembers, the oldest first: "<trade id> applied" or "aborted".
+        local trades: { string } = {}
+        local listed = transactions.listAsync(userId)
+        if listed.ok then
+            for _, trade in listed.value.resolved do
+                table.insert(trades, `{trade.id} {trade.outcome}`)
+            end
+        end
+        return { balance = data.balance, heldElsewhere = view.value.held, trades = trades }
     end
     --- end piece
     --- end

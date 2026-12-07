@@ -16,6 +16,13 @@ What changes for a game that uses the library. The requirements have their own c
   of a valuable sent to the economy events of `AnalyticsService` (sources and sinks per currency),
   an alarm on what one player gains in an hour, and the look at a suspect, with no scan of the
   records.
+- **`transactions.listAsync(id)`**: what the key of a record holds of its trades, read fresh,
+  never the cache: the outcomes it remembers (`outcomesKept`), the oldest first, and the trade in
+  the middle with its steps. Nothing new is stored. New types `Transactions.TradesView`,
+  `Transactions.PastTrade` and `Transactions.Prepared`
+  ([A record's trades](docs/modules/trades.md#a-records-trades)). The recipe
+  [Watch the flow of value](docs/guides/recipes.md#watch-the-flow-of-value) lists the suspect's
+  last trades with it.
 
 ## 1.1.0 (2026-12-04)
 

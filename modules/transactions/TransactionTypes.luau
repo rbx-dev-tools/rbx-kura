@@ -66,6 +66,27 @@ export type Prepared = {
 
 export type Recorded = { outcome: Outcome, n: number }
 
+-- One outcome a record keeps, for a tool (`listAsync`): all the key holds of a resolved trade.
+export type PastTrade = {
+    -- The trade's id: the `id` of the `Pending` that `transact` answered.
+    id: string,
+    outcome: Outcome,
+    -- Its rank among the outcomes the record ever recorded, from 1: the higher, the more recent.
+    n: number,
+}
+
+-- What the key of a record holds of its trades, for a tool (`listAsync`).
+export type TradesView = {
+    -- The outcomes the record keeps (`outcomesKept`, the most recent), the oldest first.
+    resolved: { PastTrade },
+    -- How many outcomes the record ever recorded, those no longer kept included.
+    count: number,
+    -- The trade in the middle, waiting for its decision: its id, participants and steps.
+    pending: Prepared?,
+    -- A pending trade this build cannot read (another build stored it), as the key holds it.
+    foreign: unknown?,
+}
+
 -- The zone `tx` of a record, as a write of its owner stores it.
 export type Zone = {
     -- The pending transaction of the record: its future state, or the stored value this build
@@ -227,6 +248,9 @@ export type Transactions = {
     -- What the records of a transaction hold about it, read fresh. Yields. For a transaction that
     -- settled as `unresolved`.
     outcomeAsync: (id: string, ids: { Kura.Id }) -> Outcome?,
+    -- What the key of the record of `id` holds of its trades, read fresh, never the cache: the
+    -- outcomes it keeps and the trade in the middle. In the first instance of the group. Yields.
+    listAsync: (id: Kura.Id) -> Kura.Result<TradesView>,
     -- Whether a transaction reserves a slice of a held record now.
     busy: (id: Kura.Id, slice: string?) -> boolean,
 }

@@ -21,6 +21,7 @@ local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local createDecisionStore = require("./createDecisionStore")
+local listTrades = require("./listTrades")
 local mergeTransaction = require("./mergeTransaction")
 local outcomeOf = require("./outcomeOf")
 local reserves = require("./reserves")
@@ -156,6 +157,17 @@ local function registerTransactions(
         end,
         outcomeAsync = function(id: string, ids: { Kura.Id }): TransactionTypes.Outcome?
             return outcomeOf(state, id, ids)
+        end,
+        listAsync = function(id: Kura.Id): Kura.Result<TransactionTypes.TradesView>
+            local badTarget = host.checkTarget(id)
+            if badTarget ~= nil then
+                return { ok = false, reason = "Invalid", detail = badTarget }
+            end
+            local where = host.locate(host.recordOf(id))
+            if where == nil then
+                return { ok = false, reason = "Invalid", detail = "the id names no record" }
+            end
+            return listTrades(host.services, where)
         end,
         busy = function(id: Kura.Id, slice: string?): boolean
             for _, member in members do

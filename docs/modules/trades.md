@@ -304,6 +304,33 @@ end
 - `transactions.busy(userId)` greys the button while an earlier trade still reserves the player's coins or swords: usually a fraction of a second.
 - The window lives in the memory of the server, the trade in the records. A server that crashes during the trade loses the window, never half a trade: the next load of each record finishes it.
 
+## A record's trades
+
+<!-- example: modules/tradeList -->
+```luau
+-- A player's last trades, from one read of their key, wherever they play.
+local lines: { string } = {}
+local listed = transactions.listAsync(userId)
+if listed.ok then
+    for _, trade in listed.value.resolved do -- the oldest first
+        table.insert(lines, `{trade.id} {trade.outcome}`) -- "a.1 applied"
+    end
+    local open = listed.value.pending -- a trade waiting for its decision
+    if open ~= nil then
+        table.insert(lines, `{open.id} waiting, {#open.steps} step(s) here`)
+    end
+end
+```
+
+For support, or a tool that looks at a player an [alarm](../guides/recipes.md#watch-the-flow-of-value) names. `transactions.listAsync(id)` reads the key itself, never the cache: it works for a player on another server or on none, yields, and writes nothing. It answers what `meta.tx` holds, nothing more:
+
+- `resolved`: the trades the record remembers (the last 20, `outcomesKept`), the oldest first, each `{ id, outcome, n }`: the trade's id (`trade.id`), `"applied"` or `"aborted"`, and its rank among every trade the record resolved.
+- `count`: how many trades the record ever resolved, those it no longer remembers included.
+- `pending`: the trade in the middle, if one is: its `id`, its `participants` (record names), this record's `steps` (operation and arguments), the `slices` they reserve, and `by` and `at`, the server that prepared it and its clock then.
+- `foreign`: a trade in the middle that another build stored and this one cannot read, as the key holds it.
+
+A record keeps neither the time nor the other side of a resolved trade: the other record lists the same id. A trade refused at once wrote nothing, and is not listed. A read that fails answers `ReadFailed`, a key that holds no record `Corrupt` or `NewerData`, an id that names none `Invalid`. With `instances`, it reads the store given to `create`.
+
 ## The calls
 
 `Transactions.create(store, config?)` registers the module, **before any player is loaded**. Every member of `config` is optional: `decisions` (the built-in store), `storeName` (the name of the built-in store, `<storeName>.decisions`), `abortSeconds` (20, from 1 to 300 seconds), `outcomesKept` (20, a whole number from 1 to 100) and `maxParticipants` (4, a whole number from 1 to 32) have defaults; a limit out of its range makes `create` raise with what it takes. `instances` lists the other stores of the same server a trade may include (a store of worlds, of chests, any number): one module, one decision store (the first store's), each step routed to the store that declares its operation ([players and worlds](../transactions.md#players-and-worlds)).
@@ -314,6 +341,7 @@ end
 | `transact(steps)` | no | All the steps or none. Answers a `Pending`. |
 | `outcomeAsync(id, ids)` | yes | For a trade that settled as `"unresolved"`: `"applied"`, `"aborted"`, or `nil` while no record says. `id` is the pending's `id`, `ids` the participants. |
 | `busy(id, slice?)` | no | Whether a trade reserves a slice of a held record now. |
+| `listAsync(id)` | yes | What the key of a record holds of its trades, read fresh: the outcomes it remembers and the trade in the middle ([a record's trades](#a-records-trades)). |
 
 What can be refused with nothing written is refused at once, with status `"failed"`: a record that is not held (`NotLoaded`), one whose value cannot move (`NotConfirmed`), one already in a trade (`Busy`), a closed feature (`Closed`, from your `allow` hook), no participant or too many (`Invalid`), a step two stores both declare and hold (`Invalid`, `Ambiguous`), an operation no store declares (`UnknownOperation`), an operation that refuses its step (`Refused`). A trade that fails later is `"failed"` with `Aborted`.
 

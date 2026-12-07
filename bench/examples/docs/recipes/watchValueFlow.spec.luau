@@ -2,6 +2,7 @@ local Kura = require("../../../../src")
 local Receipts = require("../../../../modules/receipts")
 local SpecTypes = require("../../../spec/SpecTypes")
 local Testing = require("../../../../src/testing")
+local Transactions = require("../../../../modules/transactions")
 local declareCoins = require("./coins")
 local giftToFriend = require("./giftToFriend")
 local watchValueFlow = require("./watchValueFlow")
@@ -111,7 +112,7 @@ return function(spec: SpecTypes.Spec)
         local roblox, closing = fakeRoblox(services, calls, {}, {})
         watchValueFlow(store, shared.coins, roblox, function(): number
             return os.time()
-        end)
+        end, Transactions.create(store))
         assert(store.loadAsync(ALICE).ok, "loaded")
 
         store.apply(ALICE, shared.earn, 10)
@@ -179,7 +180,7 @@ return function(spec: SpecTypes.Spec)
         local roblox = fakeRoblox(services, calls, {}, {})
         watchValueFlow(store, shared.coins, roblox, function(): number
             return os.time()
-        end)
+        end, Transactions.create(store))
         assert(store.loadAsync(ALICE).ok and store.loadAsync(BOB).ok, "loaded")
         store.apply(ALICE, shared.earn, 80)
         give(ALICE, BOB, 50, function() end)
@@ -204,7 +205,7 @@ return function(spec: SpecTypes.Spec)
         local roblox = fakeRoblox(services, calls, {}, {})
         watchValueFlow(store, shared.coins, roblox, function(): number
             return os.time()
-        end)
+        end, Transactions.create(store))
         assert(store.loadAsync(GONE).ok, "loaded")
         store.apply(GONE, shared.earn, 10)
         world.advance(10)
@@ -223,7 +224,7 @@ return function(spec: SpecTypes.Spec)
         local time = 120
         watchValueFlow(store, shared.coins, roblox, function(): number
             return time
-        end)
+        end, Transactions.create(store))
         assert(store.loadAsync(ALICE).ok and store.loadAsync(BOB).ok, "loaded")
 
         store.apply(ALICE, shared.earn, 30000)
@@ -261,7 +262,7 @@ return function(spec: SpecTypes.Spec)
         local roblox = fakeRoblox(services, {}, {}, warnings)
         watchValueFlow(store, shared.coins, roblox, function(): number
             return os.time()
-        end)
+        end, Transactions.create(store))
         assert(store.loadAsync(ALICE).ok and store.loadAsync(BOB).ok, "loaded")
         store.apply(ALICE, shared.earn, 60000)
         give(ALICE, BOB, 55000, function() end)
@@ -291,7 +292,7 @@ return function(spec: SpecTypes.Spec)
         local roblox = fakeRoblox(services, {}, posts, warnings)
         watchValueFlow(store, shared.coins, roblox, function(): number
             return os.time()
-        end)
+        end, Transactions.create(store))
         for player = ALICE, ALICE + 11 do
             assert(store.loadAsync(player).ok, "loaded")
             store.apply(player, shared.earn, 60000)
@@ -302,17 +303,35 @@ return function(spec: SpecTypes.Spec)
         expect.equal(world.failures, {})
     end)
 
-    spec.test("a suspect is read wherever they are, with nothing written", function(expect)
+    spec.test("a suspect is read wherever they are, with their trades, nothing written", function(expect)
         local world = Testing.createMemoryWorld()
         local services = world.server("a")
         local store = Kura.createStore({ services = services, storeName = "docs" })
         local shared = declareCoins(store)
+        local transactions = Transactions.create(store)
         local recipe = watchValueFlow(store, shared.coins, fakeRoblox(services, {}, {}, {}), function(): number
             return os.time()
-        end)
-        assert(store.loadAsync(ALICE).ok, "loaded")
+        end, transactions)
+        assert(store.loadAsync(ALICE).ok and store.loadAsync(GONE).ok, "loaded")
         store.apply(ALICE, shared.earn, 70)
-        expect.equal(recipe.checkSuspect(ALICE), { balance = 70, heldElsewhere = false })
+        expect.equal(recipe.checkSuspect(ALICE), { balance = 70, heldElsewhere = false, trades = {} })
+
+        -- Alice pays 20 coins to another player in a trade; a second trade asks more than she has.
+        local paid = transactions.transact({
+            transactions.step(ALICE, shared.spend, 20),
+            transactions.step(GONE, shared.earn, 20),
+        })
+        world.advance(5)
+        expect.equal(paid.result(), { ok = true })
+        local refused = transactions.transact({
+            transactions.step(ALICE, shared.spend, 500),
+            transactions.step(GONE, shared.earn, 500),
+        })
+        expect.equal(refused.status(), "failed", "refused with nothing written: no outcome to keep")
+        expect.equal(
+            recipe.checkSuspect(ALICE),
+            { balance = 50, heldElsewhere = false, trades = { `{paid.id} applied` } }
+        )
 
         -- Another server holds Bob: this one reads what it last saved.
         local other = Kura.createStore({ services = world.server("b"), storeName = "docs" })
@@ -320,8 +339,8 @@ return function(spec: SpecTypes.Spec)
         assert(other.loadAsync(BOB).ok, "loaded")
         other.apply(BOB, otherCoins.earn, 40)
         assert(other.saveAsync(BOB) == "Saved", "saved")
-        expect.equal(recipe.checkSuspect(BOB), { balance = 40, heldElsewhere = true })
-        expect.equal(recipe.checkSuspect(GONE), nil, "no record")
+        expect.equal(recipe.checkSuspect(BOB), { balance = 40, heldElsewhere = true, trades = {} })
+        expect.equal(recipe.checkSuspect(1234567899), nil, "no record")
         expect.equal(world.failures, {})
     end)
 end
