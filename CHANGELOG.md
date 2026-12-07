@@ -12,6 +12,10 @@ What changes for a game that uses the library. The requirements have their own c
   that change a record safely.
 - The recipe [Reward another player, online or not](docs/guides/recipes.md#reward-another-player-online-or-not):
   a referral credit placed as an order, once, wherever the referrer is.
+- The recipe [Watch the flow of value](docs/guides/recipes.md#watch-the-flow-of-value): each change
+  of a valuable sent to the economy events of `AnalyticsService` (sources and sinks per currency),
+  an alarm on what one player gains in an hour, and the look at a suspect, with no scan of the
+  records.
 
 ## 1.1.0 (2026-12-04)
 

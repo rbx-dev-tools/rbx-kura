@@ -25,7 +25,13 @@ declare extern type EnumReceiptType with end
 declare extern type EnumReceiptTypeList with
     DeveloperProduct: EnumReceiptType
 end
+declare extern type EnumAnalyticsEconomyFlowType with end
+declare extern type EnumAnalyticsEconomyFlowTypeList with
+    Source: EnumAnalyticsEconomyFlowType
+    Sink: EnumAnalyticsEconomyFlowType
+end
 declare extern type RobloxEnums with
+    AnalyticsEconomyFlowType: EnumAnalyticsEconomyFlowTypeList
     ProductPurchaseDecision: EnumProductPurchaseDecisionList
     ReceiptDecision: EnumReceiptDecisionList
     ReceiptType: EnumReceiptTypeList
