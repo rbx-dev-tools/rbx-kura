@@ -44,7 +44,8 @@ CONSTANTS
 
 ASSUME /\ InMemory /\ Cardinality(Txs) = 1
        /\ Leavers \subseteq Keys /\ Asks \in BOOLEAN
-       /\ RelBug \in {"none", "TakesAskedAbort", "ReadsWithoutAsking", "StepsWithoutOutcome"}
+       /\ RelBug \in {"none", "TakesAskedAbort", "ReadsWithoutAsking", "StepsWithoutOutcome",
+                      "RecordsNothing"}
 
 VARIABLES
     rel,      \* per key: none, asked, sent (a try on its way), done (released)
@@ -70,6 +71,31 @@ InitR ==
 \* The slices of k are reserved in the memory of its session: the
 \* transaction began, and that memory does not hold its decision yet.
 Reserved(k) == own[k] /\ cs[TheTx] # "idle" /\ inMem[k][TheTx] = "none"
+
+\* What an owned write of k does with the decision d its memory holds, as
+\* mergeTransaction does: it resolves the pending state, and where the key
+\* holds neither that state nor an outcome (the prepare never landed) it
+\* records the outcome all the same, with the data of memory.  KeyResolve of
+\* Transfer.tla records nothing there: the coordinator of the models of
+\* Transfer.tla only meets such a key under its own abort, while a session
+\* that asks the decision key for the abort meets it before the coordinator
+\* decided (broken/TransferRelease_RecordsNothing).
+OwnedResolve(t, k, d, add) ==
+    IF pend[k] = t \/ outcome[k][t] # "none" \/ RelBug = "RecordsNothing"
+    THEN KeyResolve(t, k, d, add)
+    ELSE /\ outcome' = [outcome EXCEPT ![k][t] = IF d = "commit" THEN "applied" ELSE "aborted"]
+         /\ bal' = IF d = "commit" /\ add THEN [bal EXCEPT ![k] = bal[k] + Delta(k)] ELSE bal
+         /\ applies' = IF d = "commit" /\ add
+                       THEN [applies EXCEPT ![t][k] = applies[t][k] + 1] ELSE applies
+         /\ UNCHANGED <<pend, fut>>
+
+\* OwnerSave of Transfer.tla with OwnedResolve.  A releasing session sends
+\* no save of its own: its tries are the release.
+OwnerSaveR(t, k, ok) ==
+    /\ InMemory /\ own[k] /\ inMem[k][t] # "none" /\ rel[k] = "none"
+    /\ OwnedResolve(t, k, inMem[k][t], applies[t][k] = 0)
+    /\ Told(t, k, inMem[k][t], ok)
+    /\ UNCHANGED <<giftVars, cs, want, belief, prepOk, mark, ackd, net, memVars>>
 
 ----------------------------------------------------------------------------
 (* The release of the session of k.                                       *)
@@ -140,7 +166,7 @@ ReleaseLands(k, ok) ==
                  /\ applies' = [applies EXCEPT ![x][k] = applies[x][k] + 1]
                  /\ UNCHANGED <<pend, fut, outcome, clean, report>>
             [] OTHER ->
-                 /\ KeyResolve(x, k, d, applies[x][k] = 0)
+                 /\ OwnedResolve(x, k, d, applies[x][k] = 0)
                  /\ Told(x, k, d, ok)
     /\ own' = [own EXCEPT ![k] = FALSE]
     /\ inMem' = [inMem EXCEPT ![k] = [y \in Txs |-> "none"]]
@@ -150,11 +176,30 @@ ReleaseLands(k, ok) ==
     /\ UNCHANGED <<carried, skipped, asked>>
 
 ----------------------------------------------------------------------------
-\* Every step of Transfer.tla, the in-memory resolve of the coordinator
-\* included, may happen during a release; Lose(k) is now a takeover or a
-\* crash.
+\* The steps of Transfer.tla (its Next, with OwnerSaveR for OwnerSave).
+\* Every one, the in-memory resolve of the coordinator included, may happen
+\* during a release; Lose(k) is now a takeover or a crash.
+NextT ==
+    \/ Merge
+    \/ \E g \in Gifts :
+        \/ Debit(g) \/ SendDeposit(g) \/ Ack(g)
+        \/ \E ok \in BOOLEAN : LandDeposit(g, ok)
+    \/ \E t \in Txs :
+        \/ Begin(t) \/ PrepDone(t) \/ GiveUp(t) \/ SendDecide(t) \/ SendRemove(t)
+        \/ LandRemove(t) \/ CrashCoordinator(t) \/ LiftAbort(t)
+        \/ \E k \in Keys :
+            \/ SendPrep(t, k) \/ SendResolve(t, k) \/ LiftResolve(t, k)
+            \/ SendAck(t, k) \/ LandAck(t, k)
+            \/ ApplyInMemory(t, k) \/ SaveStepsAlone(t, k) \/ SaveBelieved(t, k)
+            \/ \E ok \in BOOLEAN :
+                \/ LandPrep(t, k, ok) \/ OwnerSaveR(t, k, ok)
+                \/ \E d \in {"commit", "abort"} : LandResolve(t, k, d, ok)
+        \/ \E d \in {"commit", "abort"}, ok \in BOOLEAN : LandDecide(t, d, ok)
+    \/ \E m \in MsgSpace : Drop(m)
+    \/ \E k \in Keys : Lose(k)
+
 NextR ==
-    \/ Next /\ UNCHANGED relVars
+    \/ NextT /\ UNCHANGED relVars
     \/ \E k \in Keys :
         \/ AskRelease(k) \/ AskDecision(k) \/ SendRelease(k) \/ ReleaseFails(k)
         \/ \E ok \in BOOLEAN : ReleaseLands(k, ok)
