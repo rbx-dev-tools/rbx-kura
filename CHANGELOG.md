@@ -23,6 +23,11 @@ What changes for a game that uses the library. The requirements have their own c
   ([A record's trades](docs/modules/trades.md#a-records-trades)). The recipe
   [Watch the flow of value](docs/guides/recipes.md#watch-the-flow-of-value) lists the suspect's
   last trades with it.
+- A server that holds more records than its writes can renew now says so once, in the console,
+  and counts it (`records.overCapacity`): more than (60 + 40 x players) x `renewSeconds` / 60
+  records, counted across every store of the server (players and worlds together), checked when a
+  record is loaded and again when a periodic save waits for the budget. Nothing is refused and the
+  API is unchanged ([How many records a server can hold](docs/guides/recipes.md#how-many-records-a-server-can-hold)).
 
 ## 1.1.0 (2026-12-04)
 

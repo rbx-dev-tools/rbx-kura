@@ -812,6 +812,8 @@ end
 
 Every record a server holds costs one write each renewal period (10 s, stretched to 20 s at most when the budget is short), and its release at shutdown one more. A server writes 60 + 40 x its players a minute, and BindToClose leaves 25 s. A game that holds a record per region with few players on the server runs out of both. **The rule: a server holds at most (60 + 40 x players) / 6 records renewed every 10 s, its players counted;** a record renewed every 30 s, such as a region, counts as a third of one. That is 10 with no player, 16 with one, 43 with five, 76 with ten, 143 with twenty. Under it, the bench measured no move refused and every record released at shutdown; past it, the renewals fall behind (moves of value are refused with `NotConfirmed`, the player keeps playing) and the shutdown leaves records locked.
 
+Kura warns once per server when it is past the rule, and counts it (`records.overCapacity`). It counts every store of the server, a store of players and a store of worlds together, each record at its own `renewSeconds` (60 writes a minute divided by the period), against 60 + 40 x the players connected at that moment, and looks again when a load takes a record and when a periodic save waits for the budget, so players who leave can raise it. At 60 s the limit is 60 + 40 x players records, six times the one at 10 s. The warning refuses nothing.
+
 Measured with `lune run transactions -- capacity` (a server holds the region records, renewed every 10 s, and its players, the players and the regions move coins and items, then the server shuts down; 3 seeds a pair, no injected fault, 2026-12-03):
 
 | Players | Regions held | Released at shutdown | Moves refused (`NotConfirmed`) | Next server's longest wait |

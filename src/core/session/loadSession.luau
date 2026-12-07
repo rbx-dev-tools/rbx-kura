@@ -34,6 +34,7 @@ local saveSession = require("./saveSession")
 local scheduleSaves = require("./scheduleSaves")
 local sealOrRefuse = require("./sealOrRefuse")
 local startRelease = require("./startRelease")
+local warnCapacity = require("./warnCapacity")
 
 type Lane = LibraryTypes.Lane<SessionTypes.SaveKind, SessionTypes.Answer>
 
@@ -123,6 +124,7 @@ local function loadSession(
     -- From here the plug-ins reach the session through its handle, and its lease is renewed:
     -- resolving the load may take them a while.
     context.acquired[session.sessionId] = session
+    warnCapacity(context)
     scheduleSaves(context, session)
 
     -- Why the record is of no use any more, asked before the plug-ins and again after them.
