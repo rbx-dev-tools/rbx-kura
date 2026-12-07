@@ -925,3 +925,233 @@ end
 The time limit is yours: an admin command, or a value of your live config (`ConfigService`) that names the player and the minutes. `store.setDebug(true)` with no list traces every record again.
 
 Resetting, erasing, repairing, exporting and restoring a record are for a tool, not the game: [Support tools](support-tools.md).
+
+## Watch the flow of value
+
+```lua
+store.apply(userId, earn, 30) -- Coins.earn: 30 coins
+-- ten seconds later the game has called, with the player and the balance after the change:
+-- AnalyticsService:LogEconomyEvent(player, Source, "coins", 30, 30, "Gameplay", "Coins.earn")
+```
+
+A game with a million records cannot scan them all for duplicated coins, and does not have to. Every change of a valuable already goes through `signals.applied`: watch the **flows**, then look at the few players a flow points to. The event has what is needed: `id`, `operation`, `deltas` (the change of each declared valuable, negative when it left), `balances` (the amounts after), `origin` and `counterpart` ([Reacting to changes](reacting-to-changes.md#a-coin-log), [Signals](../reference/api.md#signals)).
+
+**Count them on the dashboard.** Each change becomes an economy event of `AnalyticsService`: a source when value comes in, a sink when it goes out, with the currency (the name of the valuable), the amount, the balance after, a transaction type and a sku (here the operation). The Economy dashboard then shows, per currency and per hour, what the sources and the sinks are made of. A duplication is a source that no product, quest or trade explains:
+
+<!-- example: recipes/watchValueFlow.flow -->
+```luau
+type Entry = {
+    player: unknown,
+    flow: unknown,
+    currency: string,
+    amount: number,
+    ending: number,
+    kind: string,
+    sku: string,
+}
+local Players = game:GetService("Players")
+local AnalyticsService = game:GetService("AnalyticsService")
+-- The valuables to follow: five at most, the limit of the dashboard.
+local CURRENCIES: { [string]: boolean } = { coins = true }
+-- Where a change comes from, as a transaction type. Kura tells it in `origin`.
+local KIND_OF_ORIGIN: { [string]: string } = {
+    game = "Gameplay",
+    receipt = "IAP", -- a developer product, granted
+    credit = "Transfer", -- value that arrived from another record: a gift, a trade
+    debit = "Transfer", -- value that left for another record
+    restore = "Transfer", -- an item given back to its owner
+    order = "Order", -- a support order, or a reward placed for an absent player
+}
+-- An operation of the game that says more than "Gameplay".
+local KIND_OF_OPERATION: { [string]: string } = { ["Coins.spend"] = "Shop" }
+
+-- Ten seconds of changes become one call per player, currency, direction, type and operation:
+-- AnalyticsService takes 120 + 20 x players calls a minute, all event types together.
+local pending: { [string]: Entry } = {}
+local scheduled = false
+local function flush()
+    scheduled = false
+    for key, entry in pending do
+        pending[key] = nil
+        -- The engine may refuse a call: the next ones go on.
+        pcall(
+            AnalyticsService.LogEconomyEvent,
+            AnalyticsService,
+            entry.player,
+            entry.flow,
+            entry.currency,
+            entry.amount,
+            entry.ending,
+            entry.kind,
+            entry.sku
+        )
+    end
+end
+game:BindToClose(flush)
+
+-- After every operation that changed something, whoever asked for it and wherever it came from.
+store.signals.applied.connect(function(event)
+    local player = if type(event.id) == "number" then Players:GetPlayerByUserId(event.id) else nil
+    if player == nil then
+        return
+    end
+    for currency, delta in event.deltas do
+        if not CURRENCIES[currency] or delta == 0 then
+            continue
+        end
+        local gain = delta > 0
+        local kind = KIND_OF_OPERATION[event.operation] or KIND_OF_ORIGIN[event.origin]
+        local key = `{event.id}/{currency}/{gain}/{kind}/{event.operation}`
+        local entry = pending[key]
+        if entry == nil then
+            local created: Entry = {
+                player = player,
+                flow = if gain then Enum.AnalyticsEconomyFlowType.Source else Enum.AnalyticsEconomyFlowType.Sink,
+                currency = currency,
+                amount = 0,
+                ending = 0,
+                kind = kind,
+                sku = event.operation, -- one per operation: the dashboard keeps 100
+            }
+            pending[key] = created
+            entry = created
+        end
+        entry.amount += math.abs(delta) -- always positive: the flow gives the direction
+        entry.ending = event.balances[currency] -- the balance after the last change summed in this call
+        if not scheduled then
+            scheduled = true
+            task.delay(10, flush)
+        end
+    end
+end)
+```
+
+What the calls give, and what to know before using them:
+
+- `origin` becomes the transaction type: `game` is `Gameplay` (or what `KIND_OF_OPERATION` says for an operation), `receipt` is `IAP`, `credit`, `debit` and `restore` are `Transfer`, `order` is `Order`. Over a long time the `Transfer` sources and sinks of a currency are about equal, since a gift or a trade takes from one player what it gives to another: a currency whose `Transfer` sources exceed its sinks creates value.
+- The call is `LogEconomyEvent(player, flowType, currencyType, amount, endingBalance, transactionType, itemSku, customFields?)`, from a server script of a **published** game only: nothing is sent from Studio or from a client. `amount` is positive and the direction is `Enum.AnalyticsEconomyFlowType.Source` or `Sink`. A transaction type is the `Name` of an `Enum.AnalyticsEconomyTransactionType` item, or a string of yours.
+- The dashboard keeps **5 currencies** (the class reference says 5, the event types page says 10: plan for 5), **20 transaction types** and **100 skus**; past that, new values are grouped as `Other`. The recipe uses 5 transaction types and one sku per operation of the game, so keep the operations that move value few.
+- All the `AnalyticsService` calls of a server share **120 + 20 x players calls a minute**. That is why the recipe sums ten seconds of changes into one call per player, currency, direction, type and operation, and sends what is left when the server closes (`BindToClose`). The `ending` of a call is the balance after the last change it sums.
+- A change is sent for a player of this server. A record that is not a player (a world) has no `Player`, so nothing is sent for it.
+- Only an **operation** produces an `applied` event: a plain `update` that adds value does not. Earn through operations, as the setup does. `slice.changed` hears the updates too (its `operation` is `nil`), if you cannot.
+
+**Be told at once.** The dashboard shows a trend; an alarm tells a person while it happens. This one adds up what each player gains per currency over a sliding hour, from the same event. Above a limit the game chooses, it prints one `warn` and sends one webhook line, through the same limit as [See problems during a playtest](#see-problems-during-a-playtest), with where the value came from:
+
+<!-- example: recipes/watchValueFlow.alarm -->
+```luau
+type Source = { name: string, amount: number }
+type Window = { minutes: { [number]: { [string]: number } }, alarmedAt: number? }
+local HttpService = game:GetService("HttpService")
+local WEBHOOK_URL = "https://example.com/your-webhook" -- yours: a Discord or Guilded webhook, your server
+local PER_MINUTE = 10
+-- Yours, per currency: more than a player can really gain in an hour.
+local LIMIT_PER_HOUR: { [string]: number } = { coins = 50000 }
+local clock = os.time
+
+-- The console always, the webhook ten a minute at most: the path of the problem signal.
+local minute, sent = -1, 0
+local function tell(text: string)
+    warn(text)
+    local thisMinute = math.floor(clock() / 60)
+    if thisMinute ~= minute then
+        minute, sent = thisMinute, 0
+    end
+    sent += 1
+    if sent == PER_MINUTE + 1 then
+        text = "more alarms this minute: see the server console"
+    elseif sent > PER_MINUTE then
+        return
+    end
+    task.spawn(function()
+        pcall(HttpService.PostAsync, HttpService, WEBHOOK_URL, HttpService:JSONEncode({ content = text }))
+    end)
+end
+
+-- The three biggest sources, as "Coins.earn (game) 30000, Coins.receive (credit from ...) 25000".
+local function biggest(sources: { [string]: number }): string
+    local list: { Source } = {}
+    for name, amount in sources do
+        table.insert(list, { name = name, amount = amount })
+    end
+    table.sort(list, function(a: Source, b: Source)
+        return a.amount > b.amount
+    end)
+    local parts: { string } = {}
+    for index = 1, math.min(3, #list) do
+        parts[index] = `{list[index].name} {list[index].amount}`
+    end
+    return table.concat(parts, ", ")
+end
+
+-- Per player and currency, the gains of each minute of the last hour, by source.
+local windows: { [Kura.Id]: { [string]: Window } } = {}
+store.signals.applied.connect(function(event)
+    for currency, delta in event.deltas do
+        local limit = LIMIT_PER_HOUR[currency]
+        if limit == nil or delta <= 0 then
+            continue
+        end
+        local ofPlayer: { [string]: Window } = windows[event.id] or {}
+        windows[event.id] = ofPlayer
+        local window: Window = ofPlayer[currency] or { minutes = {} }
+        ofPlayer[currency] = window
+        local thisMinute = math.floor(clock() / 60)
+        local from = if event.counterpart ~= nil then ` from {event.counterpart}` else ""
+        local source = `{event.operation} ({event.origin}{from})`
+        local bucket: { [string]: number } = window.minutes[thisMinute] or {}
+        window.minutes[thisMinute] = bucket
+        bucket[source] = (bucket[source] or 0) + delta
+
+        -- The sum of the last hour; older minutes are forgotten.
+        local total = 0
+        local sources: { [string]: number } = {}
+        for at, bySource in window.minutes do
+            if at <= thisMinute - 60 then
+                window.minutes[at] = nil
+                continue
+            end
+            for name, amount in bySource do
+                total += amount
+                sources[name] = (sources[name] or 0) + amount
+            end
+        end
+        -- One alarm per player and currency in an hour, not one per change above the limit.
+        local alarmedAt = window.alarmedAt
+        if total > limit and (alarmedAt == nil or alarmedAt <= thisMinute - 60) then
+            window.alarmedAt = thisMinute
+            tell(`{event.id} gained {total} {currency} in the last hour (limit {limit}): {biggest(sources)}`)
+        end
+    end
+end)
+-- A player who leaves takes their windows with them.
+store.signals.released.connect(function(id)
+    windows[id] = nil
+end)
+```
+
+A line reads `1234567890 gained 55000 coins in the last hour (limit 50000): Coins.earn (game) 30000, Coins.receive (credit from <record>) 25000`: the operation, the `origin` and, for value that came from another record, that record (`counterpart`). One alarm per player and currency each hour, not one per change.
+
+**Look at the suspect.** The alarm names a few players among thousands. Their coins now, wherever they play, come from one read of their key (`viewAsync`, nothing written, seconds behind a player who is on another server):
+
+<!-- example: recipes/watchValueFlow.check -->
+```luau
+-- The suspect named by an alarm: their coins now, from one read of their key, nothing written,
+-- wherever they play.
+local function checkSuspect(userId: number): { balance: number, heldElsewhere: boolean }?
+    local view = store.viewAsync(userId)
+    if not view.ok or not view.value.exists then
+        return nil
+    end
+    local data = view.value.read(coins)
+    return if data ~= nil then { balance = data.balance, heldElsewhere = view.value.held } else nil
+end
+```
+
+Then decide whether the gain was real, from what the line says:
+
+- `receipt (IAP)`: compare with the purchases of that player in Roblox's own records. No purchase, no source.
+- `credit from <record>`: the other player must have lost the same amount at the same time. Look at them with `viewAsync` too; if the sender kept what they sent, the value was duplicated, and the receiver is only where it shows.
+- `game` and an operation of yours: could a player earn that much in an hour by design (a farm, an event)? An amount far above what the best honest player earns points to a reward that can be repeated, or to a duplication that ends in this operation.
+- `order`: a support order or a reward placed for an absent player; the order's own log says who placed it.
+
+[`store.exportAsync(userId)`](../reference/api.md#storeexportasync) gives every slice of the suspect as stored, for a closer look at an inventory or a second currency. Putting a player right (taking the coins back, restoring a version) is for a tool, not the game: [Support tools](support-tools.md).
