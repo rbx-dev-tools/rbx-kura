@@ -972,8 +972,10 @@ at 12.
 
 ### Triggering it
 
-The workflow is `.github/workflows/conformance.yml`. It runs on `workflow_dispatch` and on a push
-to main that touches the suite, the runner or the workflow:
+The workflow is `.github/workflows/conformance.yml`. It runs on `workflow_dispatch`, on a push
+to main that touches the suite, the runner or the workflow, and every Monday at 06:17 UTC (the
+datastore and core suites), so that a change on Roblox's side shows even in a week with no
+change here:
 
 ```
 gh workflow run conformance.yml --ref main

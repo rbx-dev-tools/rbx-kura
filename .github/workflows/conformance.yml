@@ -8,8 +8,12 @@ name: conformance
 #   real-immutability  the immutability study (docs/immutability.md, section 5.5): two tasks, one
 #                      after the other; on demand only, since it measures and decides nothing
 #
-# It talks to Roblox, so it only runs on demand and when a suite or its runner changes on main.
+# It talks to Roblox, so it runs on demand, when a suite or its runner changes on main, and once
+# a week (the datastore and core suites), so a change of the service shows even when the library
+# did not change. GitHub mails a failed scheduled run to whoever last changed this file.
 on:
+  schedule:
+    - cron: "17 6 * * 1"
   workflow_dispatch:
     inputs:
       suite:
