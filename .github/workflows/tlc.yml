@@ -7,7 +7,7 @@ name: tlc
 # of TLC is kept as an artifact, and the result line of each model goes to the summary of the run.
 #
 # By hand, the large models; on a push that changes spec/ or this file, on any branch, the quick
-# model of three participants and every broken variant, which are fast.
+# models of three participants and of the release, and every broken variant, which are fast.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +26,7 @@ permissions:
 
 env:
   # What a push checks.
-  PUSH_MODELS: "Transfer_three_quick.cfg broken TransferRelease_quick.cfg TransferRelease.cfg TransferRelease_three.cfg TransferRelease_built.cfg Session_decided.cfg Session_decided_late.cfg"
+  PUSH_MODELS: "Transfer_three_quick.cfg broken TransferRelease_quick.cfg"
   # TLC 2.19 of 08 August 2024 (rev 5a47802), the version of the results in spec/README.md.
   TLA_TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
   TLA_TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
