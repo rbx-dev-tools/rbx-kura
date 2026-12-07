@@ -1,6 +1,6 @@
 # The orders module of Kura, a package of its own (docs/installation.md).
 name = "kura/orders"
-version = "1.1.0"
+version = "1.2.0"
 description = "Admin and support orders, holds on value and refunds"
 license = "MPL-2.0"
 repository = "https://github.com/rbx-dev-tools/rbx-kura"
