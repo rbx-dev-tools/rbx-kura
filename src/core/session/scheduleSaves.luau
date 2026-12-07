@@ -10,10 +10,12 @@
 -- At its deadline a save first asks the request budget (design 23.4). While the budget is low, a
 -- save that can wait is armed again for the time the budget names, never past what the lease
 -- allows (`saveClass`): a renewal is stretched, not skipped, and a low budget is looked at again
--- after a wait, never in a loop.
+-- after a wait, never in a loop. A deferral is also when the server checks again whether it holds
+-- more records than its budget renews (`warnCapacity`).
 local SessionTypes = require("./SessionTypes")
 local elapsedSince = require("../../libraries/elapsedSince")
 local saveClass = require("./saveClass")
+local warnCapacity = require("./warnCapacity")
 
 local function scheduleSaves(context: SessionTypes.Context, session: SessionTypes.Session)
     local cancel = session.cancelSaveTimer
@@ -38,6 +40,8 @@ local function scheduleSaves(context: SessionTypes.Context, session: SessionType
         local wait = context.budget.waitFor(saveClass(context, session))
         if wait > 0 then
             services.report.count("budget.deferred", 1)
+            -- Players leave: a server that could renew its records may no longer (warnCapacity).
+            warnCapacity(context)
             local stretch = context.times.stretch - elapsedSince(due.from, services.clocks)
             arm(math.min(wait, stretch))
         else
