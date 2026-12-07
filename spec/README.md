@@ -287,7 +287,7 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 | `Transfer_three_memory.cfg` | 3 participants, resolve in memory, 1 transaction, 2 copies in flight | pass | 86,263,184 | 59 | 1 h 13 min (GitHub) |
 | `Transfer_three_large.cfg` | 3 participants, 2 transactions, 1 copy in flight | unfinished, no violation | 338,690,301 so far | 27 so far | stopped at 4 h 40 min (GitHub) |
 | `Session_decided.cfg` | as `Session_teleport.cfg`, decided steps in a releasing session until its first release write | pass | 21,302,739 | 52 | 12 min 20 s (GitHub) |
-| `Session_decided_late.cfg` | the same with late writes | running | | | started 2026-12-07 12:24 UTC in run 47819724512 |
+| `Session_decided_late.cfg` | the same with late writes | unfinished, no violation | 399,940,603 so far | 42 so far | stopped at 4 h 40 min (GitHub) |
 | `TransferRelease_quick.cfg` | release, proposal: 2 keys, A leaves, 1 transaction, 1 copy in flight | pass | 117,893 | 38 | 7 s (GitHub) |
 | `TransferRelease.cfg` | release, proposal: 2 keys, both may leave, 1 transaction, 2 copies in flight | pass | 50,365,053 | 51 | 34 min 49 s (GitHub) |
 | `TransferRelease_three.cfg` | release, proposal: 3 participants, A and C may leave, 1 copy in flight | pass | 29,776,281 | 52 | 14 min 1 s (GitHub) |
@@ -314,6 +314,9 @@ before GitHub's limit of the job, and it had then explored 338,690,301 distinct 
 with no violation. Two transactions over three keys and no symmetry outgrow a runner of 16 GB; it
 is a bounded check, not a proof, and the models of one transaction over three keys are the ones
 that pass.
+`Session_decided_late.cfg` did not finish either: stopped at the same limit after 399,940,603
+distinct states to depth 42, with no violation. `Session_decided.cfg`, the same model without the
+late writes, passes in full.
 The last six rows, and the `TransferRelease` rows of the broken variants, are from run
 47819724512 of `tlc.yml` on 2026-12-07, on the same runners. `Session_decided.cfg` has no row
 before it: its configuration was added with the release as the session code makes it
