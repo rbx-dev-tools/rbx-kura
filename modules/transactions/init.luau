@@ -15,6 +15,9 @@ local sweepTransactionsAsync = require("@self/sweepTransactions")
 
 export type DecisionStore = TransactionTypes.DecisionStore
 export type Outcome = TransactionTypes.Outcome
+export type Prepared = TransactionTypes.Prepared
+export type PastTrade = TransactionTypes.PastTrade
+export type TradesView = TransactionTypes.TradesView
 export type Config = TransactionTypes.Config
 export type Transactions = TransactionTypes.Transactions
 export type SweepResult = TransactionTypes.SweepResult

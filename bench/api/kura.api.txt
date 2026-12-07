@@ -444,10 +444,24 @@ member transactions.Config.storeName :: string?
 member transactions.DecisionStore.read :: (id: string) -> unknown
 member transactions.DecisionStore.remove :: (id: string) -> ()
 member transactions.DecisionStore.update :: (id: string, transform: (stored: unknown) -> unknown) -> ()
+member transactions.PastTrade.id :: string
+member transactions.PastTrade.n :: number
+member transactions.PastTrade.outcome :: Outcome
+member transactions.Prepared.at :: number
+member transactions.Prepared.by :: string
+member transactions.Prepared.id :: string
+member transactions.Prepared.participants :: {string}
+member transactions.Prepared.slices :: {string}
+member transactions.Prepared.steps :: {Kura.NamedStep}
 member transactions.SweepReport.absent :: {string}
 member transactions.SweepReport.left :: {string}
 member transactions.SweepReport.removed :: {string}
+member transactions.TradesView.count :: number
+member transactions.TradesView.foreign :: unknown?
+member transactions.TradesView.pending :: Prepared?
+member transactions.TradesView.resolved :: {PastTrade}
 member transactions.Transactions.busy :: (id: Kura.Id, slice: string?) -> boolean
+member transactions.Transactions.listAsync :: (id: Kura.Id) -> Kura.Result<TradesView>
 member transactions.Transactions.outcomeAsync :: (id: string, ids: {Kura.Id}) -> Outcome?
 member transactions.Transactions.step :: <A, R, T>(id: Kura.Id, operation: Kura.Operation<A, R, T>, args: A) -> Kura.OperationStep
 member transactions.Transactions.transact :: (steps: {Kura.OperationStep}) -> Kura.Pending<nil>
@@ -590,8 +604,11 @@ type shared.Shared<T> :: table
 type transactions.Config :: table
 type transactions.DecisionStore :: table
 type transactions.Outcome :: "applied" | "aborted"
+type transactions.PastTrade :: table
+type transactions.Prepared :: table
 type transactions.SweepReport :: table
 type transactions.SweepResult :: "removed" | "left" | "absent"
+type transactions.TradesView :: table
 type transactions.Transactions :: table
 value Kura.bindPlayers :: bindPlayers
 value Kura.containsBuffer :: containsBuffer
