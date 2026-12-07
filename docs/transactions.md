@@ -304,13 +304,20 @@ requirements.
 14. **The resolution is asked before the steps run**, and taken back if they are refused, with no
     write in between. Asked after them, a listener of the steps that started a save sent the
     steps without their resolution.
-15. **A participant that leaves while the commit is on its way keeps its slice reserved.** Its
-    steps cannot enter a record that is releasing (the session model forbids a move of value after
-    the release began, `broken/Session_ExitWhileReleasing`), and a collector's value written
-    under steps that are still to come could make them refuse at the next load. The release
-    waits its five seconds and goes without that slice's collectors; the next load applies the
-    steps. All or nothing is kept; what those collectors held for that one slice is lost, and
-    counted (`collect.reserved`). The window is the one call that writes the commit.
+15. **A participant that leaves while the commit is on its way keeps its slice reserved until
+    the decision reaches it, or its release can wait no longer.** A collector's value written
+    under steps that are still to come could make them refuse at the next load, so the collectors
+    skip a reserved slice. Since 2026-12-01 the release waits for the reservation
+    (`awaitCollectable`): at most one renewal period, and only while 10 s of its 25 s are left
+    for its write. A decision that comes meanwhile is put in the memory of the releasing session
+    (decided steps enter a session in `Releasing` while the time of its lease runs, `applySteps`
+    and `leaseRunning`), and the release collects and carries the steps and their outcome. A
+    decision that comes later finds the try of the release gone without that slice's collectors
+    (`collect.reserved`), and the key still holding the pending state: the next load applies the
+    steps. All or nothing is kept; what those collectors held for that one slice is lost, unless
+    that try fails and a later one collects it. The window is now a decision that reaches this
+    server later than the wait of the release: a slow or unreachable decision store. Closing it
+    is proposed below, not built.
 16. **Decided steps pass the size limits of the library** (review of 2026-12-04), the slice's
     `maxBytes` and the record's `RECORD_MAX_BYTES`. The reservation keeps the touched slices as
     they were, not the others: grown to the record's limit between the prepare and the resolve,
@@ -332,6 +339,77 @@ requirements.
 
 Not built: a two-server
 transaction (out of version 1).
+
+### Proposed, not built: a release that asks the decision key
+
+Proposed on 2026-12-07 to close the window of item 15, and checked with TLC
+(`spec/TransferRelease.tla`, results in `spec/README.md`). Nothing of it is in the code: the
+owner decides.
+
+**The window as it is.** A player leaves while a trade of theirs is prepared. Their release
+waits for the reserved slice (`awaitCollectable`), at most one renewal period and only while
+10 s of its 25 s are left for its write. When the decision reaches this server in that time,
+the release carries the steps, their outcome and the collectors. When it comes later (the
+commit write slow or failing, the decision store throttled), the try leaves without the
+collectors of the reserved slice, and lands: what they held is lost (`collect.reserved`), the
+key keeps the pending state, and the next load applies the steps. Nothing else is lost: all or
+nothing, at most once and the report hold, and the model checks that too (`TransferRelease_built`).
+
+**The change.** When the wait ends with a slice still reserved by a transaction whose decision
+is not in the memory of the session, the release does not leave at once: the session asks the
+decision key for the abort itself, as `resolveLoad` does at a load, and puts in its memory the
+decision the key answers (`resolveInMemory`): the steps of a commit with `applied` asked, or
+`aborted`. The reservation ends there, and the try collects every slice and carries the steps
+and their outcome together. If the call fails, or answers `unreadable` or `mismatched`, the try
+leaves as it does today, counted. In the code:
+
+- the core: a hook of `Plugin`, asked by `releaseSession` after `awaitCollectable` when it
+  answers that a slice is still reserved, which may yield, bounded by what the release has
+  left minus `RELEASE_WRITE_SECONDS`; the wait shortened by one call timeout, so that the write
+  still lands within the lease its last renewal began;
+- the transactions module: that hook, for each hold of the session in `reserved` or `prepared`,
+  calls `decide` with `"aborted"` and passes the answer to `resolveInMemory`; nothing else
+  changes. A teleport could ask the same before its one write, instead of being cancelled.
+
+**The session.** The steps enter while the release is asked for and its write not sent yet, with
+the time of the lease running: the rule `ExitBeforeSnapshot` of `spec/Session.tla`, which treats
+them as value that leaves, and which `Session_decided.cfg` checks, with late writes in
+`Session_decided_late.cfg`. As built, the coordinator's decision may also enter after a try left;
+`Session.tla` would call that a move of value after the release was sent
+(`broken/Session_ExitWhileReleasing`), but decided steps let nothing out that the decision key
+had not made durable, and `TransferRelease_built` checks that no key loses or doubles anything
+by it: every write that carries them carries their outcome, and a try that left without them
+leaves the pending state for the next owner.
+
+**What each condition is for**, each shown by a broken variant that TLC fails:
+
+| Condition | Without it | Variant |
+|---|---|---|
+| The release asks before a try that would skip a reserved slice. | The window above. | `TransferRelease_AsBuilt` (`CollectorsKept`) |
+| It asks for the abort, a write, not a read of the key. | An absent decision read as an abort, then the commit lands: one side applied. | `TransferRelease_ReadsWithoutAsking` (`AllOrNothing`) |
+| It keeps the decision the key answered, not the abort it asked for. | The commit was there first: one side applied, this one aborted. | `TransferRelease_TakesAskedAbort` (`AllOrNothing`) |
+| The steps and their outcome are in one snapshot (item 14). | The next owner applies the steps a second time. | `TransferRelease_StepsWithoutOutcome` (`AtMostOnce`) |
+| The write records the outcome where the prepare never landed (`mergeTransaction` already does). | The session's own prepare lands late, after the abort was recorded nowhere, and a commit created again on a removed marker finds it. | `TransferRelease_RecordsNothing` (`Conservation`) |
+
+**What it costs.** One call on the decision key, only for a release that waited its whole bound.
+A trade whose commit was still on its way may end aborted because one of its players left at
+that instant: it is the race of a load that asks for the abort, already modelled, and the
+coordinator reports from the keys (`failed`, nothing applied). The release of that player comes
+one call later, within its bound.
+
+**What it would need before it is built.**
+
+- Specs: `releaseSession.spec`, the hook asked only when a reserved slice outlives the wait, and
+  the release collecting after it; `reserves.spec`, a player who leaves while the commit is
+  slower than the wait, released with the trade and the collector (`collect.reserved` not
+  counted), the abort the release asked for winning over a commit still on its way, and a
+  decision store that cannot be reached (released without the collector, counted);
+  `runTransaction.spec`, a coordinator whose commit loses to that abort reports `failed`.
+- Mutants of the module, one per broken variant above (a read for the ask, the asked abort for
+  the answer, the hook not asked).
+- A bench scenario: a player who leaves while the decision store answers slower than one renewal
+  period, over seeds, checking conservation and that `collect.reserved` stays at zero unless the
+  decision store fails.
 
 ## Players and worlds
 
@@ -785,7 +863,8 @@ conditional takeover); a release that waits is a release that happens later, wit
 to move, as it already is while releasing; a write that carries a resolution together with a
 change made after the steps is the resolve of `Transfer.tla` followed at once by an owner's
 write, with nothing in between. What would add a step is letting decided steps into a session
-whose release was asked for (item 15): that is not built, because it needs the model first.
+whose release was asked for (item 15). It was built later the same day, before its model; the
+model came on 2026-12-07 (`spec/TransferRelease.tla`, below) and found no hole in it.
 
 ### Mutation
 
@@ -820,10 +899,9 @@ prepare and what an ask keeps of memory (`prepareParticipant.spec`), the ask a s
 - The per-player limit of E6 behind `allow`.
 - `modules/transactions/**` in the paths of `conformance.yml`, so that a change of the module
   alone runs the trade of the core suite: the token of the missions cannot edit a workflow.
-- A participant that leaves while its commit is being written loses what the collectors of the
-  reserved slice still held (item 15 above). Closing that window means letting decided steps
-  into a session whose release was asked for and not sent yet: a new state of the session
-  protocol, to add to `spec/Session.tla` and check before it is built.
+- A participant whose decision comes later than the wait of its release loses what the
+  collectors of the reserved slice still held (item 15 above). The change that closes it is
+  modelled and checked, not built: "A release that asks the decision key" below.
 - A trial on the real service with several servers racing for one decision key: the core suite
   plays one trade on one server, with no race. The decision key is the first value of the library
   written by a compare and set that several servers may race for.
