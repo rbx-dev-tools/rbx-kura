@@ -1131,21 +1131,35 @@ end)
 
 A line reads `1234567890 gained 55000 coins in the last hour (limit 50000): Coins.earn (game) 30000, Coins.receive (credit from <record>) 25000`: the operation, the `origin` and, for value that came from another record, that record (`counterpart`). One alarm per player and currency each hour, not one per change.
 
-**Look at the suspect.** The alarm names a few players among thousands. Their coins now, wherever they play, come from one read of their key (`viewAsync`, nothing written, seconds behind a player who is on another server):
+**Look at the suspect.** The alarm names a few players among thousands. Their coins now, wherever they play, come from one read of their key (`viewAsync`, nothing written, seconds behind a player who is on another server), and their last trades from another (`transactions.listAsync`, with `transactions` your [trades module](../modules/trades.md#the-calls)):
 
 <!-- example: recipes/watchValueFlow.check -->
 ```luau
--- The suspect named by an alarm: their coins now, from one read of their key, nothing written,
--- wherever they play.
-local function checkSuspect(userId: number): { balance: number, heldElsewhere: boolean }?
+type Suspect = { balance: number, heldElsewhere: boolean, trades: { string } }
+-- The suspect named by an alarm: their coins now and their last trades, from reads of their
+-- key, nothing written, wherever they play.
+local function checkSuspect(userId: number): Suspect?
     local view = store.viewAsync(userId)
     if not view.ok or not view.value.exists then
         return nil
     end
     local data = view.value.read(coins)
-    return if data ~= nil then { balance = data.balance, heldElsewhere = view.value.held } else nil
+    if data == nil then
+        return nil
+    end
+    -- The trades the record remembers, the oldest first: "<trade id> applied" or "aborted".
+    local trades: { string } = {}
+    local listed = transactions.listAsync(userId)
+    if listed.ok then
+        for _, trade in listed.value.resolved do
+            table.insert(trades, `{trade.id} {trade.outcome}`)
+        end
+    end
+    return { balance = data.balance, heldElsewhere = view.value.held, trades = trades }
 end
 ```
+
+A record remembers its last 20 trades (`outcomesKept`), each with its id and whether it applied, not when nor with whom: a trade id names the server that ran it (`<job id>.<n>`), and the other player's own list holds the same id.
 
 Then decide whether the gain was real, from what the line says:
 

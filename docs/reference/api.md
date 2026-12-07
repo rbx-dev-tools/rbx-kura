@@ -1243,7 +1243,7 @@ local traded = transactions.transact({ -- both steps, or neither
 })
 ```
 
-Calls: `step`, `transact`, `outcomeAsync`, `busy`. [Trades](../modules/trades.md#the-calls).
+Calls: `step`, `transact`, `outcomeAsync`, `busy`, `listAsync`. [Trades](../modules/trades.md#the-calls).
 
 ## Testing
 
