@@ -7,7 +7,9 @@ spec of the session handover and of the transaction" asked for in section 8 of
 | File | Content |
 |---|---|
 | `Session.tla` | Several servers and one record: load, takeover, renewal, save, release, teleport, the local lease. |
+| `SessionRecord.tla` | The record of `Session.tla`, its two transforms, and the steps of the DataStore. |
 | `Transfer.tla` | Two or three keys: the outbox and inbox delivery between two of them, and the two-phase transaction over all of them with its decision key. |
+| `TransferRelease.tla` | `Transfer.tla` with the resolve in memory and the release of a participant while its transaction is decided: as built, and a proposal. |
 | `*.cfg` | Models that must pass. |
 | `broken/*.cfg` | Models that must fail: deliberately broken variants, and two sanity checks. |
 
@@ -68,6 +70,9 @@ write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueE
   the revision guard keeps it from landing later; a save that finds the record no longer its own
   ends the session. The constant `Teleports` turns the step on; with it off the model is the one
   of version 5, state for state.
+- With `ExitBeforeSnapshot`, value may also leave a session whose release was asked for, until its
+  first release write is sent: the decided steps of a transaction, which a release waits for
+  (`Session_decided.cfg`). The rule of the other models is unchanged.
 
 **Abstractions.**
 
@@ -177,6 +182,66 @@ transaction, which may be slow at any step or stop for ever (`CrashCoordinator`)
 | `MarkerOutlivesPending` | T2 | A commit marker outlives every prepared participant. |
 | `ReportMatchesKeys` | T2, A6 | The outcome the coordinator reports is the one the keys hold. |
 
+## `TransferRelease.tla`
+
+The release of a participant whose player leaves while its transaction is decided
+(`docs/transactions.md`, item 15 and "A release that asks the decision key"). It extends
+`Transfer.tla` with the resolve in memory, where `Lose(k)` was the whole end of a session, and
+spells out the release of the keys in `Leavers`. One transaction (`Txs` has one element).
+
+**State.** Per key: `rel` (`none`, `asked`: the exits are closed and nothing is sent, `sent`: a
+try is on its way, `done`), `carried` (the decision the snapshot of the try on its way holds),
+`skipped` (that snapshot skipped the collectors of a reserved slice), `asked` (`no`, `failed`,
+`read`: the session's own call to the decision key). The history `dropped`.
+
+**Actions.** `AskRelease`, `AskDecision`, `SendRelease`, `ReleaseFails` (nothing written, a
+later try takes a new snapshot and collects what this one skipped), `ReleaseLands` (the owned
+write of the snapshot, which ends the session; a try that raised and landed is followed by one
+that finds the release in the key and writes nothing). Every step of `Transfer.tla` may happen
+meanwhile, the in-memory resolve of the coordinator included; `Lose(k)` is now a takeover or a
+crash.
+
+**The rules it encodes.**
+
+- A slice is reserved in the memory of a session from the start of the transaction until that
+  memory holds its decision. The collectors of a try skip a reserved slice.
+- As built (`Asks = FALSE`): the coordinator puts its decision in the memory of a releasing
+  session at any time until the session ends, also after a try left; a try leaves whenever the
+  wait of the release ends (the model has no clock: at any time).
+- Proposed (`Asks = TRUE`): a try that would skip a reserved slice leaves only after the session
+  asked the decision key for the abort, as a load does, and put in its memory the decision the
+  key answered. The call may fail, or land with its reply lost; the try then leaves as built.
+- A releasing session sends no save of its own: its tries are its writes.
+- An owned write records the outcome of its memory even where the key holds neither the pending
+  state nor an outcome, as `mergeTransaction` does (`OwnedResolve`). `KeyResolve` of
+  `Transfer.tla` records nothing there; see below why it matters here.
+
+**Abstractions.** Those of `Transfer.tla`. The release is a single owned write here, its session
+guard taken from `Session.tla`: a try lands only while the session holds the record. A
+collector is not a value: what it holds is outside the record, and `CollectorsKept` says when it
+is lost. The refusal of steps at a later load, which a collector's value written under steps
+still to come could cause, is not modelled: the collectors skip a reserved slice in every
+variant.
+
+**Properties.** Those of `Transfer.tla`, and:
+
+| Property | Requirement | Meaning |
+|---|---|---|
+| `CollectorsKept` | A5 | A release lands without the collectors of a reserved slice only when its session asked the decision key and got no answer. |
+
+**What TLC found while modelling it.** With `KeyResolve` for the owner's write, the proposal
+lost conservation (21 states): the session of A asks the decision key for the abort while its
+own prepare is still on its way; a write of A resolves A and records nothing, since the key
+holds no pending state; A is acknowledged; its late prepare lands and is confirmed; the
+coordinator commits; B is lifted with the abort and acknowledged; the marker is removed; the
+commit lands on the absent key and creates it again, with A pending under it. The code is not
+exposed: `mergeTransaction` records the asked outcome there, which refuses the late prepare, and
+the revision guard of write 2 refuses a late copy of an older write of the session anyway. The
+models of `Transfer.tla` never needed it, since their coordinator only meets such a key under
+its own abort; a session that asks for the abort before the coordinator decided does. The
+model now records the outcome, and keeps the old behaviour as
+`broken/TransferRelease_RecordsNothing`.
+
 ## Running TLC
 
 Download `tla2tools.jar` from the releases of <https://github.com/tlaplus/tlaplus> and keep it
@@ -195,7 +260,8 @@ long and reports the states it reached.
 The workflow `.github/workflows/tlc.yml` runs `tlc.sh` on GitHub's runners (4 cores, 16 GB), one
 job per model, with a pinned `tla2tools.jar` whose sha256 it checks. A push that changes `spec/`
 runs the quick model of three participants and every model of `broken/`; the large models are run
-by hand (`gh workflow run tlc.yml -f models="Transfer_three.cfg Transfer_large.cfg"`). Each job
+by hand (`gh workflow run tlc.yml -f models="Transfer_three.cfg Transfer_large.cfg"`). The quick
+release model runs on a push as well (`TransferRelease_quick.cfg`, 7 s). Each job
 keeps TLC's output as an artifact and puts its result line in the summary of the run.
 
 ## Results
@@ -220,6 +286,12 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 | `Transfer_three.cfg` | 3 participants, 1 transaction, 2 copies in flight | pass | 42,509,381 | 56 | 37 min 31 s (GitHub) |
 | `Transfer_three_memory.cfg` | 3 participants, resolve in memory, 1 transaction, 2 copies in flight | pass | 86,263,184 | 59 | 1 h 13 min (GitHub) |
 | `Transfer_three_large.cfg` | 3 participants, 2 transactions, 1 copy in flight | unfinished, no violation | 338,690,301 so far | 27 so far | stopped at 4 h 40 min (GitHub) |
+| `Session_decided.cfg` | as `Session_teleport.cfg`, decided steps in a releasing session until its first release write | pass | 21,302,739 | 52 | 12 min 20 s (GitHub) |
+| `Session_decided_late.cfg` | the same with late writes | running | | | started 2026-12-07 12:24 UTC in run 47819724512 |
+| `TransferRelease_quick.cfg` | release, proposal: 2 keys, A leaves, 1 transaction, 1 copy in flight | pass | 117,893 | 38 | 7 s (GitHub) |
+| `TransferRelease.cfg` | release, proposal: 2 keys, both may leave, 1 transaction, 2 copies in flight | pass | 50,365,053 | 51 | 34 min 49 s (GitHub) |
+| `TransferRelease_three.cfg` | release, proposal: 3 participants, A and C may leave, 1 copy in flight | pass | 29,776,281 | 52 | 14 min 1 s (GitHub) |
+| `TransferRelease_built.cfg` | release as built: 2 keys, both may leave, 2 copies in flight, without `CollectorsKept` | pass | 18,313,793 | 49 | 7 min 14 s (GitHub) |
 
 The safety models of the session use symmetry over the servers, and `Transfer_large.cfg` over the
 transactions. Depth is the length of the longest shortest path TLC explored. A model with two
@@ -242,6 +314,11 @@ before GitHub's limit of the job, and it had then explored 338,690,301 distinct 
 with no violation. Two transactions over three keys and no symmetry outgrow a runner of 16 GB; it
 is a bounded check, not a proof, and the models of one transaction over three keys are the ones
 that pass.
+The last six rows, and the `TransferRelease` rows of the broken variants, are from run
+47819724512 of `tlc.yml` on 2026-12-07, on the same runners. `Session_decided.cfg` has no row
+before it: its configuration was added with the release as the session code makes it
+(2026-12-01) and not run until then. The other session rows were measured before that change
+of the specification and were not run again here, so their counts are not comparable with it.
 `Session_live.cfg` has no symmetry and no state constraint, so its temporal check is sound. Run
 without fairness (`SPECIFICATION Spec`), the same model violates `EventuallyLoads`, as it should.
 
@@ -380,13 +457,19 @@ stopped; it moves a little from run to run because the search is parallel.
 | `Transfer_SavedCountsAsWritten` | Resolve in memory: a save answered with nothing written, its session gone, counts as the outcome recorded. | `AllOrNothing` | 305,721 | 19 |
 | `Transfer_CommitOnMajority` | Three keys: the commit is asked for when more than half of the participants were prepared. | `AllOrNothing` | 4,225 | 11 |
 | `Transfer_RemoveOnMajority` | Three keys: the marker is removed when more than half of the participants acknowledged. | `AllOrNothing` | 181,089 | 21 |
+| `TransferRelease_AsBuilt` | The release as built: a try leaves with a reserved slice and lands without its collectors (the window of item 15). | `CollectorsKept` | 213 | 6 |
+| `TransferRelease_ReadsWithoutAsking` | The releasing session reads the decision key, writes nothing, and takes an absent decision for an abort. | `AllOrNothing` | 40,310 | 15 |
+| `TransferRelease_TakesAskedAbort` | The releasing session keeps the abort it asked for, not the decision the key answered. | `AllOrNothing` | 49,621 | 15 |
+| `TransferRelease_StepsWithoutOutcome` | The release carries the steps of the commit its session read, and not their outcome. | `AtMostOnce` | 47,527 | 15 |
+| `TransferRelease_RecordsNothing` | An owned write records no outcome where the prepare never landed (`KeyResolve` of `Transfer.tla`). | `Conservation` | 165,955 | 22 |
 
 "Trace" is the number of states of the counter-example. `FrozenClockStops` is why the design's
 `elapsedSince` takes the larger of two local durations for the holder and the smaller for the
 taker: the lease is only as good as a clock that keeps counting through a freeze.
 
-The last four rows are from the run of `tlc.yml` on GitHub described under "Results"; the others
-are from the first runs. The two majority variants are the correct protocol with two keys, since
+The four rows before the `TransferRelease` ones are from the run of `tlc.yml` on GitHub described
+under "Results", the `TransferRelease` rows from run 47819724512 of 2026-12-07; the others are
+from the first runs. The two majority variants are the correct protocol with two keys, since
 more than half of two participants is both of them, and they fail with three: a coordinator that
 commits with A and B prepared and C not (11 states), and a marker removed with C still prepared,
 which a lifter then aborts (21 states). They are the bugs only the model of three participants can
@@ -402,7 +485,11 @@ two aborts of lifters on their way with the coordinator's commit, every particip
 (`Transfer_SanityThreeLifters`, 12 states); a coordinator that stops after the resolve reached
 one participant, the two others still prepared (`Transfer_SanityThreeResolve`, 14 states); a
 prepare on its way to the third participant after the two others were resolved
-(`Transfer_SanityThreeLatePrepare`, 13 states).
+(`Transfer_SanityThreeLatePrepare`, 13 states). Two show that the release model reaches its new
+interleavings: a try of the release on its way with a commit its own session read in the
+decision key (`TransferRelease_SanityReadCommit`, 12 states), and, as built, the steps of a
+commit put in the memory of a session after its try left without them
+(`TransferRelease_SanityLateSteps`, 12 states).
 
 ## Limits
 
@@ -412,6 +499,11 @@ prepare on its way to the third participant after the two others were resolved
   more; no model has four. Every transaction runs over every key: two transactions over
   different but overlapping sets of participants are not modelled.
 - A lifter is not tied to the record it took over (see the abstractions of `Transfer.tla`).
+- `TransferRelease.tla` has one transaction, and no clock: the bound of the wait of a release
+  and the time its call to the decision key takes are not modelled, only their order. The
+  refusal of steps at a load, which a collector's value written under steps still to come could
+  cause, is not modelled. The session side of the proposal is the rule `ExitBeforeSnapshot` of
+  `Session.tla`, a separate model: no model has both the record's lease and the decision key.
 - The specifications do not cover the data format, migrations, quotas, the sweepers, shutdown, or
   anything about budgets and throttling.
 - Liveness is checked for the session only, with a bounded number of faults.
