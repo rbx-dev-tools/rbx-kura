@@ -60,6 +60,7 @@ is at the end of that list.
 34. [The shared mode](#34-the-shared-mode)
 36. [Trades across instances](#36-trades-across-instances)
 37. [A purchase that acts on a world](#37-a-purchase-that-acts-on-a-world)
+38. [A smaller zone `tx`](#38-a-smaller-zone-tx-proposal-of-2026-12-09)
 
 ## 1. Principles
 
@@ -6811,3 +6812,104 @@ presented again on whatever server the buyer is on, granted ones too, and a shut
 server of the worlds. Each purchase acts on its world exactly once, never zero once Roblox was
 told `PurchaseGranted`, never twice ([`transactions.md`](transactions.md), "Results of a purchase
 that acts on a world").
+
+## 38. A smaller zone `tx` (proposal of 2026-12-09)
+
+Proposal for the owner's review, before any code. The rule of the owner (2026-12-02): every field
+a record stores needs a real case, since a stored field is kept for the life of every game. No game
+has real players yet: this is the last moment a field leaves at no cost. Only the zone `tx` of the
+transactions module changes; the protocol, the decision key, the public API and the guarantees of
+T2 and T6 stay as they are.
+
+### 38.1 What the zone stores today
+
+Measured on the memory world (two players, four trades; sizes in JSON with a real job id, 36
+characters):
+
+```json
+"tx": {
+  "count": 4,
+  "resolved": {
+    "<jobId>.1": { "n": 1, "outcome": "applied" },
+    "<jobId>.2": { "n": 2, "outcome": "aborted" }
+  },
+  "pending": { "id": "<jobId>.5", "participants": [...], "steps": [...], "slices": [...],
+               "by": "<jobId>", "at": 1800000000 }
+}
+```
+
+One entry of `resolved` takes about 71 bytes; with `outcomesKept` at 20, about 1.4 KB of every
+record that traded, written again at each of its saves.
+
+### 38.2 Each field and its case
+
+| Field | Real case | Verdict |
+|---|---|---|
+| `resolved` ids | A late prepare for a trade the record resolved is refused (11.4); an `unresolved` report settles from it (A6) | kept |
+| `resolved[id].outcome` | The report tells `applied` from `aborted` | kept as the sign of `n` |
+| `resolved[id].n` | Which outcome is dropped first; `PastTrade.n` of `listAsync` | kept, as the value itself |
+| `count` | `TradesView.count`; the `n` of the next outcome | **removed**: it is the highest `n` kept, since the most recent outcome is always kept (`outcomesKept` is at least 1). `readZone` already takes the highest of the two |
+| `pending.id`, `participants`, `steps`, `slices` | The protocol: resolve at the next load, refuse a pending state of another group (`loadForeign`), reserve the slices | kept |
+| `pending.at` | Support sees since when a trade is stuck (`Prepared.at`) | kept |
+| `pending.by` | The server that started the trade (`Prepared.by`) | **removed**: the id is `"<jobId>.<n>"` and `by` is that job id (`startTransaction`); it is read back from the id |
+
+The decision key keeps all its fields. Its `by` is **not** the job id of the trade's id: the abort
+of a trade whose server is gone is written by a load on another server (36.6), and `by` names that
+one. The key is removed once every participant acknowledged it, so it costs nothing in records.
+
+### 38.3 The new form
+
+```json
+"tx": {
+  "resolved": { "<jobId>.1": 1, "<jobId>.2": -2 },
+  "pending": { "id": "<jobId>.5", "participants": [...], "steps": [...], "slices": [...],
+               "at": 1800000000 }
+}
+```
+
+- `resolved[id]` is a whole number: `n` for an applied trade, `-n` for an aborted one, `n` from 1.
+  About 45 bytes an entry instead of 71: about 0.9 KB for 20 outcomes instead of 1.4 KB.
+- `count` is not stored. Read, it is the highest `|n|`, 0 when `resolved` is empty.
+- `pending.by` is not stored. Read, `Prepared.by` is the id up to its last `.`, the empty string
+  for an id with no `.`.
+- Only the stored form changes: `Memory`, `Recorded`, `Prepared`, `PastTrade` and `TradesView`
+  keep their shape, and the conversion happens in `readZone`, `readPrepared` and the function
+  that writes the zone. `bench/api/kura.api.txt` does not move.
+
+### 38.4 Records written before
+
+**Owner's decision of 2026-12-09: (b).** No game has real players, so the six lines of (a) would
+be kept for ever for records that only test stores hold. A35 says a 1.x never stops reading a
+record an earlier 1.x wrote, so this change is released as a major version. The two ways weighed:
+
+- **(a) Read both forms.** `readZone` takes an entry of `resolved` that is a number
+  or the old table `{ n, outcome }`, and a stored `count`; `readPrepared` ignores a stored `by`.
+  The next write stores the new form. About six lines in two functions, covered by a spec of each
+  old field. Version 1.3.0, and nothing to wipe.
+- **(b) Read the new form only (chosen)**, as format 1 was refused in 30.9. An old entry is skipped as an
+  unreadable outcome is today: a record that traded under 1.2 forgets its outcomes, so a late
+  prepare of those trades is no longer refused. Nothing fails to load: an old pending state still
+  reads (its `by` is ignored), and an old entry is dropped at the next write. A test store that
+  may hold a trade in flight is wiped. It breaks A35, so the version is 2.0.0.
+
+A build of 1.2 or older that reads the new form (a rollback) skips its outcomes and numbers from
+the top again. A35 promises no downgrade; with no game in production it is noted in the
+CHANGELOG only.
+
+### 38.5 The golden records cover the modules
+
+The golden cases (A35) play the core alone: no golden record holds a zone of a module, so CI
+would not see a change of `tx`, `receipts`, `sent`, `applied` or `ordersDone`. A new case,
+`modules`, plays a record that traded, bought a product, sent and received a transfer and was
+given an order, and checks what a load reads of it (`listAsync`, the receipts it keeps, the
+partners it remembers). From 1.3.0 on, each release keeps it like the others.
+
+### 38.6 Build and proof
+
+One branch: the conversion at the boundary, `TransactionFormat` (its estimate of the bytes of an
+outcome corrected), the example of `docs/modules/trades.md` (the stored zone), the golden case,
+the specs. Specs: `readZone.spec` (new form, old form, a mix of both, a value that is neither,
+`count` and `by` read back), `mergeTransaction.spec` and `listTrades.spec` unchanged in what they
+expect of the API. Fast loop: unit specs, both solvers, lints. In the background, before the first
+game goes to production: the 40-seed sweeps of the trade scenarios and the real suite. The TLA+
+models see an outcome as applied or aborted, never its stored form: they do not change.
