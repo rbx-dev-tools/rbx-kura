@@ -59,7 +59,7 @@ return function(spec: SpecTypes.Spec)
         for _, signed in { 1, -1 } do
             local key = { resolved = { t1 = signed } }
             local zone = mergeTransaction(key, { prepare = prepared("t1") }, 20)
-            expect.equal(zone, { resolved = { t1 = signed } }, signed)
+            expect.equal(zone, { resolved = { t1 = signed } }, tostring(signed))
         end
     end)
 

@@ -6,6 +6,7 @@
 local GoldenFormat = require("./GoldenFormat")
 local GoldenTypes = require("./GoldenTypes")
 local KuraTypes = require("../../src/KuraTypes")
+local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
 local awaitGolden = require("./awaitGolden")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
@@ -80,7 +81,8 @@ local function playModules(world: TestingTypes.MemoryWorld, golden: GoldenTypes.
         end)
     end
     run("the purchase is granted", function(): boolean
-        local receipt = { PurchaseId = GoldenFormat.PURCHASE_ID, PlayerId = PLAYER, ProductId = GoldenFormat.PRODUCT }
+        local receipt: ReceiptTypes.ReceiptInfo =
+            { PurchaseId = GoldenFormat.PURCHASE_ID, PlayerId = PLAYER, ProductId = GoldenFormat.PRODUCT }
         return golden.receipts.processAsync(receipt) == "PurchaseGranted"
     end)
     run("the order is placed", function(): boolean
@@ -88,7 +90,9 @@ local function playModules(world: TestingTypes.MemoryWorld, golden: GoldenTypes.
         return golden.orders.applyAsync(PLAYER, GoldenFormat.ORDER_ID, golden.earn, amount, { by = "support" }).ok
     end)
     run("the order is applied", function(): boolean
-        return store.saveAsync(PLAYER) == "Saved" and store.saveAsync(PLAYER) == "Saved"
+        -- The first write sees the order and applies it, the second records it done.
+        local seen, done = store.saveAsync(PLAYER), store.saveAsync(PLAYER)
+        return seen == "Saved" and done == "Saved"
     end)
     local traded: GoldenTypes.Amount = { amount = GoldenFormat.TRADE_COINS }
     run("the trade is done", function(): boolean
@@ -113,8 +117,9 @@ local function playModules(world: TestingTypes.MemoryWorld, golden: GoldenTypes.
         world.advance(GoldenFormat.GIFT_SECONDS)
     end
     local coins = GoldenFormat.PRODUCT_COINS + GoldenFormat.ORDER_COINS - GoldenFormat.TRADE_COINS
-    assert(store.read(PLAYER, golden.coins).balance == coins, "every module moved the player's coins once")
-    assert(store.read(FRIEND, golden.coins).balance == GoldenFormat.TRADE_COINS, "and the friend's")
+    local player, friend = store.read(PLAYER, golden.coins), store.read(FRIEND, golden.coins)
+    assert(player ~= nil and player.balance == coins, "every module moved the player's coins once")
+    assert(friend ~= nil and friend.balance == GoldenFormat.TRADE_COINS, "and the friend's")
     for _, id in { PLAYER, FRIEND } do
         run(`{id} is released`, function(): boolean
             return store.releaseAsync((assert(store.sessionOf(id), "held"))) == "Saved"
