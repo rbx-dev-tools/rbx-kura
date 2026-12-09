@@ -1,6 +1,6 @@
 # The drops module of Kura, a package of its own (docs/installation.md).
 name = "kura/drops"
-version = "1.2.0"
+version = "2.0.0"
 description = "Items dropped on the ground and picked up by someone else, built on the inbox"
 license = "MPL-2.0"
 repository = "https://github.com/rbx-dev-tools/rbx-kura"

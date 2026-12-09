@@ -2,5 +2,5 @@
 # It is not intended for manual editing.
 format = 2
 name = "kura/kura"
-version = "1.2.0"
+version = "2.0.0"
 target = "roblox"

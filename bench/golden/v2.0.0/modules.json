@@ -1,0 +1,222 @@
+{
+  "about": "two records that traded, bought a product, sent and received a transfer and were given an order",
+  "keys": [
+    {
+      "key": "u1234567890",
+      "store": "golden",
+      "value": {
+        "data": {
+          "badge": {
+            "image": {
+              "$buffer": ""
+            },
+            "stars": 0
+          },
+          "bag": {
+            "items": {},
+            "owned": {
+              "starter": true
+            }
+          },
+          "coins": {
+            "balance": 540
+          },
+          "level": {
+            "level": 1
+          },
+          "settings": {
+            "music": true,
+            "volume": 5
+          }
+        },
+        "format": 2,
+        "meta": {
+          "applied": {
+            "player/u2345678901": 1800000030000
+          },
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#1",
+              "since": 1800000000
+            },
+            "ownerWrite": 1800000054,
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 15,
+            "session": "job-a#1"
+          },
+          "ordersDone": {
+            "golden-ticket-1": 1
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 15
+          },
+          "receipts": {
+            "golden-purchase-1": 1
+          },
+          "sent": {
+            "player/u2345678901": 1800000000001
+          },
+          "serializers": {
+            "badge": 1
+          },
+          "tx": {
+            "resolved": {
+              "job-a.1": 1,
+              "job-a.2": -2
+            }
+          },
+          "versions": {
+            "level": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    },
+    {
+      "key": "u2345678901",
+      "store": "golden",
+      "value": {
+        "data": {
+          "badge": {
+            "image": {
+              "$buffer": ""
+            },
+            "stars": 0
+          },
+          "bag": {
+            "items": {},
+            "owned": {
+              "starter": true
+            }
+          },
+          "coins": {
+            "balance": 10
+          },
+          "level": {
+            "level": 1
+          },
+          "settings": {
+            "music": true,
+            "volume": 5
+          }
+        },
+        "format": 2,
+        "meta": {
+          "applied": {
+            "player/u1234567890": 1800000000001
+          },
+          "clock": {
+            "holder": {
+              "place": 1234567890,
+              "session": "job-a#2",
+              "since": 1800000000
+            },
+            "ownerWrite": 1800000057,
+            "sessions": 1
+          },
+          "lastSession": {
+            "revision": 12,
+            "session": "job-a#2"
+          },
+          "owner": {
+            "epoch": 1,
+            "renewCount": 11
+          },
+          "sent": {
+            "player/u1234567890": 1800000030000
+          },
+          "serializers": {
+            "badge": 1
+          },
+          "tx": {
+            "resolved": {
+              "job-a.1": 1,
+              "job-a.2": -2
+            }
+          },
+          "versions": {
+            "level": 1
+          },
+          "written": {
+            "owner": true
+          }
+        }
+      }
+    }
+  ],
+  "name": "modules",
+  "reads": [
+    {
+      "id": "1234567890",
+      "slice": "trades",
+      "value": {
+        "count": 2,
+        "resolved": [
+          {
+            "id": "job-a.1",
+            "n": 1,
+            "outcome": "applied"
+          },
+          {
+            "id": "job-a.2",
+            "n": 2,
+            "outcome": "aborted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "1234567890",
+      "slice": "receipts.again",
+      "value": "PurchaseGranted"
+    },
+    {
+      "id": "1234567890",
+      "slice": "orders.again",
+      "value": {
+        "detail": "AlreadyDone",
+        "ok": false,
+        "reason": "Duplicate"
+      }
+    },
+    {
+      "id": "1234567890",
+      "slice": "coins",
+      "value": {
+        "balance": 540
+      }
+    },
+    {
+      "id": "2345678901",
+      "slice": "trades",
+      "value": {
+        "count": 2,
+        "resolved": [
+          {
+            "id": "job-a.1",
+            "n": 1,
+            "outcome": "applied"
+          },
+          {
+            "id": "job-a.2",
+            "n": 2,
+            "outcome": "aborted"
+          }
+        ]
+      }
+    },
+    {
+      "id": "2345678901",
+      "slice": "gift.again",
+      "value": {
+        "balance": 15
+      }
+    }
+  ]
+}
