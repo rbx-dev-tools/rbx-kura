@@ -21,7 +21,7 @@ return function(spec: SpecTypes.Spec)
             table.insert(names, case.name)
             expect.equal(checkGolden(case), {}, case.name)
         end
-        expect.equal(names, { "released", "held", "migration" })
+        expect.equal(names, { "released", "held", "migration", "modules" })
     end)
 
     spec.test("a lost field or element is found, an added field is not", function(expect)

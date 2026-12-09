@@ -1,17 +1,20 @@
 -- The golden cases of this version (requirement A35), each played on a new memory world by the
 -- golden build (`declareGolden`), with its keys as the data store holds them after and what a
 -- load must read from them: a released record of several slices, one a crashed server left held,
--- and one an older build wrote before the migration of `level`. `lune run golden -- --write` writes them to `bench/golden/records/`.
+-- one an older build wrote before the migration of `level`, and two records that used the modules
+-- (design 38.5). `lune run golden -- --write` writes them to `bench/golden/records/`.
 local GoldenFormat = require("./GoldenFormat")
 local GoldenTypes = require("./GoldenTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local TestingTypes = require("../../src/testing/TestingTypes")
+local awaitGolden = require("./awaitGolden")
 local createMemoryWorld = require("../../src/testing/createMemoryWorld")
 local declareGolden = require("./declareGolden")
 local deepCopy = require("../../src/libraries/deepCopy")
 local encodeSnapshot = require("../../src/testing/encodeSnapshot")
+local readGolden = require("./readGolden")
 
-local PLAYER = GoldenFormat.PLAYER
+local PLAYER, FRIEND = GoldenFormat.PLAYER, GoldenFormat.FRIEND
 
 local function keysOf(
     world: TestingTypes.MemoryWorld,
@@ -58,6 +61,75 @@ local function play(golden: GoldenTypes.Golden): { GoldenTypes.Read }
     }
 end
 
+-- The record of the golden player and of a friend, after every module stored its zone in them: a
+-- product bought (receipts), an order of support applied (orders), a trade of coins applied and
+-- one aborted (transactions), a transfer sent and one received (inbox), on one server, then both released. The reads: the
+-- trades each keeps, the purchase and the order delivered again and granted once, and a new
+-- transfer that lands (`readGolden`).
+local function playModules(world: TestingTypes.MemoryWorld, golden: GoldenTypes.Golden): { GoldenTypes.Read }
+    local store = golden.store
+    local function run(what: string, call: () -> boolean)
+        local ok = false
+        assert(awaitGolden(world, golden, function()
+            ok = call()
+        end) and ok, what)
+    end
+    for _, id in { PLAYER, FRIEND } do
+        run(`{id} loads`, function(): boolean
+            return store.loadAsync(id).ok
+        end)
+    end
+    run("the purchase is granted", function(): boolean
+        local receipt = { PurchaseId = GoldenFormat.PURCHASE_ID, PlayerId = PLAYER, ProductId = GoldenFormat.PRODUCT }
+        return golden.receipts.processAsync(receipt) == "PurchaseGranted"
+    end)
+    run("the order is placed", function(): boolean
+        local amount: GoldenTypes.Amount = { amount = GoldenFormat.ORDER_COINS }
+        return golden.orders.applyAsync(PLAYER, GoldenFormat.ORDER_ID, golden.earn, amount, { by = "support" }).ok
+    end)
+    run("the order is applied", function(): boolean
+        return store.saveAsync(PLAYER) == "Saved" and store.saveAsync(PLAYER) == "Saved"
+    end)
+    local traded: GoldenTypes.Amount = { amount = GoldenFormat.TRADE_COINS }
+    run("the trade is done", function(): boolean
+        local trade = golden.transactions.transact({
+            golden.transactions.step(PLAYER, golden.give, traded),
+            golden.transactions.step(FRIEND, golden.earn, traded),
+        })
+        return trade.awaitAsync().ok
+    end)
+    -- The prepare of the friend fails: the second trade is aborted, and kept as such.
+    world.failNext("UpdateAsync", store.nameOf(FRIEND).key, "before")
+    run("the second trade is aborted", function(): boolean
+        local trade = golden.transactions.transact({
+            golden.transactions.step(PLAYER, golden.give, traded),
+            golden.transactions.step(FRIEND, golden.earn, traded),
+        })
+        return not trade.awaitAsync().ok
+    end)
+    local gift: GoldenTypes.Amount = { amount = GoldenFormat.GIFT_COINS }
+    for _, pair in { { PLAYER, FRIEND }, { FRIEND, PLAYER } } do
+        golden.inbox.send(pair[1], pair[2], golden.gift, gift)
+        world.advance(GoldenFormat.GIFT_SECONDS)
+    end
+    local coins = GoldenFormat.PRODUCT_COINS + GoldenFormat.ORDER_COINS - GoldenFormat.TRADE_COINS
+    assert(store.read(PLAYER, golden.coins).balance == coins, "every module moved the player's coins once")
+    assert(store.read(FRIEND, golden.coins).balance == GoldenFormat.TRADE_COINS, "and the friend's")
+    for _, id in { PLAYER, FRIEND } do
+        run(`{id} is released`, function(): boolean
+            return store.releaseAsync((assert(store.sessionOf(id), "held"))) == "Saved"
+        end)
+    end
+    return {
+        read(PLAYER, "trades", readGolden(world, golden, PLAYER, "trades")),
+        read(PLAYER, "receipts.again", "PurchaseGranted"),
+        read(PLAYER, "orders.again", { ok = false, reason = "Duplicate", detail = "AlreadyDone" }),
+        read(PLAYER, "coins", { balance = coins }),
+        read(FRIEND, "trades", readGolden(world, golden, FRIEND, "trades")),
+        read(FRIEND, "gift.again", { balance = GoldenFormat.TRADE_COINS + GoldenFormat.GIFT_COINS }),
+    }
+end
+
 local function writeGolden(): { GoldenTypes.Case }
     local cases: { GoldenTypes.Case } = {}
     local function add(case: GoldenTypes.Case)
@@ -100,6 +172,16 @@ local function writeGolden(): { GoldenTypes.Case }
         about = "written by the build before the migration of level, which stored it as a bare number",
         keys = keysOf(world, golden, { PLAYER }),
         reads = { read(PLAYER, "level", { level = 7 }) },
+    })
+
+    world = createMemoryWorld()
+    golden = declareGolden(world, "job-a", false)
+    reads = playModules(world, golden)
+    add({
+        name = "modules",
+        about = "two records that traded, bought a product, sent and received a transfer and were given an order",
+        keys = keysOf(world, golden, { PLAYER, FRIEND }),
+        reads = reads,
     })
 
     return cases
