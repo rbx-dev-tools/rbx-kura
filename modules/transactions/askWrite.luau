@@ -6,6 +6,7 @@ local Kura = require("./roblox_packages/Kura")
 local TransactionFormat = require("./TransactionFormat")
 local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
+local storedMemory = require("./storedMemory")
 
 local function askWrite(
     host: Kura.Host,
@@ -22,7 +23,7 @@ local function askWrite(
         prepare = prepare,
         resolve = resolve,
     }
-    host.setZone(session, TransactionFormat.ZONE, memory)
+    host.setZone(session, TransactionFormat.ZONE, storedMemory(memory))
 end
 
 return askWrite

@@ -40,8 +40,7 @@ return function(spec: SpecTypes.Spec)
         local record: { [unknown]: unknown } = asTable(world.stored("mygame", "u1234567890")) or {}
         local meta: { [unknown]: unknown } = asTable(record.meta) or {}
         local tx: { [unknown]: unknown } = asTable(meta.tx) or {}
-        expect.equal(tx.count, 1, "the page's stored excerpt")
-        expect.equal(tx.resolved, { [done.id] = { n = 1, outcome = "applied" } })
+        expect.equal(tx, { resolved = { [done.id] = 1 } }, "the page's stored excerpt")
         expect.equal(world.failures, {})
     end)
 end

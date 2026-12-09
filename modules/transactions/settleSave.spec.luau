@@ -17,7 +17,8 @@ local function prepared(record: string): TransactionTypes.Prepared
         participants = { record },
         steps = { { operation = "Coins.spend", args = 5 } },
         slices = { "coins" },
-        by = "b",
+        -- Read back from the id, up to its last ".": none in "t1".
+        by = "",
         at = 1,
     }
 end
@@ -36,9 +37,9 @@ return function(spec: SpecTypes.Spec)
             decision = "aborted",
         }
         bench.state.holds[session.sessionId] = hold
-        local asked = { resolved = {}, count = 0, resolve = { id = "t1", outcome = "aborted" } }
+        local asked = { resolved = {}, resolve = { id = "t1", outcome = "aborted" } }
         bench.host.setZone(session, ZONE, asked)
-        local inKey = { pending = future, resolved = {}, count = 0 }
+        local inKey = { pending = future, resolved = {} }
         local function save(written: boolean): KuraTypes.SaveContext
             return { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = written }
         end
@@ -64,7 +65,7 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local session = bench.load(USER)
         local future = prepared(session.record)
-        local asked = { resolved = {}, count = 0, prepare = future }
+        local asked = { resolved = {}, prepare = future }
         bench.host.setZone(session, ZONE, asked)
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = { [ZONE] = asked }, written = true }
@@ -85,7 +86,7 @@ return function(spec: SpecTypes.Spec)
             phase = "prepared",
         }
         bench.state.holds[session.sessionId] = hold
-        local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
+        local inKey = { resolved = { t1 = 1 } }
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = false }
         settleSave(bench.state, bench.state.members[1], session, "Saved", { [ZONE] = inKey }, save)
@@ -106,7 +107,7 @@ return function(spec: SpecTypes.Spec)
             decision = "committed",
         }
         bench.state.holds[session.sessionId] = hold
-        local inKey = { resolved = { t1 = { outcome = "aborted", n = 1 } }, count = 1 }
+        local inKey = { resolved = { t1 = -1 } }
         local save: KuraTypes.SaveContext =
             { session = session, revision = 7, releases = false, memory = {}, written = true }
         settleSave(bench.state, bench.state.members[1], session, "Failed", { [ZONE] = inKey }, save)

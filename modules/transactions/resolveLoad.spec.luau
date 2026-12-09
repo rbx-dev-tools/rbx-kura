@@ -228,7 +228,7 @@ return function(spec: SpecTypes.Spec)
         local foreign = { id = "t9", steps = "later", participants = { "player/u1" } }
         local record = readRecord(bench.world.stored(name.store, name.key))
         assert(record ~= nil, "no record")
-        record.zones[TransactionFormat.ZONE] = { pending = foreign, resolved = {}, count = 0 }
+        record.zones[TransactionFormat.ZONE] = { pending = foreign, resolved = {} }
         bench.world.put(name.store, name.key, writeRecord(record))
 
         local loaded = bench.store.loadAsync(USER)
@@ -244,7 +244,7 @@ return function(spec: SpecTypes.Spec)
         expect.equal(after.meta.owner.sessionId, nil, "the record was given back")
         expect.equal(
             after.zones[TransactionFormat.ZONE],
-            { pending = foreign, resolved = {}, count = 0 },
+            { pending = foreign, resolved = {} },
             "the write that gave it back carried the pending state untouched"
         )
     end)
@@ -264,7 +264,7 @@ return function(spec: SpecTypes.Spec)
         local later = { format = 2, decision = { state = "committed", participants = { session.record } } }
         bench.keys.t1 = later
         local seen: { [string]: unknown } = {
-            [TransactionFormat.ZONE] = { pending = future, resolved = {}, count = 0 },
+            [TransactionFormat.ZONE] = { pending = future, resolved = {} },
         }
         expect.equal(resolveLoad(bench.state, bench.state.members[1], session, seen), false)
         expect.equal(bench.keys.t1, later, "the key holds what it held")
@@ -290,7 +290,7 @@ return function(spec: SpecTypes.Spec)
         local theirs = { state = "committed", participants = { session.record }, acknowledged = {}, by = "c", at = 1 }
         bench.keys.t1 = theirs
         local seen: { [string]: unknown } = {
-            [TransactionFormat.ZONE] = { pending = future, resolved = {}, count = 0 },
+            [TransactionFormat.ZONE] = { pending = future, resolved = {} },
         }
         expect.equal(resolveLoad(bench.state, bench.state.members[1], session, seen), false)
         expect.equal(bench.keys.t1, theirs, "the key holds what it held")
@@ -326,7 +326,7 @@ return function(spec: SpecTypes.Spec)
         }
         bench.keys.t1 = { state = "committed", participants = { session.record }, acknowledged = {}, by = "b", at = 1 }
         local seen: { [string]: unknown } = {
-            [TransactionFormat.ZONE] = { pending = future, resolved = {}, count = 0 },
+            [TransactionFormat.ZONE] = { pending = future, resolved = {} },
         }
         expect.equal(resolveLoad(bench.state, bench.state.members[1], session, seen), false)
         expect.equal({ tried, saves }, { 1, 1 }, "no step and no write for a session that is gone")

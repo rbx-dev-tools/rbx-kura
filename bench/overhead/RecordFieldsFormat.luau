@@ -176,7 +176,7 @@ local FIELDS: { OverheadTypes.Field } = {
     {
         path = "meta.tx",
         owner = "transactions",
-        holds = "the prepared transaction, the last outcomes and their count",
+        holds = "the prepared transaction and the last outcomes",
         bound = "one pending transaction (its steps and their arguments), 20 outcomes of about 45 bytes",
         requirement = "T2: all or nothing, a late prepare refused",
         empty = "before the first transaction",

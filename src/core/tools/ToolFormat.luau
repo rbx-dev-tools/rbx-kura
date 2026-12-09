@@ -1,9 +1,9 @@
 -- Constants of the tools of a record (X2, X5, design 31.9).
 
 -- The fields a zone of `IN_FLIGHT_ZONES` keeps for good beside the value on its way, by zone: the
--- outcomes the transactions zone resolved (`resolved`, `count`). Any other field of that zone (its
+-- outcomes the transactions zone resolved (`resolved`). Any other field of that zone (its
 -- `pending` transaction, or one a newer build adds) is on its way.
-local KEPT_FIELDS: { [string]: { [string]: boolean } } = { tx = { resolved = true, count = true } }
+local KEPT_FIELDS: { [string]: { [string]: boolean } } = { tx = { resolved = true } }
 
 return table.freeze({
     -- The zones of the modules that hold value on its way (design 11.3, 11.4): the outbox, the

@@ -75,18 +75,18 @@ end
 return function(spec: SpecTypes.Spec)
     spec.test("a session that still holds the pending state is not acknowledged", function(expect)
         local bench = createBench()
-        bench.zones[A] = { pending = pending("t1"), resolved = {}, count = 0 }
+        bench.zones[A] = { pending = pending("t1"), resolved = {} }
         expect.equal(sweepTransaction(bench.ports, "t1"), "left")
         expect.equal(acknowledged(bench), { [B] = true }, "the load of A returned and proved nothing")
         expect.equal(bench.closed, { A, B }, "every session opened is closed")
 
         -- A pending state nobody here can read may be this transaction: not acknowledged either.
-        bench.zones[A] = { pending = { later = true }, resolved = {}, count = 0 }
+        bench.zones[A] = { pending = { later = true }, resolved = {} }
         expect.equal(sweepTransaction(bench.ports, "t1"), "left")
         expect.equal(acknowledged(bench), { [B] = true })
 
         -- The pending state of another transaction says this one is resolved there.
-        bench.zones[A] = { pending = pending("t2"), resolved = {}, count = 0 }
+        bench.zones[A] = { pending = pending("t2"), resolved = {} }
         expect.equal(sweepTransaction(bench.ports, "t1"), "removed")
         expect.equal(bench.keys.t1, nil)
         expect.equal(bench.closed, { A, B, A, A }, "a record already acknowledged is not opened again")

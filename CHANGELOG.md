@@ -3,7 +3,26 @@
 What changes for a game that uses the library. The requirements have their own changelog in
 [`docs/requirements.md`](docs/requirements.md#changelog).
 
-## 1.2.x (unreleased)
+## 2.0.x (unreleased)
+
+### Changed
+
+- **Breaking, stored format: the zone `meta.tx` of the transactions module is smaller.** An
+  outcome is stored as a whole number, `n` for an applied trade and `-n` for an aborted one,
+  instead of `{ n, outcome }`; the count of trades and the server that started a pending trade
+  are no longer stored, since they are read back from the outcomes and from the trade's id. About
+  45 bytes an outcome instead of 71, so about 0.9 KB instead of 1.4 KB for 20 outcomes. The API
+  is unchanged: `listAsync` answers the same `TradesView`
+  ([A record's trades](docs/modules/trades.md#a-records-trades)).
+- This build reads only the new form. A record that traded under 1.x still loads, but forgets the
+  outcomes it remembered, so a late copy of one of those trades is no longer refused, and its
+  trades are numbered from 1 again; its next write stores the new form. **Wipe a test store that
+  may hold a trade in flight** before moving it to this version. Until that write, `eraseAsync`
+  and `restoreAsync` answer `Busy` for such a record, whose stored count is now an unknown field
+  of the zone. A build of 1.2 or older that reads a record written by this one (a rollback) skips
+  its outcomes too.
+- The golden records cover the zones of the modules: a case `modules` plays two records that
+  traded, bought a product, sent and received a transfer and were given an order.
 
 ## 1.2.0 (2026-12-07)
 

@@ -13,9 +13,9 @@ return function(spec: SpecTypes.Spec)
     end)
 
     spec.test("a transactions zone is on its way only while a transaction is pending", function(expect)
-        local resolved = { ["trade/1"] = { outcome = "applied", n = 1 } }
-        expect.equal(inFlight({ tx = { resolved = resolved, count = 1 } }), false, "a player who traded once")
-        expect.equal(inFlight({ tx = { pending = { id = "trade/2" }, resolved = resolved, count = 1 } }), true)
-        expect.equal(inFlight({ tx = { resolved = {}, count = 0, later = true } }), true, "a field it does not know")
+        local resolved = { ["job.1"] = 1 }
+        expect.equal(inFlight({ tx = { resolved = resolved } }), false, "a player who traded once")
+        expect.equal(inFlight({ tx = { pending = { id = "job.2" }, resolved = resolved } }), true)
+        expect.equal(inFlight({ tx = { resolved = {}, later = true } }), true, "a field it does not know")
     end)
 end

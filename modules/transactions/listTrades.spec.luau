@@ -137,7 +137,7 @@ return function(spec: SpecTypes.Spec)
         local record = readRecord(world.stored("Players", USER_KEY))
         assert(record ~= nil, "no record")
         local foreign = { id = "t9", steps = "later" }
-        record.zones[TransactionFormat.ZONE] = { pending = foreign, resolved = {}, count = 0 }
+        record.zones[TransactionFormat.ZONE] = { pending = foreign, resolved = {} }
         world.put("Players", USER_KEY, writeRecord(record))
         local result = transactions.listAsync(USER)
         assert(result.ok, "listed")

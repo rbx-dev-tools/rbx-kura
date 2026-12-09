@@ -60,6 +60,8 @@ export type Prepared = {
     steps: { Kura.NamedStep },
     -- The slices reserved until the decision.
     slices: { string },
+    -- The server that started the transaction: its id is "<job id>.<n>", and this is the id up to
+    -- its last ".", read back from it and never stored (design 38.3).
     by: string,
     at: number,
 }
@@ -87,15 +89,15 @@ export type TradesView = {
     foreign: unknown?,
 }
 
--- The zone `tx` of a record, as a write of its owner stores it.
+-- The zone `tx` of a record, as a write of its owner stores it (design 38.3).
 export type Zone = {
     -- The pending transaction of the record: its future state, or the stored value this build
     -- could not read as one, put back as it was.
     pending: unknown,
-    -- The last outcomes, by transaction id. `n` orders them: the oldest are dropped first.
-    resolved: { [string]: Recorded },
-    -- How many outcomes this record ever recorded.
-    count: number,
+    -- The last outcomes, by transaction id: `n` for an applied one, `-n` for an aborted one, `n`
+    -- from 1. `n` orders them: the oldest are dropped first. How many outcomes the record ever
+    -- recorded is not stored: it is the highest `n` kept, since the most recent is always kept.
+    resolved: { [string]: number },
 }
 
 -- The same zone once read, from a key or from the memory of a session: what the key held at the

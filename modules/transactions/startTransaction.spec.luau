@@ -241,8 +241,8 @@ return function(spec: SpecTypes.Spec)
             local save: KuraTypes.SaveContext =
                 { session = session, revision = 1, releases = false, memory = {}, written = false }
             local prepare = { id = "t1", participants = {}, steps = {}, slices = {}, by = "job", at = 1 }
-            local inKey = { resolved = { t1 = { outcome = "applied", n = 1 } }, count = 1 }
-            local memory = { resolved = {}, count = 0, prepare = prepare }
+            local inKey = { resolved = { t1 = 1 } }
+            local memory = { resolved = {}, prepare = prepare }
             expect.equal(merge("tx", inKey, memory, save), inKey, "the prepare is refused")
         end)
     end)

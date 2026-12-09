@@ -25,6 +25,7 @@
 -- `data` in the write that removes it from the zone and records the outcome.
 local TransactionTypes = require("./TransactionTypes")
 local readZone = require("./readZone")
+local storedOutcomes = require("./storedOutcomes")
 local storedPrepared = require("./storedPrepared")
 
 local function mergeTransaction(stored: unknown, memory: unknown, kept: number): TransactionTypes.Zone?
@@ -69,7 +70,8 @@ local function mergeTransaction(stored: unknown, memory: unknown, kept: number):
     if carried == nil and held == 0 then
         return nil
     end
-    return { pending = carried, resolved = resolved, count = count }
+    -- The count is not stored: the outcome just recorded is the highest `n`, and is kept.
+    return { pending = carried, resolved = storedOutcomes(resolved) }
 end
 
 return mergeTransaction

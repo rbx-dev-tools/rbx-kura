@@ -258,10 +258,10 @@ return function(spec: SpecTypes.Spec)
         bench.host.apply(session, "Coins.earn", 50, nil, "game")
         -- No hold here: the zone alone says so, as after a prepare whose coordinator is gone.
         local other = { id = "t7", participants = { session.record }, steps = {}, slices = {}, by = "b", at = 1 }
-        bench.host.setZone(session, TransactionFormat.ZONE, { pending = other, resolved = {}, count = 0 })
+        bench.host.setZone(session, TransactionFormat.ZONE, { pending = other, resolved = {} })
         local refused = bench.transactions.transact({ bench.spend(USER, 5) })
         expect.equal(refused.result(), { ok = false, reason = "Busy", detail = session.record })
-        bench.host.setZone(session, TransactionFormat.ZONE, { pending = { later = true }, resolved = {}, count = 0 })
+        bench.host.setZone(session, TransactionFormat.ZONE, { pending = { later = true }, resolved = {} })
         expect.equal(bench.transactions.transact({ bench.spend(USER, 5) }).status(), "failed", "nor one it cannot read")
         expect.equal(bench.calls.update, 0)
         bench.host.setZone(session, TransactionFormat.ZONE, nil)
