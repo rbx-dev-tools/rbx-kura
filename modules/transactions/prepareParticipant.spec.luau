@@ -19,7 +19,8 @@ local function future(id: string, record: string): TransactionTypes.Prepared
         participants = { record },
         steps = { { operation = "Coins.spend", args = 5 } },
         slices = { "coins" },
-        by = "a",
+        -- Read back from the id, up to its last ".": none in these ids.
+        by = "",
         at = 1,
     }
 end
@@ -35,7 +36,7 @@ return function(spec: SpecTypes.Spec)
         local session = bench.load(USER)
         local prepared = future("t1", session.record)
         -- Memory already shows the pending state: only a saved write may be believed.
-        bench.host.setZone(session, ZONE, { pending = prepared, resolved = {}, count = 0 })
+        bench.host.setZone(session, ZONE, { pending = prepared, resolved = {} })
         local hold: TransactionTypes.Hold = {
             member = bench.state.members[1],
             name = session.record,
@@ -67,7 +68,7 @@ return function(spec: SpecTypes.Spec)
         }
         -- The merge refused it: the key already holds an outcome for this transaction.
         expect.equal(prepareParticipant(hold), false, "the key holds no pending state")
-        bench.host.setZone(session, ZONE, { pending = future("t2", session.record), resolved = {}, count = 0 })
+        bench.host.setZone(session, ZONE, { pending = future("t2", session.record), resolved = {} })
         expect.equal(prepareParticipant(hold), false, "nor does the one of another transaction count")
     end)
 
@@ -75,14 +76,13 @@ return function(spec: SpecTypes.Spec)
         local bench = createTransactionBench()
         local session = bench.load(USER)
         local inKey = future("t1", session.record)
-        local outcomes = { t0 = { outcome = "applied", n = 3 } }
-        bench.host.setZone(session, ZONE, { pending = inKey, resolved = outcomes, count = 3 })
+        bench.host.setZone(session, ZONE, { pending = inKey, resolved = { t0 = 3 } })
         askWrite(bench.state.host, session, future("t2", session.record), nil)
         askWrite(bench.state.host, session, future("t3", session.record), nil)
         local memory = readZone(bench.host.zone(session, ZONE))
         expect.equal(memory.pending, inKey)
-        expect.equal(memory.resolved, outcomes)
-        expect.equal(memory.count, 3)
+        expect.equal(memory.resolved, { t0 = { outcome = "applied", n = 3 } })
+        expect.equal(memory.count, 3, "the highest n kept")
         expect.equal(memory.prepare and memory.prepare.id, "t3", "the last ask is the one the next write carries")
         askWrite(bench.state.host, session, nil, { id = "t1", outcome = "aborted" })
         memory = readZone(bench.host.zone(session, ZONE))

@@ -106,7 +106,7 @@ Every field the library writes beside the slices of a game, who writes it, and t
 | `meta.ordersDone` | orders | ids of the orders done | 500, about 43 bytes each | T3 | before the first order |
 | `meta.ordersRefused` | orders | a summary of each refused order: kind, sender, operation, reason, time | 50, about 140 bytes each | X4 | while none refused |
 | `meta.hold` | orders | the order that holds the record | one entry | X4 | while no hold |
-| `meta.tx` | transactions | the prepared transaction, the last outcomes, their count | one transaction, 20 outcomes | T2 | before the first transaction |
+| `meta.tx` | transactions | the prepared transaction, the last outcomes | one transaction, 20 outcomes | T2 | before the first transaction |
 | `meta.giftIntents` | gifts | per gift product, the receiver chosen before the prompt | one per gift product | A33 | while no gift is being bought |
 | `meta.ground` | drops | the record's items lying on the ground | 50, one more refused with `TooMany`; each back after 300 s | T1, I1 | while nothing is on the ground |
 | `meta["shared.<kind>"]` | shared | per shared kind, the writer id, the next sequence number and the intents | one per kind, 20 intents | P6 | before the first `applyFor` on the kind |

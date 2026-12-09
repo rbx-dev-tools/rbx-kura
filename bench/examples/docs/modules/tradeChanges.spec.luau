@@ -35,11 +35,9 @@ local function leftByVersionOne(world: Testing.MemoryWorld)
             participants = participants,
             steps = { { operation = "Bag.buy", args = { sword = "sword-1", price = 30 } } },
             slices = { "bag" },
-            by = "old-server",
             at = 0,
         },
         resolved = {},
-        count = 0,
     }
     world.put(name.store, name.key, writeRecord(record))
     world.put("TradeDecisions", ID, {

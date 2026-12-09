@@ -18,6 +18,7 @@ local isServing = require("./isServing")
 local mergeTransaction = require("./mergeTransaction")
 local readZone = require("./readZone")
 local resolveInMemory = require("./resolveInMemory")
+local storedMemory = require("./storedMemory")
 
 local function settleSave(
     state: TransactionTypes.State,
@@ -56,7 +57,7 @@ local function settleSave(
             prepare = prepare,
             resolve = resolve,
         }
-        host.setZone(session, zone, memory)
+        host.setZone(session, zone, storedMemory(memory))
     end
 
     local hold = state.holds[session.sessionId]

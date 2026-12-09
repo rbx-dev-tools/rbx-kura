@@ -82,11 +82,11 @@ The seller's record before and after (the buyer's changes the same way: 100 coin
     ```json
     {
       "data": { "bag": { "coins": 30, "swords": {} } },
-      "meta": { "tx": { "count": 1, "resolved": { "a.1": { "n": 1, "outcome": "applied" } } } }
+      "meta": { "tx": { "resolved": { "a.1": 1 } } }
     }
     ```
 
-`meta.tx` remembers the last 20 trades of the record and how each ended, by trade id (`trade.id`, here `a.1`), so a late copy of a step can never apply twice. While a trade runs, it also holds the steps waiting for the decision.
+`meta.tx` remembers the last 20 trades of the record and how each ended, by trade id (`trade.id`, here `a.1`), so a late copy of a step can never apply twice: `n` for an applied trade and `-n` for an aborted one, `n` counting the trades of the record from 1 (here the first, applied). While a trade runs, it also holds the steps waiting for the decision.
 
 ## Installing it
 

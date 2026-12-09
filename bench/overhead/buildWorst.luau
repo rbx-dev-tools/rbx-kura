@@ -20,6 +20,7 @@ local TransactionFormat = require("../../modules/transactions/TransactionFormat"
 local TransactionTypes = require("../../modules/transactions/TransactionTypes")
 local asTable = require("../../src/libraries/asTable")
 local storedDelivery = require("../../modules/inbox/storedDelivery")
+local storedPrepared = require("../../modules/transactions/storedPrepared")
 
 local NOW = 1_800_003_600
 
@@ -127,14 +128,15 @@ local function buildWorst(typical: unknown, encode: (value: unknown) -> string):
         participants = participants,
         steps = { { operation = "Coins.give", args = { amount = 50 } } },
         slices = { "coins" },
-        by = `{OverheadFormat.JOB}#1`,
+        by = OverheadFormat.JOB,
         at = NOW,
     }
-    local resolved: { [string]: TransactionTypes.Recorded } = {}
+    -- The outcomes as the zone stores them (design 38.3): `n` applied, `-n` aborted.
+    local resolved: { [string]: number } = {}
     for n = 1, TransactionFormat.OUTCOMES_KEPT do
-        resolved[`{OverheadFormat.JOB}.{100 + n}`] = { outcome = "applied", n = 100 + n }
+        resolved[`{OverheadFormat.JOB}.{100 + n}`] = -(100 + n)
     end
-    local tx: TransactionTypes.Zone = { pending = pending, resolved = resolved, count = 120 }
+    local tx: TransactionTypes.Zone = { pending = storedPrepared(pending), resolved = resolved }
     meta[TransactionFormat.ZONE] = tx
 
     local intents: { [string]: GiftTypes.Intent } = {}

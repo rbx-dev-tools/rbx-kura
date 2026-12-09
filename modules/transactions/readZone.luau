@@ -1,6 +1,11 @@
 -- Narrows the zone `tx` of a record, or of the memory of a session, to its typed shape. A value
--- that is absent or not a zone reads as an empty one; an outcome that is not one is skipped. The
--- two fields that only memory has (`prepare`, `resolve`) are read when they are there.
+-- that is absent or not a zone reads as an empty one. The two fields that only memory has
+-- (`prepare`, `resolve`) are read when they are there.
+--
+-- An outcome is stored as a whole number (design 38.3): `n` for an applied trade, `-n` for an
+-- aborted one. Any other value is skipped, the table `{ n, outcome }` of a 1.x build included
+-- (design 38.4): the record forgets that outcome. The count is the highest `n` kept, since the
+-- most recent outcome is always kept; a stored `count` is not read.
 --
 -- A pending state that is there and cannot be read as one (another build wrote it) is never read
 -- as "none": it is handed back as it is, in `foreign`, for the write that carries it through and
@@ -24,17 +29,18 @@ local function readZone(value: unknown): TransactionTypes.Memory
     local resolved: { [string]: TransactionTypes.Recorded } = {}
     local highest = 0
     local stored: { [unknown]: unknown } = asTable(fields.resolved) or {}
-    for id, one in stored do
-        local recorded = asTable(one)
-        local outcome: TransactionTypes.Outcome? = if recorded ~= nil then readOutcome(recorded.outcome) else nil
-        local n = if recorded ~= nil then recorded.n else nil
-        if type(id) == "string" and outcome ~= nil and type(n) == "number" then
+    for id, signed in stored do
+        if type(id) == "string" and type(signed) == "number" and signed ~= 0 and signed % 1 == 0 then
+            local n = math.abs(signed)
+            local outcome: TransactionTypes.Outcome = "aborted"
+            if signed > 0 then
+                outcome = "applied"
+            end
             local entry: TransactionTypes.Recorded = { outcome = outcome, n = n }
             resolved[id] = entry
             highest = math.max(highest, n)
         end
     end
-    local count = fields.count
     local asked = asTable(fields.resolve)
     local askedId = if asked ~= nil then asked.id else nil
     local askedOutcome: TransactionTypes.Outcome? = if asked ~= nil then readOutcome(asked.outcome) else nil
@@ -48,7 +54,7 @@ local function readZone(value: unknown): TransactionTypes.Memory
         foreign = foreign,
         resolved = resolved,
         -- Never under an `n` already given, so a new outcome is always the most recent.
-        count = math.max(if type(count) == "number" then count else 0, highest),
+        count = highest,
         prepare = readPrepared(fields.prepare),
         resolve = if type(askedId) == "string" and askedOutcome ~= nil
             then { id = askedId, outcome = askedOutcome }

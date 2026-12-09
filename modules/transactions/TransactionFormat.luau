@@ -29,7 +29,8 @@ table.freeze(REQUIRED_HOOKS)
 --                    for the abort; past five minutes a player waits on a trade for nothing.
 --   outcomesKept     at least one: the write that records an outcome must keep it, or the
 --                    coordinator never sees it and the record stays Busy for the session. Each
---                    one takes about 60 bytes of every record that traded.
+--                    one takes about 45 bytes of every record that traded (a job id of 36
+--                    characters).
 --   maxParticipants  each participant costs two record writes, one after the other.
 local LIMIT_RANGES: { [string]: TransactionTypes.LimitRange } = {
     abortSeconds = { low = 1, high = 300, whole = false },
