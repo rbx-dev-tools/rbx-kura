@@ -21,6 +21,21 @@ return function(spec: SpecTypes.Spec)
         )
     end)
 
+    spec.test("TooManyRequests, as a production game logged it, waits as a code of the experience", function(expect)
+        -- Reported by roworld (requirements section 0), not measured by us: the service turned
+        -- the request back past the server's own limits, so the wait is the longer one.
+        local logged = "DataStoreService: TooManyRequests: Too many requests, try again later. API: GetAsync"
+        expect.equal(classifyThrottle(logged), "experience")
+        expect.equal(classifyThrottle("TooManyRequests"), "experience")
+    end)
+
+    spec.test("a dropped request is a code of the server wherever its words stand", function(expect)
+        local prefixed = "DataStoreService: 301: GetAsync request dropped. Request was throttled but queue was full."
+        expect.equal(classifyThrottle(prefixed), "server")
+        expect.equal(classifyThrottle("GetAsync request dropped."), "server")
+        expect.equal(classifyThrottle("the throttled request queue was full"), "server")
+    end)
+
     spec.test("any other error is no throttle code", function(expect)
         expect.equal(classifyThrottle("502: API Services rejected the request with error 500."), nil)
         expect.equal(classifyThrottle("105: Serialized value exceeds 4MB limit."), nil)

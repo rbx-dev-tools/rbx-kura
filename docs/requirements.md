@@ -204,6 +204,8 @@ Checked against the official documentation on 2026-11-30: [error codes and limit
 
 **Reported, not measured by us.** A Luau Execution task has no players, so an API that needs a player in the server cannot be tried there as a game would call it. `RunService.PostSimulation` reportedly never fires in a Luau Execution task, so nothing of the library may depend on it (A12).
 
+- **`TooManyRequests`.** A production game, roworld (credited below; read, never run, its code under AGPL-3.0 never taken), logged about 9,000 a day of `DataStoreService: TooManyRequests: Too many requests, try again later. API: GetAsync` at busy times, and treats `TooManyRequests`, `queue was full` and `request dropped` as throttles. The text has no number and is none of the documented codes. The library takes it as a throttle of the experience's level for the wait of a retry (`classifyThrottle`, E3): the server's own limits have their own codes, so the service turned this request back past them, on limits every server shares, and the longer jittered wait keeps servers from retrying together. What it says of a write is not known, so `classifyError` keeps it `Unknown` (E1). It also counts as `throttled` in the health of the calls.
+
 **Still open**, to measure on the real service:
 
 - whether a request over the experience budget fails or waits, and the per-server rates with players and under load;
@@ -487,6 +489,7 @@ The library was designed after reading other libraries and the literature on dis
 | [DataStore2](https://github.com/Kampfkarren/Roblox) | Kampfkarren, custom license | Ideas only, never code, because its license forbids reuse on our terms. All slices of a player combined in one record (S1), a serializer per slice (A2), and validation before a write. |
 | uright | Kampfkarren, unpublished | Ideas only, from the author's public descriptions. The shape of a slice declaration (`key`, `default`, `validate`, a serializer), one record per player, pure commits (A2, A4), and the warning that a bench made of mocks tests its mocks, hence the real-server trial (section 8). |
 | DocumentService | anthony0br, MIT | A union of reasons per call (`Document.luau`, lines 95 to 104), so a match lists only what a call can answer (A13). Idea only. |
+| [roworld](https://github.com/lukechatton/roworld) | lukechatton, AGPL-3.0 | Facts from a game in production, never code (its license forbids it here): the `TooManyRequests` error it logged at busy times and treats as a throttle with `queue was full` and `request dropped` (E3, section 0). |
 
 ### Literature
 
