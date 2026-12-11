@@ -30,4 +30,11 @@ return function(spec: SpecTypes.Spec)
         expect.equal(classifyError(server), "Unknown")
         expect.equal(classifyError("StandardWriteGameServerThrottled"), "Unknown")
     end)
+
+    spec.test("TooManyRequests stays Unknown: nothing shows the request never landed", function(expect)
+        -- A text a production game logged (requirements section 0): a throttle for the wait of
+        -- the retry (`classifyThrottle`), and no number, so no proof that nothing was written.
+        local logged = "DataStoreService: TooManyRequests: Too many requests, try again later. API: GetAsync"
+        expect.equal(classifyError(logged), "Unknown")
+    end)
 end

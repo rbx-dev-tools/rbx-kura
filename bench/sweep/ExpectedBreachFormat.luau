@@ -13,7 +13,8 @@
 -- docs/bench.md, "Expected breaches"). `CHECK` stays listed for `corruptSlice` on the naive
 -- adapters: they write over a record they cannot read, so its coins no longer add up. A scenario
 -- or a requirement that stops breaching stays listed until the list is taken again: an entry only
--- lets a breach through, it never asks for one.
+-- lets a breach through, it never asks for one. `matchEnd` was added from 4 seeds of each
+-- baseline (`sweep --scenario matchEnd --seeds 4`), to be taken again from the next full sweep.
 local BREACHES: { [string]: { [string]: { string } } } = {
     ["naive"] = {
         changeOfServer = { "I1", "P4", "T1", "T4" },
@@ -30,6 +31,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         giftThenCrash = { "I1", "T1", "T4" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T4" },
+        matchEnd = { "E5", "I1", "P2", "P4", "T1", "T4", "T5" },
         ordinaryActionSpam = { "I1", "T1", "T4" },
         placesPublishedApart = { "I1", "P1", "S3", "T1", "T4" },
         rapidRejoinSameServer = { "I1", "P4", "T1", "T4" },
@@ -73,6 +75,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         lateRedelivery = { "I1", "P1", "T1", "T3" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
+        matchEnd = { "E5", "I1", "P2", "P4", "T1", "T2", "T3", "T4", "T5" },
         nameVersionChanged = { "I1", "N5", "T1", "T3" },
         ordinaryActionSpam = { "I1", "T1", "T3" },
         orphanTransaction = { "I1", "T1", "T3" },
@@ -119,6 +122,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         giftThenCrash = { "I1", "T1", "T4" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T4" },
         massDepartures = { "I1", "P1", "P2", "T1", "T2", "T4" },
+        matchEnd = { "E5", "I1", "P2", "P4", "T1", "T2", "T4", "T5" },
         ordinaryActionSpam = { "I1", "T1", "T4" },
         placesPublishedApart = { "I1", "P1", "S3", "T1", "T4" },
         rapidRejoinSameServer = { "I1", "P4", "T1", "T4" },
@@ -158,6 +162,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         giftThenCrash = { "I1", "T1", "T4" },
         lostReleaseMessage = { "I1", "P2", "P3", "T1", "T4" },
         massDepartures = { "I1", "P2", "P3", "T1", "T4" },
+        matchEnd = { "P2", "T1" },
         receiptGrantImpossible = { "I1", "P2", "T1", "T4" },
         receiptReplay = { "P2" },
         refusedString = { "E7", "I1", "P2", "T1", "T4" },
@@ -182,6 +187,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         giftThenCrash = { "I1", "T1", "T4" },
         lostReleaseMessage = { "I1", "P2", "P3", "T1", "T4" },
         massDepartures = { "I1", "P2", "P3", "T1", "T4" },
+        matchEnd = { "P2", "T1" },
         receiptGrantImpossible = { "I1", "P2", "T1", "T4" },
         receiptReplay = { "P2" },
         refusedString = { "E7", "I1", "P2", "T1", "T4" },

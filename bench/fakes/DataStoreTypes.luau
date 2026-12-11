@@ -131,10 +131,13 @@ export type ServerBudget = {
 
 -- The read cache of a server: a value it read or wrote is served again, without a request, for a
 -- few seconds. How long each cached value lives is drawn from the seed within `lifetime`; a
--- scenario narrows or widens the range, and `max = 0` turns the cache off.
+-- scenario narrows or widens the range, and `max = 0` turns the cache off. `stores` gives some
+-- data stores, by name, a range of their own in place of `lifetime` (empty unless a scenario sets
+-- one): one draw per cached value either way, so a run that sets none draws as before.
 export type CacheControl = {
     lifetime: Latency,
-    sampleLifetime: () -> number,
+    stores: { [string]: Latency },
+    sampleLifetime: (store: string) -> number,
 }
 
 export type Latency = { min: number, max: number }

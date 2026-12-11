@@ -21,6 +21,7 @@ local lateOldSave = require("./stories/lateOldSave")
 local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
+local matchEnd = require("./stories/matchEnd")
 local nameVersionChanged = require("./stories/nameVersionChanged")
 local ordersWhilePlaying = require("./stories/ordersWhilePlaying")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
@@ -51,6 +52,7 @@ local scopedIdPlayer = require("./stories/scopedIdPlayer")
 local serverCrash = require("./stories/serverCrash")
 local serverLosesDataStore = require("./stories/serverLosesDataStore")
 local sharedBank = require("./stories/sharedBank")
+local sharedBankCached = require("./stories/sharedBankCached")
 local sharedCounter = require("./stories/sharedCounter")
 local sharedMembers = require("./stories/sharedMembers")
 local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
@@ -98,6 +100,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     dataStoreOutage1Hour,
     failedRead,
     shutdownFiftyPlayers,
+    matchEnd,
     restartAnnounced,
     restartAnnouncedSlowStore,
     fullServerRenewals,
@@ -110,6 +113,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     viewWhileHeld,
     worldRecord,
     sharedBank,
+    sharedBankCached,
     sharedCounter,
     sharedMembers,
     awayTimeSkewedClocks,

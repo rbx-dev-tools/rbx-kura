@@ -412,7 +412,23 @@ the 30 runs: a refusal that moves nothing leaves the settled state whole. `share
 show it, a hatch is never refused. A first mutant, a transform that writes nothing when every
 operation of a call was refused, was never triggered: a server writes a key at most every 6
 seconds and the read cache lasts at most 4, so these scenarios never run the transform on a cached
-value. That path of the shared mode is one no scenario reaches yet.
+value. On the real service the path is reached, more seldom: a retry or a read of the key within
+4 s of the server's next write.
+
+`sharedBankCached` reaches it. The fake's cache takes a range per store (`world.cache.stores`, one
+draw per cached value as before, so a run that sets none is unchanged), and the scenario keeps the
+guild's key 6 to 12 s, past the time between two writes of a server: its next write often runs the
+transform on the value its last one left, while another server wrote since. A withdrawal refused
+on that stale value must not end the call: the transform writes the writer's log, the commit is
+conditional, and the service runs it again on the current value. The mutant
+(`modules/shared/sharedTransform.luau`, `wrote = true` made `wrote = wrote or refusal == nil`, so
+a writer whose operations were all refused writes nothing and `UpdateAsync` cancels on the stale
+refusal) breaches P6 on 6 of seeds 1 to 10 (2 with a withdrawal refused while every order had the
+coins, 4 whose answers no order could be found for within the search's budget), and on none of
+seeds 1 to 5 of `sharedBank`. Without the mutant, seeds 1 to 20 pass. The scenario has one
+deposit for two withdrawals, so the bank runs low and refusals are common, and a tenth of the
+writes fail instead of a quarter: with a quarter, the overlapping answers of a bank near empty
+made seed 2 of the clean code a search with no verdict.
 
 **Limits.** A history that admits an order is cheap; one that admits none must be searched to the
 end, and a window where 30 operations overlap (writes failing for a minute delay the answers by up
@@ -498,13 +514,15 @@ point where sert departs from what the real service did in our runs:
   in one hour (Q6).
 - **No budget by default** (`datastoreBudget` unset), else one rate per bucket with no queue.
   Measured: 120 at the start, 60 a minute for a server with no player, a queue of 30.
-- **sert refuses more than 4 user ids (error 106) and metadata over 300 bytes; the bench enforces
-  neither.** Kura carries user ids and metadata through its writes (`carryKeyInfo`), so these are
-  two cases for the conformance suite to measure on the real service before the fake follows:
-  `userIdsPerKey` and `metadataSizePerKey`, written (see
-  [User ids and metadata per key](#user-ids-and-metadata-per-key): the documentation gives 300
-  characters, not bytes, names error 512 and 511, and gives no figure for user ids; error 106 is
-  another error there). Credit for the hint: sert's model, only read.
+- **sert refuses more than 4 user ids (error 106) and metadata over 300 bytes.** Kura carries user
+  ids and metadata through its writes (`carryKeyInfo`), so these became two conformance cases,
+  `userIdsPerKey` and `metadataSizePerKey`, and run gh-48784768877 measured them (see
+  [User ids and metadata per key](#user-ids-and-metadata-per-key)). sert was right on 4 user ids
+  and wrong on the error: the service raises 512 (`UserID size exceeds limit of 4`), not 106. It
+  was right on bytes where the documentation says characters: the documentation gives "300
+  characters in all", the service's own error says `exceeds 300 bytes limit`, and a two byte
+  character counts twice. The fake now enforces both, with the service's texts. Credit for the
+  hint: sert's model, only read.
 
 **Verdict: do not run it.** The reading above is the comparison; its last point became two
 conformance cases.
@@ -518,7 +536,7 @@ conformance cases.
 | 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half. **Built**: `explore` takes any scenario of either bench, and with no scenario explores them all; the tier is listed, not yet run |
 | 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token. **Done** |
 | 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at. **Built** |
-| 6 | Conformance cases for 4 user ids and 300 bytes of metadata | **written** (`userIdsPerKey`, `metadataSizePerKey`); one run of the suite on the real service remains | two limits of the fake checked, or added |
+| 6 | Conformance cases for 4 user ids and 300 bytes of metadata | **measured** by run gh-48784768877 (`userIdsPerKey`, `metadataSizePerKey`) and enforced by the fake | two limits of the fake added, with the service's error texts |
 | 7 | Linearizability of the shared mode's answers, with operations of unknown outcome. **Built** (`checkSharedAnswers`, point 3) | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
 | 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock`. **Built**, both on in the swarm soups |
 
@@ -1020,6 +1038,7 @@ capabilities without which it is not run.
 | `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
 | `failedRead` | E5 |  | A player arrives on a server that can neither read nor write that player's key for a while: nothing may be written over the data it could not read. |
 | `shutdownFiftyPlayers` | E4 |  | A server with fifty players shuts down while every data store call takes one to three seconds; eight players had just left, so their releases are still in flight. |
+| `matchEnd` | E1, E2, E3, P4 |  | The end of a 50-player match, as a production game saw it (roworld, credited in requirements section 0): fifty players join a fresh server within seconds and play; at the end each one earns and buys, and all leave within seconds while the server's budget shrinks with them (the fake's rate and cap follow the players connected); the fifty join a new match server at once, which loads fifty records together. On the fake the shrinking budget alone throttles nothing (a release costs one `UpdateAsync` and one `SetIncrementAsync`, and 180 remain with no player), so both bursts also meet `TooManyRequests` on 30 % of the calls of both servers until 20 s after the second burst, the text the game logged. Lossless. |
 | `restartAnnounced` | E8, P4 | restart | The platform announces the restart of a server with fifty players, and the restart comes up to five minutes after the announced time: every record is saved at the announcement and again as the time nears, the players who stay keep saving, and the close releases every record. |
 | `restartAnnouncedSlowStore` | E8, E4 | restart | The same announced restart while every data store call takes one to three seconds, the restart coming within twenty seconds of the announced time: both saves still land, and the close releases every record. |
 | `fullServerRenewals` | E10, E3 |  | A server holds the records of fifty players for an hour and nobody plays: every write is a renewal, under the request budgets of a full server. |
@@ -1034,6 +1053,7 @@ capabilities without which it is not run.
 | `sharedBank` | P6 | shared | Eight players on three servers earn coins, then deposit into and withdraw from one guild bank, the coins moving with their records through `applyFor` (design 34). For 100 s every write of the shared keys fails a quarter of the time before it lands and a quarter of the time after; one server crashes and its players move; another freezes with its players gone elsewhere, then thaws. At the end every player comes back to a fresh server long enough for what waits in their record to be answered. |
 | `sharedCounter` | P6 | shared | The same story, where the players hatch eggs that a counter adds through each player's record (`applyFor`); the server path with no player was removed on 2026-12-03. |
 | `sharedMembers` | P6 | shared | The same story, where the players join and leave a guild of six, and now and then deposit: a join that finds the guild full is given back. |
+| `sharedBankCached` | P6 | shared | `sharedBank` with more withdrawals (one deposit for two), a tenth of the shared writes failing before and as many after instead of a quarter, and the guild's key cached 6 to 12 s by each server instead of 0 to 4: past the 6 s between two writes of a server, so the shared transform runs on a stale cached value. See [point 3](#3-linearizability-sertsimlinearizable-built). |
 | `worldRecord` | T4, P1, E3, E4 | worlds | The world "w-1234", in a store of worlds, held in turn by four servers no player joins: each loads it with `loadAsync`, adds to it every few seconds through an operation and lets the periodic saves carry it. The first shuts down, half the time while the next is already asking for the record; a tenth of the writes of the second fail before they land and as many after, then it crashes and the third waits for its lock as for a player; the third shuts down and the fourth reads it back (`checkWorlds`). |
 | `awayTimeSkewedClocks` | A20 | awayTime, transfers | Twelve players leave and come back on three servers whose clocks are an hour apart (one on time, one ahead, one behind), receive gifts while they are away (deposits in their inbox), and one server crashes at a random time: its players are taken over on a new server. Each load is told its time away. |
 | `ordinaryActionSpam` | A1, E6 |  | A player earns two thousand times in a row, in one thread of the server: no earn may yield, and the run may not cost a single data store request. |
@@ -1194,8 +1214,8 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `refusesInvalidUtf8` | yes: as run gh-46517916898-1 measured, `utf8.len` refuses the same invalid sequences as in Lune and accepts a NUL byte, `JSONEncode` raises on them, `SetAsync` and `UpdateAsync` refuse them with error 104 and store nothing, valid strings read back the same, and `JSONEncode` writes the escapes the estimate counts ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
-| `userIdsPerKey` | yes, written and not run yet: 1, 4, 5 and 8 user ids through `SetAsync` and through the ids a transform returns. It asserts only what holds whatever the figure is (one id accepted, both routes agree, what is accepted reads back, what is refused stores nothing, a refusal covers every larger count) and notes, per count, the answer and the error text; see [User ids and metadata per key](#user-ids-and-metadata-per-key) |
-| `metadataSizePerKey` | yes, written and not run yet: metadata of 20 to 600 characters (3 pairs), a value of 250 and of 251 characters, and 150 and 300 characters of a two byte character, with the same assertions and notes |
+| `userIdsPerKey` | yes: as run gh-48784768877 measured, 4 user ids accepted and 5 and 8 refused with `512: UserID size exceeds limit of 4`, by `SetAsync` and by the ids a transform returns, nothing stored; the fake enforces it with the same text. See [User ids and metadata per key](#user-ids-and-metadata-per-key) |
+| `metadataSizePerKey` | yes: as the same run measured, metadata of 250 characters in 3 pairs accepted, 290 to 600 refused with `511: Metadata attribute size exceeds 300 bytes limit.` by both routes, nothing stored, a value of 251 characters accepted, 150 characters of a two byte character refused; the fake counts the JSON of the metadata. The totals 279 to 282, added after the run, are only noted until a run places the limit between 250 and 290 |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
@@ -1243,40 +1263,55 @@ refill while a call runs and the engine does not report them at every instant.
    saw the cached count, was run again on the current one, and that result was committed (it saw
    12 then 14, 18 then 21, 25 then 28). The fake is right as it stands. The measurement stays in
    the suite, so a change of the service would show as a `stale` round.
+9. **Q9.** Which family of request budgets the engine counts a call against. Kura's budget port
+   (`createRobloxServices`) reads `GetRequestBudgetForRequestType` with the legacy types
+   `GetAsync`, `SetIncrementAsync` and `UpdateAsync`, and so do `startupBudgets` and `callCosts`;
+   a production game, roworld (credited in requirements, section 0; read only), reads
+   `Enum.DataStoreRequestType.StandardRead` and `StandardWrite`, and the throttle codes name
+   `StandardRead` and `StandardWrite`. **Open**: `budgetFamilies` reads both families before and
+   after three `GetAsync` (without the cache), three `SetAsync` and three `UpdateAsync`, each on
+   a key of its own, and records in how many calls each counter fell; written, not yet run. The
+   fake has the legacy family only, so on the simulated run the standard types are unreadable.
+   The port is not changed before a run answers. If the standard family is the one the service
+   enforces and the legacy counters do not move with it, the port reads `StandardRead` for a read
+   and `StandardWrite` for a write (`ServiceTypes.RequestType` becomes those two), `serverIsLow`
+   in `createBudget` takes the write budget alone instead of the least of `UpdateAsync` and
+   `SetIncrementAsync`, the fake's server budget gets one bucket per family with the calls drawn
+   from it as the run shows (a committing `UpdateAsync` from both, if both move), and the
+   requirements' rows on call costs and the startup budget are measured again on the new names.
+   If both families move together, nothing changes but a note: the legacy reading stays right.
 
 ### User ids and metadata per key
 
-Two limits that the fake does not enforce and sert's simulation claims (docs/bench.md, "Reuse of
-sert's simulation", point 6; sert was only read, the hint is its). Documented figures, read on
-create.roblox.com on 2026-12-11:
+Two limits that sert's simulation claims (docs/bench.md, "Reuse of sert's simulation", point 6;
+sert was only read, the hint is its), measured by run gh-48784768877 of the conformance workflow
+and enforced by the fake since. Documented figures read on create.roblox.com on 2026-12-11:
 
-| Limit | sert | Roblox's documentation |
-|---|---|---|
-| User ids per key | at most 4, error 106 beyond | no figure. [Error codes and limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits) lists error 512 `UserIdLimitExceeded`, "UserID size exceeds X limit", without X; 513 `AttributeFormatError` for an id that is not a number. Error 106 there is about the page size and the bounds of an ordered data store. The [data stores guide](https://create.roblox.com/docs/cloud-services/data-stores) names the user ids (third argument of `SetAsync`) and the metadata (a `DataStoreSetOptions`, fourth) and gives no figure |
-| Metadata | 300 bytes | 50 characters for a key, 250 for a value, **300 characters in all** ("there's no limit to the total number of key-value pairs, but the total size can't exceed 300 characters"); error 511 `AttributeSizeTooLarge`, "Metadata attribute size exceeds X limit", X dynamic |
+| Limit | sert | Roblox's documentation | Measured (gh-48784768877) |
+|---|---|---|---|
+| User ids per key | at most 4, error 106 beyond | no figure. [Error codes and limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits) lists error 512 `UserIdLimitExceeded`, "UserID size exceeds X limit", without X; 513 `AttributeFormatError` for an id that is not a number. Error 106 there is about the page size and the bounds of an ordered data store. The [data stores guide](https://create.roblox.com/docs/cloud-services/data-stores) names the user ids (third argument of `SetAsync`) and the metadata (a `DataStoreSetOptions`, fourth) and gives no figure | **4**: 5 and 8 refused with `512: UserID size exceeds limit of 4` by `SetAsync` and `UpdateAsync`, nothing stored. sert's figure, not its error code |
+| Metadata | 300 bytes | 50 characters for a key, 250 for a value, **300 characters in all** ("there's no limit to the total number of key-value pairs, but the total size can't exceed 300 characters"); error 511 `AttributeSizeTooLarge`, "Metadata attribute size exceeds X limit", X dynamic | **300 bytes**, of more than keys and values: 250 characters in 3 pairs accepted, 290 refused with `511: Metadata attribute size exceeds 300 bytes limit.` (both routes, nothing stored), 150 two byte characters (297 bytes of keys and values) refused, one value of 251 characters accepted |
 
-Neither page shows a last-updated date, so the date above is the day it was read. What the pages do
-not say is what the cases record: whether the 300 characters count the keys, whether a character
-that takes two bytes counts once, whether the JSON of the metadata is what is measured, and the
-user id figure.
+What the 300 bytes are counted on, as far as the run tells: not characters (150 two byte
+characters are refused), not the bytes of keys and values alone (290 and 297 of them are refused),
+and the documented 250 per value is not what refuses (a pair of 252 characters passes). The JSON
+of the metadata, `{"a":"...","b":"...","c":"..."}`, is 19 bytes more than keys and values for 3
+pairs and fits every probe (269 bytes accepted, 309 and 316 refused); so would any overhead of 11
+to 50 bytes for 3 pairs. The fake counts the JSON (`encodeRobloxJson`) and refuses more than 300
+(`checkKeyInfo`, at the service, as the value's 4 MB). The probes 279 to 282, whose JSON is 298 to
+301 bytes, were added to `metadataSizePerKey` and are only noted: the next run places the limit and
+says whether 300 itself passes.
 
-Both cases run on the real service (no `needs`) and **assert only what holds whatever the figure
-is**. That is how the suite takes a limit that is not measured yet: a case that asserted the
-refusal would fail on the fake, which accepts everything, and `lune run conformance -- simulate`
-would turn red for a figure nobody checked, and a case that asserted the acceptance of 5 ids or of
-301 characters would fail on the real service wherever sert is right. Instead each case writes the probes, notes per probe
-the answer (accepted, or refused with the first line of the error) and whether anything was
-stored, and checks consistency: the smallest probe is accepted, `SetAsync` and `UpdateAsync` agree,
-what is accepted reads back as written, what is refused stores nothing, and a refusal covers every
-larger probe. The same pattern as `storesBuffers` and `refusesInvalidUtf8` before their runs.
-After a run on the real service, the figures go in as assertions, the limits go into
-`DataStoreFormat` and the fake enforces them (error texts included), and the measured facts go to
-section 0 of `requirements.md` with the run id.
+Both cases assert what was measured and what holds whatever the figure: `SetAsync` and
+`UpdateAsync` agree, what is accepted reads back as written, what is refused stores nothing with
+the error above, and a refusal covers every larger probe. Before the run they asserted only the
+latter and noted the answers, the same pattern as `storesBuffers` and `refusesInvalidUtf8` before
+theirs.
 
 | Case | Probes | Requests |
 |---|---|---|
 | `userIdsPerKey` | 1, 4, 5 and 8 made-up ids, through `SetAsync` and through the ids a transform returns | 16 |
-| `metadataSizePerKey` | 3 pairs (keys `a`, `b`, `c`) of 20, 250, 290, 299, 300, 301, 303, 304, 310 and 600 characters in all through `SetAsync`, 300, 301 and 303 also through `UpdateAsync`; one pair with a value of 250 and of 251 characters; 150 and 300 characters of U+00E9 (two bytes each). 300 and 303 tell whether keys count; anything below 300 refused would mean the JSON is measured; the two byte probes tell characters from bytes | 34 |
+| `metadataSizePerKey` | 3 pairs (keys `a`, `b`, `c`) of 20, 250, 279, 280, 281, 282, 290, 299, 300, 301, 303, 304, 310 and 600 characters in all through `SetAsync`, 300, 301 and 303 also through `UpdateAsync`; one pair with a value of 250 and of 251 characters; 150 and 300 characters of U+00E9 (two bytes each) | 42 |
 
 **Can Kura exceed either limit?** No, not by itself.
 
@@ -1291,8 +1326,8 @@ section 0 of `requirements.md` with the run id.
   size is the one the service accepted when the game (or a tool) set it.
 - What can go wrong is therefore a game that sets many ids or large metadata with its own writes to
   a key Kura also writes: Kura carries them back, and a limit that is lower on `UpdateAsync` than
-  on `SetAsync` would then refuse a save. The two routes of the cases (`SetAsync` and
-  `UpdateAsync`) are there to show that; the run settles it.
+  on `SetAsync` would then refuse a save. The run found the same limits on both routes, so what
+  the service accepted once, Kura can carry back.
 
 Also learned from run 1: a transform that returns the value alone clears the user ids and the
 metadata of the key (now the case `updateClearsUserIdsAndMetadata`); the errors a refused value
@@ -1374,6 +1409,7 @@ little more than once a second, for about two minutes.
 | `keyInfoInTransform` | A20 | Three rounds after `staleCacheCommit`: read the key to fill the cache, wait 2.5 s while the runner writes it, `UpdateAsync` with a transform that keeps the count, `Version` and `UpdatedTime` of every run, then a read without the cache. Every observation must agree with the others (one `Version`, one count; a later count, a later `UpdatedTime`): the key info a transform is given belongs to its value, on the first run and on the run after a stale read. Then a write with metadata, one whose transform returns the value alone and a fresh read: one `CreatedTime` | about 12 |
 | `rerunCost` | Q1 | An `UpdateAsync` whose transform burns 1.5 s while the runner writes the key, against the same call on a quiet key; budgets read around both | at most 4 |
 | `callCosts` | Q4 | Budgets around a read, a write, an `UpdateAsync` committed, cancelled and with a transform that throws (does it raise?), a removal | 6 |
+| `budgetFamilies` | Q9 | Both families of budgets (`GetAsync`, `SetIncrementAsync`, `UpdateAsync`; `StandardRead`, `StandardWrite`) read around three `GetAsync` without the cache, three `SetAsync` and three `UpdateAsync`, each on its own key: in how many calls each counter fell, the net drawn, the types the engine cannot read | 9 |
 | `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
 | `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
 | `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |

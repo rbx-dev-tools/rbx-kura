@@ -9,7 +9,9 @@
 -- text never seen. The throttle codes of the newer limits, `<Type>GameServerThrottled` and
 -- `<Type>ExperienceThrottled`, have no number and are not in the table: they stay "Unknown" until
 -- a run on the real service shows that a request refused with one never landed (requirement E1,
--- section 0). What they change is how long the retry waits (`classifyThrottle`).
+-- section 0). What they change is how long the retry waits (`classifyThrottle`). The same holds
+-- for `TooManyRequests`, which a production game logged (section 0): a throttle for the wait, and
+-- nothing known of whether its write landed.
 local FAILED_CODES: { [number]: boolean } = {
     [101] = true,
     [102] = true,

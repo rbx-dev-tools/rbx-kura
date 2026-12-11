@@ -52,7 +52,12 @@ return function(spec: SpecTypes.Spec)
             expect.truthy(measure.status ~= "failed", `{measure.name}: {measure.reading}`)
             expect.truthy(#measure.reading > 0 and #measure.fake > 0, "a reading and what the fake does")
         end
-        expect.equal(#output.measures, 13)
+        expect.equal(#output.measures, 14)
+        expect.equal(byName.budgetFamilies.status, "measured")
+        expect.truthy(
+            string.find(byName.budgetFamilies.reading, "unreadable: StandardRead, StandardWrite", 1, true) ~= nil,
+            "the fake has the legacy family only"
+        )
         expect.equal(byName.experienceBudget.status, "skipped")
         expect.equal(byName.messagingAfterFreeze.status, "skipped")
         expect.equal(byName.updateReadsCache.status, "measured", "the outside writer was seen")

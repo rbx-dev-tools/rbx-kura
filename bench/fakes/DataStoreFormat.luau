@@ -70,6 +70,20 @@ return table.freeze({
     ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds 4MB limit.",
     ERROR_KEY_NAME = "102: Key name is empty or exceeds the 50 character limit",
     ERROR_CANNOT_STORE = "104: Cannot store this value in a data store",
+    -- The user ids and the metadata of a key, as run gh-48784768877 measured them (requirements,
+    -- section 0): 4 user ids are accepted and 5 refused, by SetAsync and by the ids a transform of
+    -- UpdateAsync returns alike, and nothing is stored. Metadata of 3 pairs totalling 250
+    -- characters (keys and values, one byte each) is accepted, 290 refused, and 150 characters of
+    -- a two byte character (297 bytes) refused, so the 300 counts bytes of more than the keys and
+    -- values. The fake counts the JSON of the metadata, `{"a":"...","b":"...","c":"..."}`, which
+    -- agrees with every probe of the run (19 bytes more than keys and values for 3 pairs: 269
+    -- accepted, 309 refused, 316 refused); the run does not tell that from another overhead of 11
+    -- to 50 bytes, nor whether 300 itself passes ("exceeds" read as more than 300). Error texts as
+    -- the service raised them.
+    USER_IDS_PER_KEY = 4,
+    METADATA_BYTES = 300,
+    ERROR_USER_IDS = "512: UserID size exceeds limit of 4",
+    ERROR_METADATA_SIZE = "511: Metadata attribute size exceeds 300 bytes limit.",
     -- What `stableEncode` remembers of the texts it wrote, strings and numbers: at most this many,
     -- and this many bytes of text; past either, it forgets them all and starts again.
     ENCODE_MEMORY_ENTRIES = 50000,

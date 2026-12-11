@@ -26,6 +26,11 @@ return table.freeze({
     MEASURE_DEADLINE_SECONDS = 200,
     -- The request types whose budget is read around a call.
     BUDGET_TYPES = table.freeze({ "GetAsync", "SetIncrementAsync", "UpdateAsync" }),
+    -- The request types `budgetFamilies` reads around each call: the legacy family the library's
+    -- port reads, then the standard one the throttle codes name.
+    FAMILY_TYPES = table.freeze({ "GetAsync", "SetIncrementAsync", "UpdateAsync", "StandardRead", "StandardWrite" }),
+    -- How many calls of each kind `budgetFamilies` makes, each on its own key so no read is cached.
+    FAMILY_CALLS = 3,
     -- The keys the runner writes from outside the server, a little more than once a second, as
     -- `{ n = count }`.
     OUTSIDE_CACHE_KEY = "outsideCache",
