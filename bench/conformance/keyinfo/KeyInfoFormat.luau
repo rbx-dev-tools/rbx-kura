@@ -17,7 +17,12 @@
 -- with error 512 by both routes; metadata of 250 characters accepted, 290 and every larger total
 -- refused with error 511, which names 300 bytes; one pair with a value of 251 characters accepted;
 -- 150 characters of a two byte character (297 bytes of keys and values) refused. The cases assert
--- these; the probes between 250 and 290 that the run did not have are only noted.
+-- these; the probes between 250 and 290 that the run did not have were only noted.
+--
+-- Run gh-48810381598 placed the limit between them: 279 and 280 characters in 3 pairs accepted,
+-- 281 and 282 refused with error 511. As JSON (`{"a":"...","b":"...","c":"..."}`, 19 bytes more
+-- than keys and values) that is 299 bytes accepted and 300 refused: the 300 bytes the error names
+-- are refused, not only what exceeds them. The case now asserts every total.
 return table.freeze({
     -- How many user ids a write carries: 4 is the limit measured, 5 the first refusal; 8 is well
     -- past it. The ids are made up (the shape of a real one).
@@ -45,9 +50,10 @@ return table.freeze({
     -- The documented limit, in characters, for the summary of the notes.
     DOCUMENTED_TOTAL = 300,
     DOCUMENTED_VALUE = 250,
-    -- Measured by run gh-48784768877: the most user ids a key takes, the largest total of
-    -- characters accepted and the smallest refused (the probes between them are open), in 3 pairs.
+    -- Measured by run gh-48784768877, the most user ids a key takes, and by run gh-48810381598,
+    -- the largest total of characters accepted and the smallest refused, in 3 pairs (299 and 300
+    -- bytes as JSON).
     MEASURED_USER_IDS = 4,
-    MEASURED_ACCEPTED_TOTAL = 250,
-    MEASURED_REFUSED_TOTAL = 290,
+    MEASURED_ACCEPTED_TOTAL = 280,
+    MEASURED_REFUSED_TOTAL = 281,
 })

@@ -12,17 +12,25 @@ export type Operation<I> = {
     ret: number,
     input: I,
     output: string?,
+    -- Where on the same clock the operation most likely applied, when the history suggests it (the
+    -- write that first holds its effect): the search tries it there first. It orders the search
+    -- only, never what it accepts, so a wrong hint costs steps and never changes a verdict. Nil:
+    -- tried at its return.
+    hint: number?,
     -- One line saying what it was, for the timeline: who asked what, and when on the true clock.
     text: string,
 }
 
 -- A sequential object: what it holds first, what an operation answers and leaves on a state (a
 -- pure function: `step` never changes the state it is given), and a text that is equal for two
--- states exactly when they are equal, for the memo of the search and for the reader.
+-- states exactly when they are equal, for the memo of the search and for the reader. `observes`
+-- is true when an operation that gives this answer leaves every state as it is (a refusal, a
+-- read): the search places such an operation as soon as its answer fits.
 export type Model<S, I> = {
     init: S,
     step: (state: S, input: I) -> (S, string),
     key: (state: S) -> string,
+    observes: (input: I, answer: string) -> boolean,
 }
 
 -- What the search found: an order (`linearizable`), none (`violated`), or that it gave up past its

@@ -24,6 +24,9 @@ local coins: LinearizableTypes.Model<number, Input> = {
     key = function(held: number): string
         return `coins {held}`
     end,
+    observes = function(input: Input, answer: string): boolean
+        return input.kind == "read" or answer == "Refused"
+    end,
 }
 
 -- An operation from `call` to `ret` (nil: its outcome is unknown) answered `output`.
@@ -164,6 +167,77 @@ return function(spec: SpecTypes.Spec)
         local first = string.split(verdict.timeline, "\n")[1]
         expect.equal(string.sub(first, 1, 2), "|=", first)
         expect.truthy(string.find(first, ">| deposit d1 of 10 -> unknown", 1, true) ~= nil, first)
+    end)
+
+    spec.test("operations that wait together are placed in the order of their answers first", function(expect)
+        -- Sixteen deposits called together and answered late (a server whose writes failed for a
+        -- while), and a refusal called after them and answered first: it saw an empty bank, so
+        -- every deposit applied after it. In the order of the calls the search placed the
+        -- deposits first, in each of the 65,536 sets the coins tell apart, before trying none of
+        -- them: no verdict within 20,000 steps. In the order of the answers the refusal goes first.
+        local history: { Operation } = {}
+        local deposits = 16
+        for index = 1, deposits do
+            local amount = 2 ^ (index - 1)
+            table.insert(history, op(`d{index}`, "deposit", amount, index, 20 + index, "done"))
+        end
+        table.insert(history, op("w1", "withdraw", 1, deposits + 1, deposits + 2, "Refused"))
+        table.insert(history, op("r", "read", 0, 50, 50, `coins {2 ^ deposits - 1}`))
+        local search = searchLinearization(history, coins, 20000)
+        expect.equal(search.phase, "linearizable")
+        expect.truthy(search.steps <= 500, `{search.steps} steps for {#history} operations`)
+    end)
+
+    spec.test("an operation that changes nothing is placed as soon as its answer fits", function(expect)
+        -- A refusal of one coin called first and answered last, after sixteen deposits answered
+        -- in between: only an empty bank refused it, so it goes before them all. Tried at its
+        -- return, it met a full bank, and the search went back through every placement of the
+        -- deposits before it: no verdict within 20,000 steps.
+        local history: { Operation } = { op("w1", "withdraw", 1, 1, 200, "Refused") }
+        for index = 1, 16 do
+            table.insert(history, op(`d{index}`, "deposit", 2 ^ (index - 1), 1 + index, 100 + index, "done"))
+        end
+        local search = searchLinearization(history, coins, 20000)
+        expect.equal(search.phase, "linearizable")
+        expect.truthy(search.steps <= 500, `{search.steps} steps for {#history} operations`)
+    end)
+
+    spec.test("only an answer that never changes the state is placed early", function(expect)
+        -- The withdrawal of unknown outcome would be refused on the empty bank it was called on,
+        -- but it applied after the deposit: placed at once because it changed nothing then, it
+        -- left five coins for the read that saw none.
+        local history: { Operation } = {
+            op("w1", "withdraw", 5, 1),
+            op("d1", "deposit", 5, 2, 3, "done"),
+            op("r1", "read", 0, 4, 5, "coins 0"),
+        }
+        expect.equal(checkLinearizable(history, coins).phase, "linearizable")
+    end)
+
+    spec.test("a hint orders the search and never changes a verdict", function(expect)
+        local function hinted(history: { Operation }, hints: { [string]: number }): { Operation }
+            local copy: { Operation } = {}
+            for _, operation in history do
+                local clone = table.clone(operation)
+                clone.hint = hints[operation.id]
+                table.insert(copy, clone)
+            end
+            return copy
+        end
+        -- The deposit came first whatever the hints say.
+        local overlapping: { Operation } = {
+            op("d1", "deposit", 10, 1, 4, "done"),
+            op("w1", "withdraw", 10, 2, 3, "done"),
+        }
+        expect.equal(checkLinearizable(hinted(overlapping, { w1 = 1, d1 = 9 }), coins).phase, "linearizable")
+        -- A hint before the call does not let the deposit apply before it.
+        local late: { Operation } = {
+            op("w1", "withdraw", 10, 1, 2, "done"),
+            op("d1", "deposit", 10, 3, 4, "done"),
+        }
+        local verdict = checkLinearizable(hinted(late, { d1 = 0 }), coins)
+        expect.equal(verdict.phase, "violated")
+        expect.equal(verdict.stuck, "w1")
     end)
 
     spec.test("the search gives up past its budget, and says so", function(expect)

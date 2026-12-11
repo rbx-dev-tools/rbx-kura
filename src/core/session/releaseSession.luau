@@ -7,7 +7,10 @@
 -- (`awaitCollectable`): the save that releases is the last call of the collectors.
 --
 -- During a shutdown a failed try is tried again after the first step of the back-off, every time:
--- the time left is short, and a growing back-off spent it waiting.
+-- the time left is short, and a growing back-off spent it waiting. A pause that would carry the
+-- next try past the time left is cut to start a last try `RELEASE_LAST_TRY_SECONDS` before
+-- the end, when that much is left: the steps of the back-off otherwise left up to a period of the
+-- 25 s unused, and a throttle that ended in that time cost the player what the release carried.
 --
 -- These two bounds are no safety rule, so they count on `os.clock` alone: a wall clock that
 -- steps must not cut a release short. Every wait and every call is cut to the time left, so a
@@ -61,7 +64,12 @@ local function releaseSession(context: SessionTypes.Context, session: SessionTyp
             SessionFormat.SAVE_RETRY_JITTER,
             services.random.next()
         )
-        services.tasks.wait(math.max(math.min(pause, left()), 0))
+        local remaining = left()
+        if pause >= remaining and remaining > SessionFormat.RELEASE_LAST_TRY_SECONDS then
+            -- Once only: after that try, no more than this is left.
+            pause = remaining - SessionFormat.RELEASE_LAST_TRY_SECONDS
+        end
+        services.tasks.wait(math.max(math.min(pause, remaining), 0))
     end
     return session.endOutcome
 end

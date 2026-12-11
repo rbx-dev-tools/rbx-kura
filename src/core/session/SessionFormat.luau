@@ -86,6 +86,11 @@ return table.freeze({
     REJOIN_WAIT_SECONDS = 30,
     -- A release that cannot land is abandoned; the lease then ends by itself.
     RELEASE_GIVE_UP_SECONDS = 25,
+    -- A release whose back-off would carry its next try past that time cuts the wait, once, so a
+    -- last try still goes with this long left: a data store that answers in up to 3 s. A throttle
+    -- that ends within the release then lets it land, where the whole back-off left the tail of the
+    -- 25 s unused (bench, seed 27 of `matchEnd`: five tries turned back, the sixth not sent).
+    RELEASE_LAST_TRY_SECONDS = 3,
     -- Of the 30 s of BindToClose.
     CLOSE_BUDGET_SECONDS = 25,
     -- Of that budget, how long the releases of a shutdown wait for the plug-ins to hand over

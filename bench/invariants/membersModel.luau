@@ -41,6 +41,11 @@ local membersModel: LinearizableTypes.Model<SharedAnswerTypes.Members, SharedAns
         return after, answer
     end,
     key = key,
+    -- A join of a player already listed changes nothing either, but the same join answered the
+    -- same after a leave lists the player: only a refusal and a read never change the guild.
+    observes = function(input: SharedAnswerTypes.MembersInput, answer: string): boolean
+        return input.kind == "read" or answer == SharedAnswerFormat.REFUSED
+    end,
 }
 
 return membersModel

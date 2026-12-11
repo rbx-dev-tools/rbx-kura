@@ -23,6 +23,9 @@ local counterModel: LinearizableTypes.Model<number, SharedAnswerTypes.CounterInp
         return after, answer
     end,
     key = key,
+    observes = function(input: SharedAnswerTypes.CounterInput, _answer: string): boolean
+        return input.kind == "read"
+    end,
 }
 
 return counterModel

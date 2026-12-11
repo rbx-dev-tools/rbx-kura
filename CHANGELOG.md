@@ -14,6 +14,15 @@ What changes for a game that uses the library. The requirements have their own c
   the words `request dropped` or `queue was full` wherever they stand in the message. Whether such
   a write landed is still unknown, as before.
 
+### Fixed
+
+- **A release whose tries keep failing makes a last one before it gives up.** The back-off
+  between the tries of a release (1, 2, 4, 8 s, then a renewal period) could carry the next try
+  past the 25 s a release has, and the release then gave up with up to a period left unused: a
+  throttle that ended in that time cost the player what the release carried, up to the last
+  moments of play (the bench's `matchEnd`, seed 27). The last pause is now cut so one more try
+  goes 3 s before the end.
+
 ## 2.0.0 (2026-12-09)
 
 ### Changed

@@ -146,8 +146,11 @@ under "breaches outside" in the report, and the sweep exits with 1 (`unexpectedB
 core has no entry, in any mode. An entry only lets a breach through, it never asks for one, so a
 baseline that stops breaching keeps its entries until the list is taken again from new full
 sweeps; a new scenario or a new check that makes a baseline breach something else fails the sweep
-until it is listed. The quick tier with `--expected`: see "With the rest pass" in the section on
-the core for what `kura` still breaches.
+until it is listed. The 40-seed sweep of GitHub run 48810386790 added three: `P1` of `matchEnd` on
+`naive` and `naive-modules` (a write by a server that no longer held the record) and `I1` of
+`lateAcquire` on `naive-modules` (an item held by two players), both adapters holding no lock that
+keeps the other server out. The quick tier with `--expected`: see "With the rest pass" in the
+section on the core for what `kura` still breaches.
 
 `.luaurc` sets strict mode for the whole repository and maps `@lune` to the definitions
 `lune setup` installs in the home directory. The bench passes the strict analysis of luau-lsp
@@ -385,7 +388,13 @@ What was built, from the published algorithm and sert's description of it, with 
   unknown (it never settled, or settled `unresolved`) has its return at infinity and takes
   whatever answer the model gives, so it applies at any point after its call, or never, as
   Porcupine treats an operation that timed out. Each object is judged alone (linearizability is
-  local): the bank, the members, the counter.
+  local): the bank, the members, the counter. Which order is tried first is chosen so the right
+  one usually comes first; it never changes the set of orders explored, so never a verdict: the
+  operations that may be placed next are tried by their `hint` (the bank's: the first write of the
+  guild's key whose ledger holds the move), else by their return (the idea of Lowe's just-in-time
+  linearization: an answer comes right after the write that decided it), and one whose answer
+  never changes the state (`observes` of the model: a refusal, a read) and fits now is placed at
+  once, with no other tried in its place.
 - **The narrowing** (`shrinkConflict`): the operations called after the return of the one no order
   could place go, then the answers of the others are let go by chunks (an operation let go still
   ran in its interval, with whatever answer the model gives there) while the history still fails
@@ -429,6 +438,42 @@ seeds 1 to 5 of `sharedBank`. Without the mutant, seeds 1 to 20 pass. The scenar
 deposit for two withdrawals, so the bank runs low and refusals are common, and a tenth of the
 writes fail instead of a quarter: with a quarter, the overlapping answers of a bank near empty
 made seed 2 of the clean code a search with no verdict.
+
+The 40-seed sweep of GitHub run 48810386790 found four more clean seeds with no verdict (23, 26,
+34 and 36: "no verdict after 2000001 steps"). Not a defect: the histories admit an order. Seeds 23
+and 26 replay the same here and were decided outside the bench by an exhaustive search that keeps
+every set of operations left to place (460 s for seed 23), and seed 18 of a local sweep by a
+search ordered by the guild's writes. Three things held the search back, and each was changed:
+
+- *The order of the calls.* A server whose writes fail for a while leaves thirty operations open
+  together, answered late and at once, and every early placement of each was explored before the
+  right one. In the order of the answers seed 23 takes 4,164 steps and seed 26 789.
+- *A refusal tried at its return.* A refusal answered after the bank had filled again fits only
+  where the bank was low; tried at its return, it sent the search back through every placement
+  before it (seed 18 of a local sweep: 3,168,281 steps in the order of the answers). An operation
+  whose answer never changes the state now goes in as soon as its answer fits. It has to be a
+  fact of the answer, not of the state: a join of a player already listed changes nothing now and
+  lists the player after a leave, and a first version that placed whatever changed nothing now
+  refused `sharedMembers` on every seed.
+- *A batch answered long after it applied.* A write that lands while its call raises is answered
+  when it is sent again, by its writer's log, 60 s later on seed 18: a dozen moves placed 800
+  events too late. The search of the bank now tries each move first where the first write whose
+  ledger holds it stands. That reads the stored value to order the search only; an order is
+  still accepted on the answers and the times alone.
+
+`checkLinearizable.spec` keeps a history of each of the first two shapes, undecided within 20,000
+steps before and decided in a few hundred now, one that an early placement of an operation of
+unknown outcome would refuse, and checks that a hint changes no verdict.
+
+The same sweep could not be replayed seed by seed: seeds 34 and 36 passed when run alone. A
+sweep worker runs many seeds in one process, and the writer ids of the shared mode came from one
+count for the whole process (`newWriterId`), so the ids, the JSON of the guild's key and its
+timing depended on the seeds the worker ran before. The count is now kept per job id: one count
+per server on the platform, as before, and the same ids for a seed whatever ran before it.
+
+The mutant above is still caught, by the new search too: on seeds 1 to 10 it breaches P6 on 6
+(seeds 4, 5, 7, 8, 9 and 10: 5 answers no order gives, 1 with no verdict, a history that admits no
+order being searched to its end).
 
 **Limits.** A history that admits an order is cheap; one that admits none must be searched to the
 end, and a window where 30 operations overlap (writes failing for a minute delay the answers by up
@@ -650,10 +695,12 @@ stamps their key info, and a jump there moves those stamps and nothing else. The
   `SetIncrementAsync`, `UpdateAsync`), each refilled at 60 + 40 x its players per minute, starting
   with two minutes of that rate (120 for a server with no player, measured) and holding three at
   most (a guess: 146 was seen); a request over it waits in a queue of 30, and the next one fails at
-  once. A request draws when it is sent: a read from the cache draws nothing, `SetAsync` and
-  `RemoveAsync` draw 1 `SetIncrementAsync`, and an `UpdateAsync` draws 1 `UpdateAsync` and
-  1 `SetIncrementAsync` once, when its first write is sent, so nothing when it cancels and nothing
-  more when its transform is run again.
+  once. A request draws when it is sent, the counters run gh-48810381598 saw fall (Q9), with the
+  `GetAsync` and `UpdateAsync` counters drawn together as the one read bucket they are: a read
+  from the cache draws nothing, a `GetAsync` draws a read, `SetAsync` and `RemoveAsync` a write
+  (`SetIncrementAsync`), and an `UpdateAsync` a write, and a read too when its first run read the
+  service rather than the cache, once, when its first write is sent, so nothing when it cancels
+  and nothing more when its transform is run again.
 - The documented 4 MB of writes a minute per key is kept as a figure (`keyBytesPerMinute`) and
   **not enforced**: unconfirmed, see Q3.
 - Latency: a round trip of 0.05 to 0.3 s by default, drawn per call, changed by a scenario (1 to
@@ -1039,12 +1086,12 @@ capabilities without which it is not run.
 | `dataStoreOutage1Hour` | P5, E5 |  | Every data store call of the experience fails for an hour. |
 | `failedRead` | E5 |  | A player arrives on a server that can neither read nor write that player's key for a while: nothing may be written over the data it could not read. |
 | `shutdownFiftyPlayers` | E4 |  | A server with fifty players shuts down while every data store call takes one to three seconds; eight players had just left, so their releases are still in flight. |
-| `matchEnd` | E1, E2, E3, P4 |  | The end of a 50-player match, as a production game saw it (roworld, credited in requirements section 0): fifty players join a fresh server within seconds and play; at the end each one earns and buys, and all leave within seconds while the server's budget shrinks with them (the fake's rate and cap follow the players connected); the fifty join a new match server at once, which loads fifty records together. On the fake the shrinking budget alone throttles nothing (a release costs one `UpdateAsync` and one `SetIncrementAsync`, and 180 remain with no player), so both bursts also meet `TooManyRequests` on 30 % of the calls of both servers until 20 s after the second burst, the text the game logged. Lossless. |
+| `matchEnd` | E1, E2, E3, P4 |  | The end of a 50-player match, as a production game saw it (roworld, credited in requirements section 0): fifty players join a fresh server within seconds and play; at the end each one earns and buys, and all leave within seconds while the server's budget shrinks with them (the fake's rate and cap follow the players connected); the fifty join a new match server at once, which loads fifty records together. On the fake the shrinking budget alone throttles nothing (a release costs one write, and 180 remain with no player), so both bursts also meet `TooManyRequests` on 30 % of the calls of both servers until 20 s after the second burst, the text the game logged. Lossless. |
 | `restartAnnounced` | E8, P4 | restart | The platform announces the restart of a server with fifty players, and the restart comes up to five minutes after the announced time: every record is saved at the announcement and again as the time nears, the players who stay keep saving, and the close releases every record. |
 | `restartAnnouncedSlowStore` | E8, E4 | restart | The same announced restart while every data store call takes one to three seconds, the restart coming within twenty seconds of the announced time: both saves still land, and the close releases every record. |
 | `fullServerRenewals` | E10, E3 |  | A server holds the records of fifty players for an hour and nobody plays: every write is a renewal, under the request budgets of a full server. |
 | `fullServerSlotRenewals` | N7 | | removed 03/12, owner |
-| `reserveKept50` | E3, E6 |  | A server of fifty players whose game makes its own requests, as many writes as the default reserve of half leaves it and twice as many reads, while tools use the base of the experience and players come and go: the library never writes more than the reserve leaves it, and no request is throttled. |
+| `reserveKept50` | E3, E6 |  | A server of fifty players whose game makes its own requests, as many writes as the default reserve of half leaves it and twice as many reads (grown to that rate over the minute of the ramp), while tools use the base of the experience and players come and go: the library never writes more than the reserve leaves it, and no request is throttled. |
 | `reserveKept100` | E3, E6 |  | The same with a hundred players and a reserve of 0.7, under which a renewal every period does not fit: the renewals stretch, within the lease. |
 | `teleportSaved` | E9, P4 | teleport | Players are teleported between three servers through the library: each is sent once their record is saved and released, and the destination loads it with no wait. |
 | `teleportSaveFailed` | E9, E1 | teleport | The write that saves and releases a teleported player is dropped before it leaves (a full throttle queue): the teleport is cancelled, the player plays on, and is sent later. |
@@ -1216,7 +1263,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
 | `userIdsPerKey` | yes: as run gh-48784768877 measured, 4 user ids accepted and 5 and 8 refused with `512: UserID size exceeds limit of 4`, by `SetAsync` and by the ids a transform returns, nothing stored; the fake enforces it with the same text. See [User ids and metadata per key](#user-ids-and-metadata-per-key) |
-| `metadataSizePerKey` | yes: as the same run measured, metadata of 250 characters in 3 pairs accepted, 290 to 600 refused with `511: Metadata attribute size exceeds 300 bytes limit.` by both routes, nothing stored, a value of 251 characters accepted, 150 characters of a two byte character refused; the fake counts the JSON of the metadata. The totals 279 to 282, added after the run, are only noted until a run places the limit between 250 and 290 |
+| `metadataSizePerKey` | yes: as runs gh-48784768877 and gh-48810381598 measured, metadata of 280 characters in 3 pairs accepted (299 bytes as JSON), 281 to 600 refused with `511: Metadata attribute size exceeds 300 bytes limit.` by both routes, nothing stored, a value of 251 characters accepted, 150 characters of a two byte character refused; the fake counts the JSON of the metadata and refuses 300 bytes or more |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
@@ -1269,18 +1316,28 @@ refill while a call runs and the engine does not report them at every instant.
    `GetAsync`, `SetIncrementAsync` and `UpdateAsync`, and so do `startupBudgets` and `callCosts`;
    a production game, roworld (credited in requirements, section 0; read only), reads
    `Enum.DataStoreRequestType.StandardRead` and `StandardWrite`, and the throttle codes name
-   `StandardRead` and `StandardWrite`. **Open**: `budgetFamilies` reads both families before and
-   after three `GetAsync` (without the cache), three `SetAsync` and three `UpdateAsync`, each on
-   a key of its own, and records in how many calls each counter fell; written, not yet run. The
-   fake has the legacy family only, so on the simulated run the standard types are unreadable.
-   The port is not changed before a run answers. If the standard family is the one the service
-   enforces and the legacy counters do not move with it, the port reads `StandardRead` for a read
-   and `StandardWrite` for a write (`ServiceTypes.RequestType` becomes those two), `serverIsLow`
-   in `createBudget` takes the write budget alone instead of the least of `UpdateAsync` and
-   `SetIncrementAsync`, the fake's server budget gets one bucket per family with the calls drawn
-   from it as the run shows (a committing `UpdateAsync` from both, if both move), and the
-   requirements' rows on call costs and the startup budget are measured again on the new names.
-   If both families move together, nothing changes but a note: the legacy reading stays right.
+   `StandardRead` and `StandardWrite`; roworld raised the question. **Answered by run
+   gh-48810381598: both families move together, and the port is right as it stands.**
+   `budgetFamilies` read both families around three calls of each kind, each on a key of its own:
+   a `GetAsync` drew `GetAsync`, `UpdateAsync` and `StandardRead`; a `SetAsync`
+   `SetIncrementAsync` and `StandardWrite`; an `UpdateAsync` `GetAsync`, `SetIncrementAsync`,
+   `UpdateAsync`, `StandardRead` and `StandardWrite` (2 of 3 calls for each, a refill hiding the
+   third). The `GetAsync` and `UpdateAsync` counters read the same at every reading of the run
+   (125 and 125 at the start, both 125 to 131 in `budgetRefill`, both -2 in `rerunCost`): they are
+   one read bucket, `StandardRead`, and `SetIncrementAsync` is `StandardWrite`, the two the
+   throttle codes name. `createRobloxServices` reads the buckets that are enforced. In `callCosts`
+   of the same run a committing `UpdateAsync` on a key just written and read drew the write
+   alone, so an `UpdateAsync` draws a read only when it reads the service (run 1 had seen it draw
+   the `UpdateAsync` counter there too: one of the two runs met a refill).
+   The fake had three independent counters, a read on the `GetAsync` counter alone and a cached
+   `UpdateAsync` drawing the `UpdateAsync` counter; it now draws both read counters together, so
+   they stay one bucket (above, "Budgets"). Two scenarios moved under the change. The game of
+   `reserveKept100` sent its own reads at full rate from the first second, with the hundred loads,
+   and overflowed the queue of the read bucket once the loads drew it; its game now grows to its
+   rate over the ramp, as a game's requests do while its players arrive. An intermediate version
+   that drew the `UpdateAsync` counter on a cached update as well made `viewWhileHeld` breach
+   A17 on every seed (the views read the `GetAsync` counter while the other one ran dry), which
+   the run does not support: the counters never parted.
 
 ### User ids and metadata per key
 
@@ -1288,20 +1345,21 @@ Two limits that sert's simulation claims (docs/bench.md, "Reuse of sert's simula
 sert was only read, the hint is its), measured by run gh-48784768877 of the conformance workflow
 and enforced by the fake since. Documented figures read on create.roblox.com on 2026-12-11:
 
-| Limit | sert | Roblox's documentation | Measured (gh-48784768877) |
+| Limit | sert | Roblox's documentation | Measured (gh-48784768877, gh-48810381598) |
 |---|---|---|---|
 | User ids per key | at most 4, error 106 beyond | no figure. [Error codes and limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits) lists error 512 `UserIdLimitExceeded`, "UserID size exceeds X limit", without X; 513 `AttributeFormatError` for an id that is not a number. Error 106 there is about the page size and the bounds of an ordered data store. The [data stores guide](https://create.roblox.com/docs/cloud-services/data-stores) names the user ids (third argument of `SetAsync`) and the metadata (a `DataStoreSetOptions`, fourth) and gives no figure | **4**: 5 and 8 refused with `512: UserID size exceeds limit of 4` by `SetAsync` and `UpdateAsync`, nothing stored. sert's figure, not its error code |
-| Metadata | 300 bytes | 50 characters for a key, 250 for a value, **300 characters in all** ("there's no limit to the total number of key-value pairs, but the total size can't exceed 300 characters"); error 511 `AttributeSizeTooLarge`, "Metadata attribute size exceeds X limit", X dynamic | **300 bytes**, of more than keys and values: 250 characters in 3 pairs accepted, 290 refused with `511: Metadata attribute size exceeds 300 bytes limit.` (both routes, nothing stored), 150 two byte characters (297 bytes of keys and values) refused, one value of 251 characters accepted |
+| Metadata | 300 bytes | 50 characters for a key, 250 for a value, **300 characters in all** ("there's no limit to the total number of key-value pairs, but the total size can't exceed 300 characters"); error 511 `AttributeSizeTooLarge`, "Metadata attribute size exceeds X limit", X dynamic | **Under 300 bytes as JSON**: 280 characters in 3 pairs accepted (299 bytes as JSON), 281 refused (300 bytes) with `511: Metadata attribute size exceeds 300 bytes limit.` (both routes, nothing stored), 150 two byte characters (297 bytes of keys and values) refused, one value of 251 characters accepted |
 
-What the 300 bytes are counted on, as far as the run tells: not characters (150 two byte
-characters are refused), not the bytes of keys and values alone (290 and 297 of them are refused),
-and the documented 250 per value is not what refuses (a pair of 252 characters passes). The JSON
-of the metadata, `{"a":"...","b":"...","c":"..."}`, is 19 bytes more than keys and values for 3
-pairs and fits every probe (269 bytes accepted, 309 and 316 refused); so would any overhead of 11
-to 50 bytes for 3 pairs. The fake counts the JSON (`encodeRobloxJson`) and refuses more than 300
-(`checkKeyInfo`, at the service, as the value's 4 MB). The probes 279 to 282, whose JSON is 298 to
-301 bytes, were added to `metadataSizePerKey` and are only noted: the next run places the limit and
-says whether 300 itself passes.
+What the 300 bytes are counted on: not characters (150 two byte characters are refused), not the
+bytes of keys and values alone (290 and 297 of them are refused), and the documented 250 per value
+is not what refuses (a pair of 252 characters passes). The JSON of the metadata,
+`{"a":"...","b":"...","c":"..."}`, is 19 bytes more than keys and values for 3 pairs. Run
+gh-48784768877 left any overhead of 11 to 50 bytes possible; run gh-48810381598 placed the limit
+with the probes 279 to 282: 279 and 280 characters accepted, 281 and 282 refused. As JSON that is
+298 and 299 bytes accepted, 300 and 301 refused: **a JSON of exactly 300 bytes is refused**, though
+the error says "exceeds". Every other probe of both runs agrees (258, 259 and 269 bytes accepted,
+309 and 316 refused). The fake counts the JSON (`encodeRobloxJson`) and refuses 300 bytes or more
+(`checkKeyInfo`, at the service, as the value's 4 MB).
 
 Both cases assert what was measured and what holds whatever the figure: `SetAsync` and
 `UpdateAsync` agree, what is accepted reads back as written, what is refused stores nothing with
