@@ -12,14 +12,16 @@
 -- the 300 counts bytes, of more than the keys and values: the JSON of the metadata, 19 bytes more
 -- for 3 pairs, fits every probe, and the fake counts that (DataStoreFormat, checkKeyInfo).
 --
+-- Run gh-48810381598 placed the limit: 279 and 280 characters accepted, 281 and 282 refused with
+-- the same error. As JSON that is 299 bytes accepted and 300 refused: exactly 300 is refused.
+--
 -- The case writes metadata of 3 pairs, one character keys, totalling 20 to 600 characters (keys
 -- and values), through SetAsync, and 300, 301 and 303 also through the metadata a transform of
 -- UpdateAsync returns; then one pair with a value of 250 and of 251 characters; then 150 and 300
--- characters of a two byte character. It asserts what was measured (250 accepted, 290 and up
--- refused with that error, both values accepted, both two byte totals refused) and what holds
--- whatever the figure: the routes agree, what is accepted reads back as written, what is refused
--- stores nothing, a refusal covers every larger total. The totals 279 to 282, between the two
--- measured ones, are only noted: they tell the next run where the limit falls.
+-- characters of a two byte character. It asserts what was measured (280 and less accepted, 281
+-- and up refused with that error, both values accepted, both two byte totals refused) and what
+-- holds whatever the figure: the routes agree, what is accepted reads back as written, what is
+-- refused stores nothing, a refusal covers every larger total.
 --
 -- Kura sets no metadata by itself: it only returns what the key already had (carryKeyInfo).
 local ConformanceTypes = require("../ConformanceTypes")
@@ -32,7 +34,7 @@ local measureMetadata = require("../keyinfo/measureMetadata")
 local tryWrite = require("../keyinfo/tryWrite")
 
 local case: ConformanceTypes.Case = {
-    name = "metadata per key: 250 characters in 3 pairs accepted, 290 refused with error 511",
+    name = "metadata per key: 280 characters in 3 pairs accepted, 281 refused with error 511",
     needs = {},
     slow = false,
     run = function(harness, expect)

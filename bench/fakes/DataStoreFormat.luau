@@ -75,11 +75,12 @@ return table.freeze({
     -- UpdateAsync returns alike, and nothing is stored. Metadata of 3 pairs totalling 250
     -- characters (keys and values, one byte each) is accepted, 290 refused, and 150 characters of
     -- a two byte character (297 bytes) refused, so the 300 counts bytes of more than the keys and
-    -- values. The fake counts the JSON of the metadata, `{"a":"...","b":"...","c":"..."}`, which
-    -- agrees with every probe of the run (19 bytes more than keys and values for 3 pairs: 269
-    -- accepted, 309 refused, 316 refused); the run does not tell that from another overhead of 11
-    -- to 50 bytes, nor whether 300 itself passes ("exceeds" read as more than 300). Error texts as
-    -- the service raised them.
+    -- values. The fake counts the JSON of the metadata, `{"a":"...","b":"...","c":"..."}`, 19 bytes
+    -- more than keys and values for 3 pairs. Run gh-48810381598 placed the limit: 280 characters
+    -- in 3 pairs accepted, 281 refused, so a JSON of 299 bytes passes and one of exactly 300 is
+    -- refused, whatever "exceeds" says; every other probe of both runs agrees (258, 259 and 269
+    -- accepted, 309 and 316 refused). `METADATA_BYTES` is the first size refused. Error texts as the
+    -- service raised them.
     USER_IDS_PER_KEY = 4,
     METADATA_BYTES = 300,
     ERROR_USER_IDS = "512: UserID size exceeds limit of 4",

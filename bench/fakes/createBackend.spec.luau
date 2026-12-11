@@ -116,7 +116,7 @@ return function(spec: SpecTypes.Spec)
         end, "a value over 4 MB")
     end)
 
-    spec.test("a key takes 4 user ids and 300 bytes of metadata as JSON, and stores nothing past them", function(expect)
+    spec.test("a key takes 4 user ids and metadata of 299 bytes as JSON, and stores nothing past them", function(expect)
         local scheduler = createScheduler(createPrng(1))
         local backend = createBackend(scheduler, DataStoreFormat.LIMITS, function() end)
         local ids = { 1234567891, 1234567892, 1234567893, 1234567894 }
@@ -129,20 +129,21 @@ return function(spec: SpecTypes.Spec)
         expect.equal(problem, DataStoreFormat.ERROR_USER_IDS, "the error of the service")
         expect.equal((backend.read("s", "five")), nil, "nothing stored")
 
-        -- Three one character keys and their values: the JSON is the 300 bytes of keys and values
-        -- the probes counted, plus 19 of braces, quotes, colons and commas.
+        -- Three one character keys and their values: the JSON is the keys and values the probes
+        -- counted, plus 19 bytes of braces, quotes, colons and commas. Run gh-48810381598: 280
+        -- (299 bytes as JSON) accepted, 281 (300 bytes) refused.
         local function metadataOf(total: number): { [string]: unknown }
             local values = total - 3
             local first = values - 2 * (values // 3)
             return { a = string.rep("x", first), b = string.rep("x", values // 3), c = string.rep("x", values // 3) }
         end
         backend.write("s", "m250", { n = 1 }, nil, "A", "SetAsync", metadataOf(250))
-        backend.write("s", "m281", { n = 1 }, nil, "A", "SetAsync", metadataOf(281))
+        backend.write("s", "m280", { n = 1 }, nil, "A", "SetAsync", metadataOf(280))
         local refused = expect.fails(function()
-            backend.write("s", "m282", { n = 1 }, nil, "A", "SetAsync", metadataOf(282))
-        end, "metadata of 301 bytes as JSON")
+            backend.write("s", "m281", { n = 1 }, nil, "A", "SetAsync", metadataOf(281))
+        end, "metadata of 300 bytes as JSON")
         expect.equal(refused, DataStoreFormat.ERROR_METADATA_SIZE, "the error of the service")
-        expect.equal((backend.read("s", "m282")), nil, "nothing stored")
+        expect.equal((backend.read("s", "m281")), nil, "nothing stored")
         -- 150 characters of U+00E9, 297 bytes of keys and values: refused, as measured.
         local twoByte: { [string]: unknown } =
             { a = string.rep("\u{E9}", 49), b = string.rep("\u{E9}", 49), c = string.rep("\u{E9}", 49) }
