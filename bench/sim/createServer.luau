@@ -182,6 +182,10 @@ local function createServer(parts: Parts, name: string, options: WorldTypes.Serv
                 history.record({ kind = "thaw", server = name })
             end
         end,
+        jumpClock = function(seconds: number)
+            clock.jump(seconds)
+            history.record({ kind = "clockJump", server = name, amount = seconds })
+        end,
         shutdown = shutdown,
         announceRestart = function(seconds: number)
             history.record({ kind = "restartAnnounced", server = name, amount = seconds })

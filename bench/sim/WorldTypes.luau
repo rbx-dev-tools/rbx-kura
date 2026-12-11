@@ -69,6 +69,9 @@ export type Server = {
     playerLeft: (userId: number) -> (),
     -- The server stops for good, where it stands.
     crash: () -> (),
+    -- `os.time` of the server jumps by `seconds`, forward or back, at this instant (the idea of
+    -- sert's `drift` fault); `os.clock` does not move. Recorded as `clockJump`.
+    jumpClock: (seconds: number) -> (),
     -- Every thread of the server stops, then resumes in any order.
     freeze: () -> (),
     thaw: () -> (),
