@@ -324,9 +324,13 @@ point where sert departs from what the real service did in our runs:
   Measured: 120 at the start, 60 a minute for a server with no player, a queue of 30.
 - **sert refuses more than 4 user ids (error 106) and metadata over 300 bytes; the bench enforces
   neither.** Kura carries user ids and metadata through its writes (`carryKeyInfo`), so these are
-  two cases for the conformance suite to measure on the real service before the fake follows.
+  two cases for the conformance suite to measure on the real service before the fake follows:
+  `userIdsPerKey` and `metadataSizePerKey`, written (see
+  [User ids and metadata per key](#user-ids-and-metadata-per-key): the documentation gives 300
+  characters, not bytes, names error 512 and 511, and gives no figure for user ids; error 106 is
+  another error there). Credit for the hint: sert's model, only read.
 
-**Verdict: do not run it.** The reading above is the comparison; its last point becomes two
+**Verdict: do not run it.** The reading above is the comparison; its last point became two
 conformance cases.
 
 ### What to do, in order
@@ -338,7 +342,7 @@ conformance cases.
 | 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half |
 | 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token |
 | 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at |
-| 6 | Conformance cases for 4 user ids and 300 bytes of metadata | a few hours, and one run of the suite on the real service | two limits of the fake checked, or added |
+| 6 | Conformance cases for 4 user ids and 300 bytes of metadata | **written** (`userIdsPerKey`, `metadataSizePerKey`); one run of the suite on the real service remains | two limits of the fake checked, or added |
 | 7 | Linearizability of the shared mode's answers, with operations of unknown outcome | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
 | 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock` |
 
@@ -981,6 +985,8 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `refusesInvalidUtf8` | yes: as run gh-46517916898-1 measured, `utf8.len` refuses the same invalid sequences as in Lune and accepts a NUL byte, `JSONEncode` raises on them, `SetAsync` and `UpdateAsync` refuse them with error 104 and store nothing, valid strings read back the same, and `JSONEncode` writes the escapes the estimate counts ([values.md](values.md)) |
 | `updatedTimeIsServiceClock` | yes, within the tolerance of the server's own clock |
 | `updateClearsUserIdsAndMetadata` | yes |
+| `userIdsPerKey` | yes, written and not run yet: 1, 4, 5 and 8 user ids through `SetAsync` and through the ids a transform returns. It asserts only what holds whatever the figure is (one id accepted, both routes agree, what is accepted reads back, what is refused stores nothing, a refusal covers every larger count) and notes, per count, the answer and the error text; see [User ids and metadata per key](#user-ids-and-metadata-per-key) |
+| `metadataSizePerKey` | yes, written and not run yet: metadata of 20 to 600 characters (3 pairs), a value of 250 and of 251 characters, and 150 and 300 characters of a two byte character, with the same assertions and notes |
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
@@ -1027,6 +1033,56 @@ refill while a call runs and the engine does not report them at every instant.
    saw the cached count, was run again on the current one, and that result was committed (it saw
    12 then 14, 18 then 21, 25 then 28). The fake is right as it stands. The measurement stays in
    the suite, so a change of the service would show as a `stale` round.
+
+### User ids and metadata per key
+
+Two limits that the fake does not enforce and sert's simulation claims (docs/bench.md, "Reuse of
+sert's simulation", point 6; sert was only read, the hint is its). Documented figures, read on
+create.roblox.com on 2026-12-11:
+
+| Limit | sert | Roblox's documentation |
+|---|---|---|
+| User ids per key | at most 4, error 106 beyond | no figure. [Error codes and limits](https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits) lists error 512 `UserIdLimitExceeded`, "UserID size exceeds X limit", without X; 513 `AttributeFormatError` for an id that is not a number. Error 106 there is about the page size and the bounds of an ordered data store. The [data stores guide](https://create.roblox.com/docs/cloud-services/data-stores) names the user ids (third argument of `SetAsync`) and the metadata (a `DataStoreSetOptions`, fourth) and gives no figure |
+| Metadata | 300 bytes | 50 characters for a key, 250 for a value, **300 characters in all** ("there's no limit to the total number of key-value pairs, but the total size can't exceed 300 characters"); error 511 `AttributeSizeTooLarge`, "Metadata attribute size exceeds X limit", X dynamic |
+
+Neither page shows a last-updated date, so the date above is the day it was read. What the pages do
+not say is what the cases record: whether the 300 characters count the keys, whether a character
+that takes two bytes counts once, whether the JSON of the metadata is what is measured, and the
+user id figure.
+
+Both cases run on the real service (no `needs`) and **assert only what holds whatever the figure
+is**. That is how the suite takes a limit that is not measured yet: a case that asserted the
+refusal would fail on the fake, which accepts everything, and `lune run conformance -- simulate`
+would turn red for a figure nobody checked, and a case that asserted the acceptance of 5 ids or of
+301 characters would fail on the real service wherever sert is right. Instead each case writes the probes, notes per probe
+the answer (accepted, or refused with the first line of the error) and whether anything was
+stored, and checks consistency: the smallest probe is accepted, `SetAsync` and `UpdateAsync` agree,
+what is accepted reads back as written, what is refused stores nothing, and a refusal covers every
+larger probe. The same pattern as `storesBuffers` and `refusesInvalidUtf8` before their runs.
+After a run on the real service, the figures go in as assertions, the limits go into
+`DataStoreFormat` and the fake enforces them (error texts included), and the measured facts go to
+section 0 of `requirements.md` with the run id.
+
+| Case | Probes | Requests |
+|---|---|---|
+| `userIdsPerKey` | 1, 4, 5 and 8 made-up ids, through `SetAsync` and through the ids a transform returns | 16 |
+| `metadataSizePerKey` | 3 pairs (keys `a`, `b`, `c`) of 20, 250, 290, 299, 300, 301, 303, 304, 310 and 600 characters in all through `SetAsync`, 300, 301 and 303 also through `UpdateAsync`; one pair with a value of 250 and of 251 characters; 150 and 300 characters of U+00E9 (two bytes each). 300 and 303 tell whether keys count; anything below 300 refused would mean the JSON is measured; the two byte probes tell characters from bytes | 34 |
+
+**Can Kura exceed either limit?** No, not by itself.
+
+- *User ids.* The only writer of user ids is `carryKeyInfo`: it returns the ids the key already
+  has, and only when the key has none, the one id of the player the record belongs to (the session,
+  `fenceRecord` and `repairCorruptRecord` pass it; the modules `inbox` and `orders` pass nil and only
+  carry). So a write carries at most `max(ids the key has, 1)`: never more than the service already
+  accepted on that key, and one id on a key that had none. `SetAsync` is never given ids (the port
+  `SetAsync(key, value)` has no argument for them). The erasure templates (`erasurePatterns`) are
+  key patterns, `u{UserId}` per store, handed to Roblox for automatic erasure: they write nothing.
+- *Metadata.* Kura creates none: it returns the metadata the key already had, unchanged, so the
+  size is the one the service accepted when the game (or a tool) set it.
+- What can go wrong is therefore a game that sets many ids or large metadata with its own writes to
+  a key Kura also writes: Kura carries them back, and a limit that is lower on `UpdateAsync` than
+  on `SetAsync` would then refuse a save. The two routes of the cases (`SetAsync` and
+  `UpdateAsync`) are there to show that; the run settles it.
 
 Also learned from run 1: a transform that returns the value alone clears the user ids and the
 metadata of the key (now the case `updateClearsUserIdsAndMetadata`); the errors a refused value
@@ -1139,7 +1195,7 @@ minute 57 or 58).
 ### Costs
 
 One run is one saved place version, one task of about one to two minutes (five at most), about a
-hundred and thirty data store requests from the server, at most 300 small writes through Open
+hundred and eighty data store requests from the server, at most 300 small writes through Open
 Cloud, and
 4.8 MB written to a key that is deleted with its store. The job takes a few minutes and is stopped
 at 12.

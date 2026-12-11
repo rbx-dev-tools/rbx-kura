@@ -12,14 +12,10 @@
 -- Every text is still noted.
 local ConformanceTypes = require("../ConformanceTypes")
 local StringFormat = require("../strings/StringFormat")
+local firstLine = require("../strings/firstLine")
 local hexOf = require("../buffers/hexOf")
 
 local HEX_BYTES = 24
-
-local function firstLine(problem: unknown): string
-    local text = tostring(problem)
-    return string.sub(string.match(text, "^[^\n]*") or text, 1, 120)
-end
 
 local function describe(back: unknown, given: string): string
     if back == given then

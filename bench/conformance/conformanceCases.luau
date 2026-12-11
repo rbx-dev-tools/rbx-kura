@@ -7,6 +7,7 @@ local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
 local luauTableSemantics = require("./cases/luauTableSemantics")
+local metadataSizePerKey = require("./cases/metadataSizePerKey")
 local refusesInvalidUtf8 = require("./cases/refusesInvalidUtf8")
 local refusesUnstorableValues = require("./cases/refusesUnstorableValues")
 local removeReturnsOldValue = require("./cases/removeReturnsOldValue")
@@ -21,6 +22,7 @@ local updateNilCancels = require("./cases/updateNilCancels")
 local updateRerunsOnConflict = require("./cases/updateRerunsOnConflict")
 local updateTransformsValue = require("./cases/updateTransformsValue")
 local updatedTimeIsServiceClock = require("./cases/updatedTimeIsServiceClock")
+local userIdsPerKey = require("./cases/userIdsPerKey")
 
 local conformanceCases: { ConformanceTypes.Case } = {
     setThenGet,
@@ -30,6 +32,8 @@ local conformanceCases: { ConformanceTypes.Case } = {
     updateRerunsOnConflict,
     removeReturnsOldValue,
     updateClearsUserIdsAndMetadata,
+    userIdsPerKey,
+    metadataSizePerKey,
     transformErrorDoesNotWrite,
     refusesUnstorableValues,
     refusesInvalidUtf8,
