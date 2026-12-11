@@ -30,6 +30,9 @@ local bankModel: LinearizableTypes.Model<number, SharedAnswerTypes.BankInput> = 
         return after, answer
     end,
     key = key,
+    observes = function(input: SharedAnswerTypes.BankInput, answer: string): boolean
+        return input.kind == "read" or answer == SharedAnswerFormat.REFUSED
+    end,
 }
 
 return bankModel

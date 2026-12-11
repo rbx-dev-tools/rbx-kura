@@ -13,6 +13,14 @@
 -- bank's ledger says which moves applied (each then applied before the read), and since hatches
 -- all answer done and commute, the count says how many of them did, and which does not matter.
 -- The members' unknown joins and leaves stay free.
+--
+-- The writes of the guild's key order the search of the bank, and only that: a move is tried first
+-- where the first write that holds it in the ledger stands (`hint`). A write that landed while its
+-- call raised is answered much later, when it is sent again and its writer's log answers it; in
+-- the order of the answers the search then places a whole batch far too late, and went past its
+-- budget looking for where it belongs (seed 18 of `sharedBankCached`). The hint never changes a
+-- verdict: an order is accepted only on the answers and the times of the calls and returns, so the
+-- check still judges what the players were told, not how the module decided it.
 local InvariantTypes = require("./InvariantTypes")
 local LinearizableTypes = require("../libraries/LinearizableTypes")
 local SharedAnswerFormat = require("./SharedAnswerFormat")
@@ -87,6 +95,21 @@ local checkSharedAnswers: InvariantTypes.Check = function(facts, report)
             end
         end
     end
+    -- Where each move of the bank first stands in the ledger of a write of the guild's key.
+    local firstHeld: { [string]: number } = {}
+    for _, event in facts.events do
+        if event.kind == "commit" and event.store == layout.guild.store and event.key == layout.guild.key then
+            local written = layout.read(event.value)
+            local entries = if written ~= nil then written.ledger else nil
+            if type(entries) == "table" then
+                for id in entries :: { [unknown]: unknown } do
+                    if type(id) == "string" and firstHeld[id] == nil then
+                        firstHeld[id] = event.seq
+                    end
+                end
+            end
+        end
+    end
     local eggs = layout.read((backend.read(layout.eggs.store, layout.eggs.key)))
     local count = if eggs ~= nil then numberOf(eggs.count) else 0
 
@@ -143,6 +166,7 @@ local checkSharedAnswers: InvariantTypes.Check = function(facts, report)
             local input: SharedAnswerTypes.BankInput =
                 { kind = if kind == "deposit" then "deposit" else "withdraw", amount = call.amount }
             local operation = operationOf(call, input)
+            operation.hint = firstHeld[call.id]
             if operation.output == nil then
                 -- The ledger tells whether a move of unknown outcome applied.
                 if numberOf(ledger[call.id]) == 0 then
