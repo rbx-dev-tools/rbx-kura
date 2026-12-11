@@ -316,6 +316,10 @@ export type AcquireInput = {
     -- The holder watched so far, and whether it stayed still long enough (design 7.5).
     observed: Holder?,
     due: boolean,
+    -- The epoch of the fresh read this write was decided on (`storedEpoch`). The record is taken
+    -- only while the key still names it: a copy of write 1 that raised and lands after the record
+    -- moved on, even to a release of this very session, takes nothing (design 6.1).
+    basis: number,
     -- Whether a holder that is not taken over is asked for its record. False for a quiet load:
     -- write 1 then never leaves a release request in the key.
     request: boolean,
