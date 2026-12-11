@@ -144,7 +144,8 @@ return function(spec: SpecTypes.Spec)
         expect.equal(refused, DataStoreFormat.ERROR_METADATA_SIZE, "the error of the service")
         expect.equal((backend.read("s", "m282")), nil, "nothing stored")
         -- 150 characters of U+00E9, 297 bytes of keys and values: refused, as measured.
-        local twoByte = { a = string.rep("\u{E9}", 49), b = string.rep("\u{E9}", 49), c = string.rep("\u{E9}", 49) }
+        local twoByte: { [string]: unknown } =
+            { a = string.rep("\u{E9}", 49), b = string.rep("\u{E9}", 49), c = string.rep("\u{E9}", 49) }
         expect.fails(function()
             backend.write("s", "twoByte", { n = 1 }, nil, "A", "UpdateAsync", twoByte)
         end, "150 two byte characters")

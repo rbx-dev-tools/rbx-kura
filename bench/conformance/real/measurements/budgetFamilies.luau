@@ -31,13 +31,28 @@ local function readFamilies(engine: RealTypes.Engine): { [string]: number }
     return budgets
 end
 
+-- One call of `kind` on `key` of the store of the measurements.
+local function callOnce(context: RealTypes.MeasureContext, kind: Kind, key: string, index: number)
+    if kind == "GetAsync" then
+        context.engine.getUncached(context.storeName, key)
+    elseif kind == "SetAsync" then
+        context.store:SetAsync(key, { n = index })
+    elseif kind == "UpdateAsync" then
+        context.store:UpdateAsync(key, function()
+            return { n = index }
+        end)
+    else
+        exhaustiveMatch(kind)
+    end
+end
+
 local measurement: RealTypes.Measurement = {
     name = "budgetFamilies",
     question = "Q9",
     fake = "the fake has the legacy family only: GetAsync draws on GetAsync, SetAsync on SetIncrementAsync, "
         .. "UpdateAsync on UpdateAsync and SetIncrementAsync",
     run = function(context: RealTypes.MeasureContext): RealTypes.Measured
-        local engine, store, storeName = context.engine, context.store, context.storeName
+        local engine = context.engine
         local start = readFamilies(engine)
         local unreadable: { string } = {}
         for _, requestType in RealFormat.FAMILY_TYPES do
@@ -49,7 +64,7 @@ local measurement: RealTypes.Measurement = {
         local spent: { [string]: { [string]: number } } = {}
         local fell: { [string]: { [string]: number } } = {}
         local failures: { string } = {}
-        for _, kind in KINDS do
+        for _, kind: Kind in KINDS do
             local total: { [string]: number } = {}
             local falls: { [string]: number } = {}
             for requestType in start do
@@ -59,17 +74,7 @@ local measurement: RealTypes.Measurement = {
                 local key = `budgetFamilies_{kind}_{index}`
                 local before = readFamilies(engine)
                 local ok, problem = pcall(function()
-                    if kind == "GetAsync" then
-                        engine.getUncached(storeName, key)
-                    elseif kind == "SetAsync" then
-                        store:SetAsync(key, { n = index })
-                    elseif kind == "UpdateAsync" then
-                        store:UpdateAsync(key, function()
-                            return { n = index }
-                        end)
-                    else
-                        exhaustiveMatch(kind)
-                    end
+                    callOnce(context, kind, key, index)
                 end)
                 if not ok then
                     table.insert(failures, `{kind} {index}: {string.sub(tostring(problem), 1, 200)}`)
@@ -87,7 +92,7 @@ local measurement: RealTypes.Measurement = {
         end
 
         local parts: { string } = {}
-        for _, kind in KINDS do
+        for _, kind: Kind in KINDS do
             local moved: { string } = {}
             for _, requestType in RealFormat.FAMILY_TYPES do
                 local falls = fell[kind][requestType]
