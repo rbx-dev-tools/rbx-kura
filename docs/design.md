@@ -553,6 +553,7 @@ them before version 1 (requirements, section 8). The values below are where the 
 | `REJOIN_WAIT_SECONDS` | 30 | How long a load waits for this server's own release in flight. |
 | `RESTART_SAVE_LEAD_SECONDS` | 10 | How long before the time of an announced restart every record is saved a second time (E8, 23.6): one renewal period, so the save lands before that time on a slow data store and with a wall clock that disagrees with the platform's. Nothing is released then. Not measured on the platform. |
 | `RELEASE_GIVE_UP_SECONDS` | 25 | A release that cannot land is abandoned; the lease then ends by itself. |
+| `RELEASE_LAST_TRY_SECONDS` | 3 | A release whose back-off would carry its next try past `RELEASE_GIVE_UP_SECONDS` waits less, so a last try goes this long before the end (a data store that answers in up to 3 s): the back-off (1, 2, 4, 8 s, then a period) otherwise left up to a period of the 25 s unused, and a throttle that ended in it cost what the release carried (bench, seed 27 of `matchEnd`). |
 | `CLOSE_BUDGET_SECONDS` | 25 | Of the 30 s of `BindToClose`. |
 | `RELEASE_WRITE_SECONDS` | 10 | What a release keeps for its write when it waits for a reserved slice; the wait is also bounded by one renewal period (7.2). |
 | `CLOSE_POLL_SECONDS` | 0.1 | Between two looks of the shutdown at the sessions it waits for (23.3): the most the close of a server is late on its last release. |
@@ -822,7 +823,7 @@ released by the game or the shutdown like a held one.
 | `Held`, adopted (6.1) | `Acquired` on a retry | write 2 at once | `Held`, no lease until that write is `Saved` | `loaded` |
 | `Held` | `release`, shutdown | write 2 with release | `Releasing` | |
 | `Releasing` | `Saved` | | ended | `released("Saved")` |
-| `Releasing` | `Failed` or `Unknown` | write 2 with release again, until `RELEASE_GIVE_UP_SECONDS` | `Releasing`, then ended | `released("Unknown")` if it gave up |
+| `Releasing` | `Failed` or `Unknown` | write 2 with release again, until `RELEASE_GIVE_UP_SECONDS`, the last try `RELEASE_LAST_TRY_SECONDS` before it | `Releasing`, then ended | `released("Unknown")` if it gave up |
 | `Releasing` | `NotOwned` | | ended | `released("NotOwned")` |
 
 Each load makes a new session with a new id, `"<jobId>#<n>"` with `n` counting the loads of this

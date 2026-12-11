@@ -191,6 +191,23 @@ return function(spec: SpecTypes.Spec)
         expect.equal(reloaded(made.world), 17)
     end)
 
+    spec.test("a release whose tries keep failing still makes a last one before its time is up", function(expect)
+        -- No jitter here: tries at 0, 1, 3, 7 and 15 s, then a pause of a period that ends past the
+        -- 25 s. The service answers again from 20 s, as when a throttle ends (bench, seed 27 of
+        -- `matchEnd`): the pause is cut so a last try goes 3 s before the end, and lands.
+        local made = stage()
+        for _ = 1, 5 do
+            made.world.failNext("UpdateAsync", KEY, "before")
+        end
+        local answer = made.release()
+        local lastTry = SessionFormat.RELEASE_GIVE_UP_SECONDS - SessionFormat.RELEASE_LAST_TRY_SECONDS
+        made.world.advance(lastTry - 0.2)
+        expect.equal(answer(), nil, "five tries failed, and the release still holds the record")
+        made.world.advance(0.4)
+        expect.equal(answer(), "Saved", "the last try was not left unsent")
+        expect.equal(reloaded(made.world), 17, "what the player had is in the key")
+    end)
+
     spec.test("a collector that throws is reported with its stack and stops nothing", function(expect)
         local made = stage()
         local function broken(): Coins?
