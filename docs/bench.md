@@ -189,7 +189,7 @@ No code was copied. These ideas were taken from it, with thanks:
   service has since confirmed the part about a transform that throws, and refined the last (see the
   open questions).
 
-## Reuse of sert's simulation: ideas weighed, none adopted yet
+## Reuse of sert's simulation: ideas weighed, faults taken
 
 sert (https://github.com/kohltastrophe/sert, MIT, v0.4.0, read at commit `d120753` of 2026-12-08)
 is a test framework for Roblox whose `sert.sim` runs several servers and clients in virtual time
@@ -201,7 +201,10 @@ third-party code, and at that commit the project was a month old with one author
 copied. An idea taken is rewritten here and credited in this section, as for KeepBlox.
 
 Six ideas were weighed against what the bench already does, starting from the
-[Known limits](#known-limits).
+[Known limits](#known-limits). Built so far, from points 4 and 5 (rows 1, 5 and 8 of the table
+at the end): the fault kinds `lateCommit` and `rerunTransform`, a server clock that jumps, the
+story `lateOldSave` with the bench mutant of `Session_NoRevisionGuard`, and the swarm soups
+`soupSwarm` and `tradeSoupSwarm`.
 
 ### 1. Every interleaving within a bound (`sert.sim.explore`)
 
@@ -287,16 +290,25 @@ soup is where swarm testing pays: new scenarios `soupSwarm` and `tradeSoupSwarm`
 seed and per fault kind (error, committed error, delay, freeze, crash, cache lifetime, message
 loss), off or one of three levels. New scenarios, so the fingerprints of the existing runs stay.
 
+**Built.** `soupSwarm` and `tradeSoupSwarm` draw, before the story, a level per kind among ten:
+error, committed error, late commit, delay, a transform run again, freeze, crash, the floor of the
+cache's lifetime, message loss and clock jumps, with sert's weights 55, 25, 14 and 6 for off, low,
+mid and high (`drawSwarm`, the knobs in `bench/scenarios/SwarmFormat.luau`, none of them
+measured). The levels are recorded in the history as a `swarm` event. The soups' bodies are shared
+(`runSoup`, `runTradeSoup`): `soup` and `tradeSoup` run them with their own fixed shares and
+draw what they drew before (the fingerprints, and `tradeSoup` seeds 1 to 3 compared step for
+step). Message loss does nothing to a trade on the core, which uses no MessagingService (P5).
+
 ### 5. Faults and services the bench lacks
 
 | sert | What it does | The bench |
 |---|---|---|
 | `before` | the call fails, nothing written | `error` |
 | `after` | the write lands, the call fails | `committedError` |
-| `late` | the call fails with a timeout, the write lands later (twice the latency, at least 0.25 s), while the caller goes on | **missing.** A late landing exists only where a story holds a call on its way (`lateRedelivery`) or freezes a server. TLA+ models it ("raise and land later") and found hole 3 with it (`Session_NoRevisionGuard`); its limits ask for a bench mutant of each broken variant. **Take it.** |
-| `retransform` | the transform runs once more, on the same value, before the run that counts | in effect: a transform runs again whenever the key moved since its value, and its first run is often on a cached value. Transforms are pure by contract. Optional, tiny. |
+| `late` | the call fails with a timeout, the write lands later (twice the latency, at least 0.25 s), while the caller goes on | **missing.** A late landing exists only where a story holds a call on its way (`lateRedelivery`) or freezes a server. TLA+ models it ("raise and land later") and found hole 3 with it (`Session_NoRevisionGuard`); its limits ask for a bench mutant of each broken variant. **Built: `lateCommit`**, see below. |
+| `retransform` | the transform runs once more, on the same value, before the run that counts | in effect: a transform runs again whenever the key moved since its value, and its first run is often on a cached value. Transforms are pure by contract. **Built: `rerunTransform`**, on in the swarm soups. |
 | `stale` | in the code, MemoryStore reads only; DataStore staleness is its 4 s cache | the cache, 0 to 4 s, measured. Nothing to take. |
-| `drift` | a server's clock jumps by up to 30 s at a request | clocks with their own rate and offset, never a jump. Kura measures durations on `os.clock`; the two uses of `os.time` in `src/core` are what a jump could touch. Optional, small. |
+| `drift` | a server's clock jumps by up to 30 s at a request | clocks with their own rate and offset, never a jump. Kura measures durations on `os.clock`; the two uses of `os.time` in `src/core` are what a jump could touch. **Built: `server.jumpClock`**, on in the swarm soups; what a jump can touch is under [The model](#the-model), "Clocks". |
 | `budget` | a request throttled at random | measured budgets, the queue of 30, the experience budget; a throttle at random is an `error` rule. Nothing to take. |
 | `evict`, `drop`, `duplicate`, `subscribe` | MemoryStore and MessagingService | Kura version 1 uses neither (P5). |
 
@@ -304,6 +316,22 @@ The teleport race and the duplicated receipt of sert are in the bench already (`
 the teleport of E9, `receiptReplay`). OrderedDataStore and MemoryStore stay out: Kura's budget port
 knows only `GetAsync`, `SetIncrementAsync` and `UpdateAsync`, and no guarantee rests on another
 service. The known limit stays true and costs nothing until a module uses one.
+
+**Built: `lateCommit`.** A write hit by it raises for its caller after the round trip, as an
+`error` does, while the write stays on a thread of the service and lands 0.25 to 20 seconds after
+it reached the service (`Faults.lateness`, drawn from the stream of the faults; sert's lands at
+least 0.25 s and twice the latency later, ours reaches past a retry and a renewal). A crash or a
+freeze of the server does not stop it. An `UpdateAsync` that finds the key moved when it lands runs
+its transform again on what the key holds then, as the TLA+ platform's "raise and land later"
+does. The story `lateOldSave` (E2) gives one save of each of three players this fault, so the
+retry and the next renewals of the session land first and the old save after them, then the
+players change server. **The mutant of `Session_NoRevisionGuard`** removes the revision check of
+`saveTransform` (the row "mine, `lastSession.revision >= this revision`", design 6.2): with it,
+`lateOldSave` breaches on seeds 1 to 6 of 6 on `kura` (P4, 4 to 11 actions lost, and T1, T2, T3,
+T5 from what the old data put back), while `releaseWrittenButErrored`, `repeatedSaveFailures`,
+`soup` and `changeOfServer` (seeds 1 and 2 each), which only have errors that land before the
+retry, pass with it. Without the mutant, `lateOldSave` passes. The conformance case
+`lateCommitLandsLater` holds the fake to it; it needs `faults`, so it runs on the fake only.
 
 ### 6. Running each model against the other
 
@@ -333,14 +361,14 @@ conformance cases.
 
 | Rank | What | Cost | What it gives |
 |---|---|---|---|
-| 1 | A fault kind `lateCommit` in `createFaults`: the caller gets the error, the write lands later on the service thread. Added to the soups and to the session stories; a mutant that removes the revision check | half a day, about 50 lines and a spec; the sweep in the background on pc2 | the "raise and land later" of the TLA+ platform in every sweep, and the bench mutant `Session_NoRevisionGuard` lacks |
+| 1 | A fault kind `lateCommit` in `createFaults`: the caller gets the error, the write lands later on the service thread. Added to the soups and to the session stories; a mutant that removes the revision check | half a day, about 50 lines and a spec; the sweep in the background on pc2 | the "raise and land later" of the TLA+ platform in every sweep, and the bench mutant `Session_NoRevisionGuard` lacks. **Built**, in `lateOldSave` and the swarm soups rather than in the existing stories, whose seeded runs must not change |
 | 2 | The exploration prototype below, on `transactionInterleaved` | a day, about 150 lines | whether enumeration beats forty seeds on scripted stories, measured |
 | 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half |
 | 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token |
-| 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at |
+| 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at. **Built** |
 | 6 | Conformance cases for 4 user ids and 300 bytes of metadata | a few hours, and one run of the suite on the real service | two limits of the fake checked, or added |
 | 7 | Linearizability of the shared mode's answers, with operations of unknown outcome | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
-| 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock` |
+| 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock`. **Built**, both on in the swarm soups |
 
 Not done: MemoryStore, OrderedDataStore, and running sert.
 
@@ -395,7 +423,25 @@ stores and on MessagingService, and its own copy of the library, loaded into its
 
 **Clocks.** `os.clock` and `os.time` of a server run at the server's own rate (drift), and
 `os.time` carries an offset. The service has its own clock, exact, which stamps `UpdatedTime`.
-Second 0 of a run is a UTC hour boundary.
+Second 0 of a run is a UTC hour boundary. A scenario can make the wall clock of a server jump at
+an instant, forward or back (`server.jumpClock(seconds)`, recorded as `clockJump`; an idea of
+sert's `drift`); `os.clock` does not move. The swarm soups use it.
+
+What a jump can touch in Kura. `src/core` reads `os.time` in two places. The first is the clock
+of the memory stores (`serverShareOf`), which only a Studio without data store access uses: it
+stamps their key info, and a jump there moves those stamps and nothing else. The second is
+`clocks.time` of `createRobloxServices`, the bench's `server.clock.time`, read by:
+
+- `elapsedSince`, the second measure of every duration of the lease. The holder takes the larger
+  of its `os.clock` and `os.time` durations, so a forward jump only ends its lease early (value
+  stops moving until the next `Saved`) and a backward one is covered by `os.clock`; a taker takes
+  the smaller, so a backward jump only makes it wait longer and a forward one is covered by
+  `os.clock`. A jump can cost time, never P2 or P3.
+- `restartSessions`: the second save before an announced restart is armed for `restartAt` minus
+  `os.time`, so a jump moves it earlier or later; the save at the announcement and the close
+  still hold E8.
+- stamps that no rule compares: `savedAt` (`saveInfo`), the `since` of the holder in the record,
+  the `at` of a quarantined copy and of a problem report, the date `meta.erased` holds.
 
 **Data stores.** Behind the port of `bench/fakes/DataStoreTypes.luau`, which mirrors
 `GlobalDataStore`: `GetAsync`, `SetAsync`, `UpdateAsync`, `RemoveAsync`, key info with `Version`,
@@ -442,9 +488,16 @@ Second 0 of a run is a UTC hour boundary.
   of the server, so a frozen server's write still lands and its answer waits.
 - Faults (`bench/fakes/createFaults.luau`): a rule hits the calls that match its operation,
   server, store and key, with a probability and a count. `error` fails the call before anything is
-  written, `committedError` lets the write land and then fails the call, `delay` holds it.
-  `failNext(op, key, "before" | "after")` is the short form a game test can use (requirement A8).
-  Every hit is recorded in the history.
+  written, `committedError` lets the write land and then fails the call, `lateCommit` fails the
+  call after its round trip while the write is still on its way, on a thread of the service, and
+  lands 0.25 to 20 seconds after it reached the service (`faults.lateness`), so it can land after
+  a later write of the same server; an `UpdateAsync` that finds the key moved then runs its
+  transform again on what the key holds. `delay` holds the call; `rerunTransform` runs an
+  `UpdateAsync` transform once more, on a copy of the same value, before the run that counts, and
+  drops that result. `failNext(op, key, "before" | "after" | "late")` is the short form a game
+  test can use (requirement A8). Every hit is recorded in the history (a `delay` excepted, as
+  before). A rule draws from the stream of the faults only when it matches a call, so a run with
+  no rule of a new kind draws what it drew before the kind existed.
 
 **MessagingService.** At most once, no order: each delivery is lost with a probability the
 scenario sets, when either end is cut off, and, by default, when the subscriber is frozen at that
@@ -800,6 +853,7 @@ capabilities without which it is not run.
 | `renewalFailing` | P3 |  | A holder that is alive and serving cannot write, so its sign of life stops; one of its players joins another server without the holder noticing. It must not be taken from while it still lets value leave. |
 | `renewalPeriodMixed` | P3, P2, P1 |  | A game update changes the renewal period (`renewSeconds`): servers of 10 s and of 30 s run side by side, and each freezes in turn while a player of it joins the other one, then resumes within the lease of 30 s. Neither may be taken from while it still lets value leave: a taker waits the lease the holder wrote in the record. |
 | `stolenReleasedThenOldWrites` | P1 |  | The record is taken from a holder that does not know it, the taker releases it, and only then does the old holder save: an absent lock is not its own. |
+| `lateOldSave` | E2, E1, P4 |  | One save of each of three players raises while its write is still on its way (`lateCommit`) and lands 3 to 25 seconds later, after the retry and the next renewals of the same session; the players then change server. The late copy of the old save must change nothing: the story of the mutant `Session_NoRevisionGuard`. |
 | `massDepartures` | E3, P3 |  | Twenty-six of thirty players leave within seconds and join another server; the four who stay must still be saved on time, and one of them is later taken by another server. |
 | `repeatedSaveFailures` | E1, E2, E3 |  | Four writes out of five fail on one server for fifteen minutes, some after they landed; players leave it for another server, and half the time it then crashes. |
 | `failedSaveThenTransfer` | P2 |  | The writes of a server start failing, a purchase makes one player's save fail at once, and that player then gives, drops and deposits: value cannot move until a save succeeds. |
@@ -857,6 +911,7 @@ capabilities without which it is not run.
 | `nameVersionChanged` | N5 | naming | A server starts on a build whose data version changed, with no stated reset, and a player joins it: it must not hand out an empty profile as if nothing had happened. |
 | `slotLifecycle` | N7, N8 | | removed 03/12, owner |
 | `soup` | P1, P2, T1, I1, E1, E5 |  | Twenty minutes of everything at once on three servers and ten players: joins, leaves noticed or not, crashes, freezes, short outages and lost messages. |
+| `soupSwarm` | P1, P2, T1, I1, E1, E2, E5 |  | The soup, where each seed turns each kind of fault off or on at one of three levels (errors and outages, committed errors, late commits, delays, transforms run twice, freezes, crashes, the cache's lifetime, lost messages, clock jumps): combinations no story aims at. See [point 4 of sert's ideas](#4-faults-that-vary-from-one-run-to-the-next-swarm-testing). |
 
 The transfers module and the dropped items have scenarios of their own, with their own checks and
 their own command (`lune run transfers`): see [`transfers.md`](transfers.md). They run on the core
@@ -984,6 +1039,7 @@ runner loops over the same list with a harness built on `DataStoreService`, `tas
 | `hourlyVersions` | could, but not by this route: it waits for the next UTC hour and a task lasts 300 seconds. The `versionPerWrite` measurement covers what fits |
 | `committedWriteThenError` | no: needs `faults` |
 | `errorBeforeWrite` | no: needs `faults` |
+| `lateCommitLandsLater` | no: needs `faults`, fake only. A late `UpdateAsync` lands after a newer one and runs its transform again on the newer value |
 | `experienceBudgetThrottles` | no: needs `limits`; on a live experience it would burn the budget every server shares |
 | `serverQueueOverflows` | no: needs `limits`, for the same reason |
 | `storePerPlayer` | yes, written and not run yet: the first write to each of twenty new stores of the run (`rbxpd-ci_<run>_own1` to `own20`, which the cleanup finds under the run's prefix), then `ListKeysAsync` on one of them, how long a key written and a key removed take to show, and what one listing costs, all in the notes; it fails only when a new store refuses a write or a listing never catches up within a minute, which would select the fallback naming of design 29.3 |
@@ -1684,7 +1740,10 @@ global updates have none.
   there is no partial outage by region, no slow degradation, no `ListKeysAsync`, no ordered
   stores, no MemoryStore. The read cache is modelled from one run on the real service: its
   lifetime is drawn between 0 and 4 seconds, and whether a missing key is cached is not known (the
-  fake does not cache it).
+  fake does not cache it). How late a write that raised can still land, and whether the real
+  service runs a late `UpdateAsync` transform again, cannot be measured (`lateCommit` follows the
+  TLA+ platform, with a lateness of up to 20 s that nobody measured). The levels of the swarm
+  soups are not measured either.
 - **A freeze is all or nothing.** Every thread of the server stops and its clocks run on. A server
   whose Luau threads stall while the engine still answers the network is not modelled, except by
   the buffered-messages variant.
@@ -1711,7 +1770,7 @@ global updates have none.
 - **Seeds, not proofs.** A sweep explores the interleavings its seeds draw. A scenario that passes
   forty seeds can fail the forty-first. The TLA+ specifications (`spec/README.md`) check the
   handover and the transactions on small models, not the Luau code. See
-  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-none-adopted-yet), point 1.
+  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-faults-taken), point 1.
 - **One language runtime.** The library runs on Lune's Luau, not on Roblox's build of it.
 
 ## Layout
