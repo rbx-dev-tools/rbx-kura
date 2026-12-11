@@ -476,7 +476,8 @@ Symm == Permutations(Servers \ Quiet)
 (* View of the safety models.  TLC counts two states as one when their     *)
 (* View is equal.  The View blanks a value only where no step and no       *)
 (* property can read it again; spec/README.md gives the argument.  It      *)
-(* holds for Bug = "none" only: a broken variant keeps every variable.     *)
+(* holds for Bug = "none" only: a broken variant keeps every variable,     *)
+(* except in the Session_View* configs, which check that it hides no bug.  *)
 
 \* The lease age can still reach LeaseValid: now, or after a teleport is
 \* cancelled, which keeps it.
@@ -510,9 +511,10 @@ ClaimView(m) ==
 \* will be again: a new session has a higher epoch.
 LastWriteLive == \E s \in Servers : sess[s] # 0 /\ sess[s] = rec.data
 
-View ==
-    IF Bug # "none" THEN vars
-    ELSE <<IF LastWriteLive THEN rec
+\* The blanked state, whatever the Bug.  Only the configs of broken/ named
+\* Session_View* use it with a bug: they show that it does not hide those.
+BlankView ==
+    <<IF LastWriteLive THEN rec
            ELSE [rec EXCEPT !.data = 0, !.lastRev = 0, !.lastRel = FALSE],
            phase, frozen, sess, rev, obs, wait,
            [s \in Servers |-> IF LeaseLive(s) THEN lease[s] ELSE Valid],
@@ -523,4 +525,6 @@ View ==
            [s \in Servers |-> ClaimView(net[s])],
            [s \in Servers |-> ClaimView(late[s])],
            faults, hist>>
+
+View == IF Bug = "none" THEN BlankView ELSE vars
 =============================================================================
