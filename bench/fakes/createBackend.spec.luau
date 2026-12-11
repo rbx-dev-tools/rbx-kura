@@ -115,4 +115,38 @@ return function(spec: SpecTypes.Spec)
             backend.write("s", "big", { blob = string.rep(megabyte, 4) }, nil, "A", "SetAsync")
         end, "a value over 4 MB")
     end)
+
+    spec.test("a key takes 4 user ids and 300 bytes of metadata as JSON, and stores nothing past them", function(expect)
+        local scheduler = createScheduler(createPrng(1))
+        local backend = createBackend(scheduler, DataStoreFormat.LIMITS, function() end)
+        local ids = { 1234567891, 1234567892, 1234567893, 1234567894 }
+        backend.write("s", "four", { n = 1 }, ids, "A", "SetAsync")
+        local fiveIds = table.clone(ids)
+        table.insert(fiveIds, 1234567895)
+        local problem = expect.fails(function()
+            backend.write("s", "five", { n = 1 }, fiveIds, "A", "SetAsync")
+        end, "5 user ids")
+        expect.equal(problem, DataStoreFormat.ERROR_USER_IDS, "the error of the service")
+        expect.equal((backend.read("s", "five")), nil, "nothing stored")
+
+        -- Three one character keys and their values: the JSON is the 300 bytes of keys and values
+        -- the probes counted, plus 19 of braces, quotes, colons and commas.
+        local function metadataOf(total: number): { [string]: unknown }
+            local values = total - 3
+            local first = values - 2 * (values // 3)
+            return { a = string.rep("x", first), b = string.rep("x", values // 3), c = string.rep("x", values // 3) }
+        end
+        backend.write("s", "m250", { n = 1 }, nil, "A", "SetAsync", metadataOf(250))
+        backend.write("s", "m281", { n = 1 }, nil, "A", "SetAsync", metadataOf(281))
+        local refused = expect.fails(function()
+            backend.write("s", "m282", { n = 1 }, nil, "A", "SetAsync", metadataOf(282))
+        end, "metadata of 301 bytes as JSON")
+        expect.equal(refused, DataStoreFormat.ERROR_METADATA_SIZE, "the error of the service")
+        expect.equal((backend.read("s", "m282")), nil, "nothing stored")
+        -- 150 characters of U+00E9, 297 bytes of keys and values: refused, as measured.
+        local twoByte = { a = string.rep("\u{E9}", 49), b = string.rep("\u{E9}", 49), c = string.rep("\u{E9}", 49) }
+        expect.fails(function()
+            backend.write("s", "twoByte", { n = 1 }, nil, "A", "UpdateAsync", twoByte)
+        end, "150 two byte characters")
+    end)
 end

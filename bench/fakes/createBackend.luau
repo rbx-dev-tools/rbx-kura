@@ -12,6 +12,7 @@ local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local SimTypes = require("../sim/SimTypes")
 local TestingFormat = require("../../src/testing/TestingFormat")
+local checkKeyInfo = require("./checkKeyInfo")
 local createKeyInfo = require("./createKeyInfo")
 local deepCopy = require("../../src/libraries/deepCopy")
 local storedSize = require("./storedSize")
@@ -87,6 +88,7 @@ local function createBackend(
         if bytes >= limits.valueBytes then
             error(DataStoreFormat.ERROR_VALUE_TOO_LARGE, 0)
         end
+        checkKeyInfo(userIds, metadata)
         local nowMs = serviceMs()
         local hour = nowMs // 3_600_000
         local records = stores[store]
