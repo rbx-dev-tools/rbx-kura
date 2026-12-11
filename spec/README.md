@@ -94,6 +94,71 @@ write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueE
 - The safety models bound the epoch with a state constraint: with unbounded faults two loading
   servers can take the record from each other for ever.
 
+**The view.** Every safety model with `Bug = "none"` declares `VIEW View`: TLC keeps one state
+per value of `View`, which is the state with a few values set to a constant where no step and no
+property can read them again. Two states with the same view then have the same successors, up to
+the view, and the same truth for every invariant and action property: the view is a bisimulation,
+and merging the states loses no behaviour. Each value it blanks, and why that is safe:
+
+- `lease` outside `LeaseLive`. Only `LeaseValid` reads it, and only in an active session, or in
+  a releasing one before its first release write when `ExitBeforeSnapshot` is on. A server
+  becomes active from a load, where its lease is always `Valid` until the load sets it, from a
+  teleport that is cancelled, which keeps its lease (so `LeaseLive` keeps the lease of a try in
+  flight), or from `resolving` on a confirmed save, which sets a new one.
+- `saveOk` outside `SaveOkLive`, and `relSeen` outside `RelSeenLive`. The same, except that a
+  cancelled teleport resets `saveOk` and keeps `relSeen`. `relSeen` is read only by the steps of
+  an active session.
+- `pend` outside `loading`, `active` and `resolving`. Only `NewLease` reads it, on "taken" in a
+  load and "saved" in an active or resolving session; the reply of a releasing session never
+  starts a lease, and a server leaves `releasing` for one of those phases only by a reply or a
+  send, which both reset `pend`.
+- The observed `<<epoch, renewCount>>` of a claim the record has moved past, and its basis epoch
+  once the epoch is above it. Only the claim transform reads them: the takeover needs the record
+  still at that pair, and a free record is taken only in the basis epoch. Without a bug both only
+  grow (a takeover raises the epoch and resets the counter, a committed write raises the counter,
+  a release keeps both), so a claim past them never matches again and answers as one with zeros.
+- `data`, `lastRev` and `lastRel` of the record when no server is in the session `data` names.
+  Only `Final` and the "landed" test read them, both for the session that sent the write; the
+  reply of a dead server or of a late call is dropped. That session never comes back: a session
+  that starts later has a higher epoch. `DataNeverRegresses` agrees on both states: a write that
+  commits stores the current epoch, at least any stored `data`.
+
+The argument relies on facts that a broken variant may break (the revision guard, a cancelled
+teleport as the only way back to `active`), so `View` is the whole state for any other `Bug`: the
+broken variants are checked as before. `BlankView` is the same view whatever the bug, and five
+configs of `broken/` named `Session_View<bug>.cfg` apply it to a variant whose bug touches what it
+blanks. Each must still fail on the invariant the variant names, and does, on every push:
+
+| Config | Bug touches | Without the view | With `BlankView` |
+|---|---|---|---|
+| `Session_ViewLeaseFromReply` | the lease and `pend` | `LeaseImpliesHolder`, trace 13 | `LeaseImpliesHolder`, trace 13 |
+| `Session_ViewTakerTimerFromSend` | `pend` of a load | `LeaseImpliesHolder`, trace 13 | `LeaseImpliesHolder`, trace 13 |
+| `Session_ViewLateClaimTakes` | a claim's basis | `NoGhostLock`, trace 13 | `NoGhostLock`, trace 13 |
+| `Session_ViewLandedWithoutRevisions` | `data` and `lastRev` | `SavedMeansFinal`, trace 18 | `SavedMeansFinal`, trace 18 |
+| `Session_ViewNoLandedCheck` | `data` and `lastRel` | `LostMeansLost`, trace 11 | `LostMeansLost`, trace 11 |
+
+TLC searches breadth first, so its trace is a shortest path to the violation or close to one; a
+view that merged a state of that path with one that cannot go on would lose it or lengthen it.
+Each trace is as long as without the view (local runs, 2026-12-11). The two sanity checks of `broken/`, which have no bug, use
+the view and still fail, with traces as long as without it: the view leaves the model able to
+reach a release found in the key and a record loaded again. `Session_live.cfg`, the liveness
+model, keeps every state.
+
+Cross-check, 2026-12-11: two small models without symmetry (`Session_decided.cfg` and
+`Session_late.cfg` with `MaxRenew = 1`, `MaxRelease = 1`, `MaxEpoch = 1`, `Reload = FALSE`) were
+run without the view, their states dumped (`-dump`), and the view computed for each dumped state
+by a short script outside the repository. The number of distinct views equals the number of
+states TLC finds with the view: 158,028 views among 482,620 states for the first, 392,952 among
+1,194,196 for the second. The view run only follows real steps, so the views it reaches are views
+the plain run reaches; with the counts equal, it reaches all of them. A view that merged states
+with different futures would reach fewer.
+
+The view does not shrink what is checked; it shrinks what TLC stores. `Session.cfg` goes from
+1,738,358 distinct states to 258,267, and `Session_teleport.cfg` from 21,632,888 to 2,976,794.
+Blanking one group at a time on `Session.cfg` (local runs): the lease age, `saveOk` and `relSeen`
+of a session that can no longer serve divide the states by 2.9, the age of a call whose reply starts no lease by 1.8,
+the last owned write by 1.2, and the claims by 1.03.
+
 **Properties.**
 
 | Property | Kind | Requirement | Meaning |
@@ -275,13 +340,14 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 
 | Model | Size | Result | Distinct states | Depth | Time |
 |---|---|---|---|---|---|
-| `Session.cfg` | 2 servers, 1 owned write per session, epoch up to 2 | pass | 1,738,358 | 43 | 2 min 51 s (2 workers) |
-| `Session_late.cfg` | 2 servers, late writes, 2 owned writes per session, epoch up to 2 | pass | 37,638,888 | 57 | 3 min 41 s |
-| `Session_large.cfg` | 3 servers, 1 owned write per session, epoch up to 2 | pass | 73,412,216 | 45 | 14 min 49 s |
-| `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 | 45 | 28 s |
-| `Session_altfix.cfg` | as `Session.cfg`, alternative fix of hole 1 | pass | 475,306 | 38 | 3 s |
-| `Session_teleport.cfg` | 2 servers, 2 owned writes per session, teleports, epoch up to 2 | pass | 2,434,474 | 43 | 15 s |
-| `Session_teleport_late.cfg` | the same with late writes | pass | 58,931,129 | 57 | 7 min 29 s |
+| `Session.cfg` | 2 servers, 1 owned write per session, epoch up to 2 | pass | 258,267 | 40 | 20 s (GitHub) |
+| `Session_late.cfg` | 2 servers, late writes, 2 owned writes per session, epoch up to 2 | pass | 16,687,728 | 52 | 17 min 38 s (GitHub) |
+| `Session_large.cfg` | 3 servers, 1 owned write per session, epoch up to 2 | pass | 26,050,253 | 46 | 45 min 45 s (GitHub) |
+| `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads`, no view | pass | 516,463 | 47 | 1 min 40 s (GitHub) |
+| `Session_altfix.cfg` | as `Session.cfg`, alternative fix of hole 1, no view | pass | 1,880,086 | 43 | 1 min 7 s (GitHub) |
+| `Session_quiet.cfg` | as `Session.cfg`, s2 loads quietly, no symmetry | pass | 482,450 | 40 | 32 s (GitHub) |
+| `Session_teleport.cfg` | 2 servers, 2 owned writes per session, teleports, epoch up to 2 | pass | 2,976,794 | 48 | 3 min 30 s (GitHub) |
+| `Session_teleport_late.cfg` | the same with late writes | pass | 61,869,990 | 54 | 45 min 19 s (GitHub) |
 | `Transfer.cfg` | 1 gift, 1 transaction, 2 copies in flight | pass | 12,060,334 | 50 | 1 min 17 s |
 | `Transfer_gifts.cfg` | 3 gifts, no transaction, 2 copies in flight | pass | 1,948 | 22 | under 1 s |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 | 59 | 4 min 2 s |
@@ -291,8 +357,8 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 | `Transfer_three.cfg` | 3 participants, 1 transaction, 2 copies in flight | pass | 42,509,381 | 56 | 37 min 31 s (GitHub) |
 | `Transfer_three_memory.cfg` | 3 participants, resolve in memory, 1 transaction, 2 copies in flight | pass | 86,263,184 | 59 | 1 h 13 min (GitHub) |
 | `Transfer_three_large.cfg` | 3 participants, 2 transactions, 1 copy in flight | unfinished, no violation | 338,690,301 so far | 27 so far | stopped at 4 h 40 min (GitHub) |
-| `Session_decided.cfg` | as `Session_teleport.cfg`, decided steps in a releasing session until its first release write | pass | 21,302,739 | 52 | 12 min 20 s (GitHub) |
-| `Session_decided_late.cfg` | the same with late writes | unfinished, no violation | 399,940,603 so far | 42 so far | stopped at 4 h 40 min (GitHub) |
+| `Session_decided.cfg` | as `Session_teleport.cfg`, decided steps in a releasing session until its first release write | pass | 3,100,878 | 48 | 3 min 4 s (GitHub) |
+| `Session_decided_late.cfg` | the same with late writes | pass | 63,973,203 | 54 | 1 h 26 min (GitHub) |
 | `TransferRelease_quick.cfg` | release, proposal: 2 keys, A leaves, 1 transaction, 1 copy in flight | pass | 117,893 | 38 | 7 s (GitHub) |
 | `TransferRelease.cfg` | release, proposal: 2 keys, both may leave, 1 transaction, 2 copies in flight | pass | 50,365,053 | 51 | 34 min 49 s (GitHub) |
 | `TransferRelease_three.cfg` | release, proposal: 3 participants, A and C may leave, 1 copy in flight | pass | 29,776,281 | 52 | 14 min 1 s (GitHub) |
@@ -303,9 +369,26 @@ transactions. Depth is the length of the longest shortest path TLC explored. A m
 gifts and two transactions together was started and stopped unfinished after 62.8 million distinct
 states with no violation: it is too large for the time it is worth.
 
-The two teleport models were added on 2026-12-01, and every session model was run again on the
-changed specification that day: the five older ones, which have `Teleports = FALSE`, found exactly
-the distinct states of the table (`Session_large.cfg` in 18 min 10 s on a busier machine).
+Every session row is from run 48878675857 of `tlc.yml` on 2026-12-11 (`ubuntu-latest`, 4 cores,
+16 GB, Temurin 21, 4 workers), with the view of the safety models (see "The view" above). The
+same day every model of `broken/` failed on the invariant it names (run 48878662712). The same
+specification without the view (run 48810440917, the day the late claim was fixed) gives the same
+verdict on every model that finished, and three that the view now lets finish had found no
+violation when the limit stopped them:
+
+| Model | Without the view (run 48810440917) | With the view (run 48878675857) |
+|---|---|---|
+| `Session.cfg` | pass, 1,738,358 states, depth 44, 1 min 20 s | pass, 258,267, depth 40, 20 s |
+| `Session_quiet.cfg` | pass, 3,161,265, depth 43, 2 min 16 s | pass, 482,450, depth 40, 32 s |
+| `Session_teleport.cfg` | pass, 21,632,888, depth 50, 10 min 9 s | pass, 2,976,794, depth 48, 3 min 30 s |
+| `Session_decided.cfg` | pass, 21,632,888, depth 50, 9 min 21 s | pass, 3,100,878, depth 48, 3 min 4 s |
+| `Session_late.cfg` | pass, 240,774,500, depth 62, 2 h 5 min | pass, 16,687,728, depth 52, 17 min 38 s |
+| `Session_large.cfg` | stopped at 4 h 40 min, 238,444,544 so far, depth 38, no violation | pass, 26,050,253, depth 46, 45 min 45 s |
+| `Session_teleport_late.cfg` | stopped, 533,573,409 so far, depth 39, no violation | pass, 61,869,990, depth 54, 45 min 19 s |
+| `Session_decided_late.cfg` | stopped, 338,193,234 so far, depth 36, no violation | pass, 63,973,203, depth 54, 1 h 26 min |
+
+`Session_altfix.cfg` and `Session_live.cfg` have no view, and found the same states in both runs.
+`Session_decided_late.cfg` passes in full for the first time.
 
 The rows marked GitHub, and every model of `broken/`, were run on 2026-12-04 by `tlc.yml` (run
 47302230131) on `ubuntu-latest` runners: 4 cores, 16 GB, Temurin 21, 4 workers, the same TLC
@@ -319,14 +402,8 @@ before GitHub's limit of the job, and it had then explored 338,690,301 distinct 
 with no violation. Two transactions over three keys and no symmetry outgrow a runner of 16 GB; it
 is a bounded check, not a proof, and the models of one transaction over three keys are the ones
 that pass.
-`Session_decided_late.cfg` did not finish either: stopped at the same limit after 399,940,603
-distinct states to depth 42, with no violation. `Session_decided.cfg`, the same model without the
-late writes, passes in full.
-The last six rows, and the `TransferRelease` rows of the broken variants, are from run
-47819724512 of `tlc.yml` on 2026-12-07, on the same runners. `Session_decided.cfg` has no row
-before it: its configuration was added with the release as the session code makes it
-(2026-12-01) and not run until then. The other session rows were measured before that change
-of the specification and were not run again here, so their counts are not comparable with it.
+The last four rows, and the `TransferRelease` rows of the broken variants, are from run
+47819724512 of `tlc.yml` on 2026-12-07, on the same runners.
 `Session_live.cfg` has no symmetry and no state constraint, so its temporal check is sound. Run
 without fairness (`SPECIFICATION Spec`), the same model violates `EventuallyLoads`, as it should.
 
@@ -453,17 +530,27 @@ transform adopts the record on the read itself), so the model now does the same 
 `broken/Session_LateClaimTakes.cfg` drops the check and fails in 13 states. The bench story is
 `lateAcquire`.
 
-The claim's epoch grows the state space: `Session.cfg` went from 552,070 to 1,738,358 distinct
-states (2026-12-11, 2 workers, Temurin 25). That day every session model of `broken/` failed on
-the invariant it names, with other counts than the table below (`Session_AdoptWithLease` now in
-27,268 states, trace 14, since `ReadAdopt` reaches the adoption sooner), and the model of
-`broken/Session_LateClaimTakes.cfg` with `Bug = "none"` passed (5,253,723 states, depth 43). The
-other session rows of "Results" predate the change and are to be run again.
+The claim's epoch grows the state space only a little. Run on the specification just before the
+fix and just after, without the view, `Session.cfg` went from 1,731,540 to 1,738,358 distinct
+states (+0.4 %), `Session_decided.cfg` from 21,302,739 to 21,632,888 (+1.6 %), and the model of
+`broken/Session_LateClaimTakes.cfg` with `Bug = "none"`, which has late writes, from 4,143,071 to
+5,253,723 (+27 %; depth 43). The 552,070 states once given for `Session.cfg`, and the older rows
+of `Session_large.cfg` (73,412,216) and `Session_teleport_late.cfg` (58,931,129), were measured
+before the release was modelled as the session code makes it (2026-12-01: the release asked for
+and then sent, tried again with a new revision). Run again on the specification just before that
+change, `Session.cfg` and `Session_teleport.cfg` find exactly 552,070 and 2,434,474 states, the
+counts of the old table. That change, not this one, grew the session models by a factor 3 to 9, and the larger ones then outgrew the limit of the workflow (run
+48810440917). The view (above) brought them back. That day every session model of `broken/`
+failed on the invariant it names, with other counts than the table below
+(`Session_AdoptWithLease` now in 27,268 states, trace 14, since `ReadAdopt` reaches the adoption
+sooner).
 
 ## Broken variants
 
 Every variant below must fail, and does. "States" is the number of distinct states when TLC
-stopped; it moves a little from run to run because the search is parallel.
+stopped; it moves a little from run to run because the search is parallel. The five
+`Session_View*` configs, which run five of these variants under the view, are listed under "The
+view" above.
 
 | Model in `broken/` | What is broken | Violated | States | Trace |
 |---|---|---|---|---|
