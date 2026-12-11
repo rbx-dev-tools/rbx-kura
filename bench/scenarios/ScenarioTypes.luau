@@ -65,6 +65,16 @@ export type Scenario = {
     run: (stage: Stage) -> (),
 }
 
+-- How often each trouble comes in the body of a soup (`runSoup`): out of the hundred values a step
+-- rolls, how many crash a server, how many freeze one, how many start a short outage (in that
+-- order); the rest move players. `lossChance`, when set, is the loss of messages for the run.
+export type SoupPlan = {
+    crashRolls: number,
+    freezeRolls: number,
+    outageRolls: number,
+    lossChance: number?,
+}
+
 -- What a run may take of the host: real seconds, and megabytes of the Luau heap of the process.
 export type RunLimits = { seconds: number, heapMB: number }
 

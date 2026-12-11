@@ -17,6 +17,7 @@ local prepareFails = require("./stories/prepareFails")
 local sameItemTwoTrades = require("./stories/sameItemTwoTrades")
 local storeSpan = require("./stories/storeSpan")
 local tradeSoup = require("./stories/tradeSoup")
+local tradeSoupSwarm = require("./stories/tradeSoupSwarm")
 local transactionInterleaved = require("./stories/transactionInterleaved")
 local worldPurchase = require("./stories/worldPurchase")
 
@@ -31,6 +32,7 @@ local tradeScenarios: { TradeTypes.Scenario } = {
     creditDuringPending,
     decisionStoreDown,
     tradeSoup,
+    tradeSoupSwarm,
     createCreationStory(false),
     createCreationStory(true),
     createChestStory(false),

@@ -12,7 +12,8 @@ export type Capability = "faults" | "limits"
 
 export type FaultControl = {
     -- The next call of `op` on `key` fails once: "before" fails it without writing, "after" lets
-    -- the write land and then fails the call.
+    -- the write land and then fails the call, "late" fails it while the write is still on its way
+    -- and lets it land later.
     failNext: (op: string, key: string, when: DataStoreTypes.FailWhen) -> (),
 }
 

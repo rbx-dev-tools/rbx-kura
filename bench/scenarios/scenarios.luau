@@ -17,6 +17,7 @@ local frozenServerBuffered = require("./stories/frozenServerBuffered")
 local fullServerRenewals = require("./stories/fullServerRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
+local lateOldSave = require("./stories/lateOldSave")
 local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
@@ -56,6 +57,7 @@ local shutdownDuringPurchase = require("./stories/shutdownDuringPurchase")
 local shutdownFiftyPlayers = require("./stories/shutdownFiftyPlayers")
 local sliceRenamedDuringRollout = require("./stories/sliceRenamedDuringRollout")
 local soup = require("./stories/soup")
+local soupSwarm = require("./stories/soupSwarm")
 local stolenReleasedThenOldWrites = require("./stories/stolenReleasedThenOldWrites")
 local teleportInitFailed = require("./stories/teleportInitFailed")
 local teleportSaveFailed = require("./stories/teleportSaveFailed")
@@ -87,6 +89,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     renewalFailing,
     renewalPeriodMixed,
     stolenReleasedThenOldWrites,
+    lateOldSave,
     massDepartures,
     repeatedSaveFailures,
     failedSaveThenTransfer,
@@ -142,6 +145,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     scopedIdPlayer,
     nameVersionChanged,
     soup,
+    soupSwarm,
 }
 
 return scenarios

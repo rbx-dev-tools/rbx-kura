@@ -5,6 +5,7 @@
 -- transfer scenarios), with the transfers module beside the transactions. Each scenario runs with
 -- one of two libraries: `ours`, the module of `modules/transactions`, and `naive`, a
 -- transaction made of one write per record with no decision, which every scenario must catch.
+local DataStoreTypes = require("../fakes/DataStoreTypes")
 local InboxTypes = require("../../modules/inbox/InboxTypes")
 local KuraTypes = require("../../src/KuraTypes")
 local ReceiptTypes = require("../../modules/receipts/ReceiptTypes")
@@ -189,6 +190,15 @@ export type Scenario = {
     -- The broken variants of spec/broken whose counter-example the story plays.
     patterns: { string },
     run: (stage: Stage) -> (),
+}
+
+-- The troubles of the body of a trade soup (`runTradeSoup`): how many servers freeze and crash at
+-- most, and the kind of fault a step that injects one injects, drawn by `pickFault` (nil: none).
+-- The rule it starts hits UpdateAsync on one store and one server, for a few calls.
+export type TradeSoupPlan = {
+    freezes: number,
+    crashes: number,
+    pickFault: (random: SimTypes.Prng) -> DataStoreTypes.FaultRule?,
 }
 
 -- What one record a server holds held at one moment against its key (`markRecords`): what a

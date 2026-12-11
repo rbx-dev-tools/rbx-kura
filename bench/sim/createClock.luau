@@ -22,6 +22,9 @@ local function createClock(scheduler: SimTypes.Scheduler, options: SimTypes.Cloc
         setOffset = function(seconds: number)
             offset = seconds
         end,
+        jump = function(seconds: number)
+            offset += seconds
+        end,
     }
 end
 

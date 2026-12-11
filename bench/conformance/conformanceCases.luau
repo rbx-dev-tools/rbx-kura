@@ -6,6 +6,7 @@ local committedWriteThenError = require("./cases/committedWriteThenError")
 local errorBeforeWrite = require("./cases/errorBeforeWrite")
 local experienceBudgetThrottles = require("./cases/experienceBudgetThrottles")
 local hourlyVersions = require("./cases/hourlyVersions")
+local lateCommitLandsLater = require("./cases/lateCommitLandsLater")
 local luauTableSemantics = require("./cases/luauTableSemantics")
 local metadataSizePerKey = require("./cases/metadataSizePerKey")
 local refusesInvalidUtf8 = require("./cases/refusesInvalidUtf8")
@@ -42,6 +43,7 @@ local conformanceCases: { ConformanceTypes.Case } = {
     hourlyVersions,
     committedWriteThenError,
     errorBeforeWrite,
+    lateCommitLandsLater,
     experienceBudgetThrottles,
     serverQueueOverflows,
     luauTableSemantics,

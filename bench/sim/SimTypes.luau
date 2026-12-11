@@ -69,6 +69,8 @@ export type Clock = {
     trueSeconds: (localSeconds: number) -> number,
     -- Steps the wall clock (a time correction, a misconfigured host).
     setOffset: (seconds: number) -> (),
+    -- Moves the wall clock by `seconds` from where it stands, forward or back, at this instant.
+    jump: (seconds: number) -> (),
 }
 
 export type ClockOptions = {

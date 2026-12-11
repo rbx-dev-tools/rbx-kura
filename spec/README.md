@@ -374,7 +374,8 @@ puts older data back, and an old renewal puts `renewCount` back to a value a tak
 observed, which lets it take over a live holder. The design has the guard (the revision check of
 6.2, from KeepBlox); the specification confirms it is needed
 (`broken/Session_NoRevisionGuard.cfg`), and the same late copy is why the epoch has to be checked
-and not only the owner (`broken/Session_NoEpochCheck.cfg`).
+and not only the owner (`broken/Session_NoEpochCheck.cfg`). The bench plays the same late copy
+(fault `lateCommit`, story `lateOldSave`) and catches the code without the guard.
 
 ### 4. The coordinator must not report from the decision key
 
@@ -511,4 +512,9 @@ commit put in the memory of a session after its try left without them
   anything about budgets and throttling.
 - Liveness is checked for the session only, with a bounded number of faults.
 - The link between these models and the Luau code is the bench: each broken variant here should
-  exist as a mutation that a bench scenario catches.
+  exist as a mutation that a bench scenario catches. The transaction variants have theirs
+  (`docs/transactions.md`); of the session variants, `Session_NoRevisionGuard` has one: the bench
+  fault `lateCommit` plays the "raise and land later" of the platform, and the story `lateOldSave`
+  breaches P4 and the conservation checks (T1, T2, T3, T5) when the revision check of
+  `saveTransform` is removed
+  (`docs/bench.md`, sert's point 5). The other session variants have none yet.
