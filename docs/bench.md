@@ -189,7 +189,7 @@ No code was copied. These ideas were taken from it, with thanks:
   service has since confirmed the part about a transform that throws, and refined the last (see the
   open questions).
 
-## Reuse of sert's simulation: ideas weighed, none adopted yet
+## Reuse of sert's simulation: ideas weighed
 
 sert (https://github.com/kohltastrophe/sert, MIT, v0.4.0, read at commit `d120753` of 2026-12-08)
 is a test framework for Roblox whose `sert.sim` runs several servers and clients in virtual time
@@ -251,7 +251,7 @@ story the shrunk tape says which draws matter (the injection at write 3, every l
 minimum), which is most of what a reader of a long history looks for. The token is the tape.
 Without the tape it would mean rewriting every story as commands: not worth it.
 
-### 3. Linearizability (`sert.sim.linearizable`)
+### 3. Linearizability (`sert.sim.linearizable`): built
 
 **sert.** A recorder stamps each operation with its call and return times. A Wing and Gong search
 (as in Porcupine) looks for one sequential order, consistent with real time, in which a sequential
@@ -259,17 +259,61 @@ model gives every recorded answer. It splits the history by key, remembers state
 and on a failure narrows the conflicting operations and draws their intervals. Every operation has
 a return time and a result: an operation whose outcome is unknown has no place in it.
 
-**The bench.** `checkShared` judges the settled state of `sharedBank`, `sharedCounter` and
+**The bench, before.** `checkShared` judges the settled state of `sharedBank`, `sharedCounter` and
 `sharedMembers`: the bank is the sum of its ledger, each move counted once, the members agree with
 the records. It does not judge each answer a server was given.
 
-**Verdict: worth it later, on the shared mode only.** A record in a session has one writer, so its
-history is sequential by construction. The shared key (P6) is the one object several servers write
-at once, and its answers (done, refused, `Unresolved`) are what a settled check misses: a
-withdrawal refused while every possible order had the funds leaves the bank whole. The checker
-needs what sert lacks: an operation whose call raised or was answered `Unresolved` may or may not
-have applied. The decision key of trades is the other candidate, but TLA+ already covers its
-protocol.
+**Verdict: worth it, on the shared mode only, and built (`checkSharedAnswers`, P6).** A record in
+a session has one writer, so its history is sequential by construction. The shared key (P6) is the
+one object several servers write at once, and its answers (done, refused, `Unresolved`) are what a
+settled check misses: a withdrawal refused while every possible order had the funds leaves the bank
+whole. The decision key of trades is the other candidate, but TLA+ already covers its protocol.
+
+What was built, from the published algorithm and sert's description of it, with no code taken:
+
+- **The search** (`bench/libraries/searchLinearization`): the calls and returns in one list, an
+  operation placed when the model gives its answer on the current state, undone at a return it
+  could not pass; a pair of the operations placed (a bit set) and the model's state is explored
+  once (Lowe's memo, as in Porcupine). What sert lacks is here: an operation whose outcome is
+  unknown (it never settled, or settled `unresolved`) has its return at infinity and takes
+  whatever answer the model gives, so it applies at any point after its call, or never, as
+  Porcupine treats an operation that timed out. Each object is judged alone (linearizability is
+  local): the bank, the members, the counter.
+- **The narrowing** (`shrinkConflict`): the operations called after the return of the one no order
+  could place go, then the answers of the others are let go by chunks (an operation let go still
+  ran in its interval, with whatever answer the model gives there) while the history still fails
+  at the same operation. Both cuts only widen the set of orders, so the answers left conflict in
+  truth. **The timeline** (`drawTimeline`) draws them with the operations that ran alongside, and
+  says in which states the answer was refused.
+- **The history** (`readSharedCalls`) comes from the events the game already recorded: no event or
+  field was added, and every history, the fingerprinted ones included, is byte for byte what it
+  was. A call is the event that says the library accepted the operation, a return its
+  `sharedEnd`, on the clock of the events' sequence numbers. What the keys hold at rest is a last
+  read. The bank's ledger says which moves of unknown outcome applied, and the count how many
+  hatches did (they commute and are never refused, so which ones does not matter): only the
+  members keep operations whose outcome the search must choose.
+- **The models**: `bankModel` (a withdrawal refused only when the bank holds less), `membersModel`
+  (a join refused only when six are listed), `counterModel` (a hatch never refused).
+
+On 10 seeds of each scenario the check finds no breach and decides each object in about as many
+steps as it has operations (the first order tried is right). It bites: a mutant of
+`modules/shared/pumpQueue.luau` that refuses at once, without a write, any operation never sent
+that the value the server last saw refuses (a plausible saving of a write), was caught on 3 of 10
+seeds of `sharedBank` and 4 of 10 of `sharedMembers` (a withdrawal refused while every order had
+the coins, a join refused while the guild had room), where `checkShared` found nothing on any of
+the 30 runs: a refusal that moves nothing leaves the settled state whole. `sharedCounter` cannot
+show it, a hatch is never refused. A first mutant, a transform that writes nothing when every
+operation of a call was refused, was never triggered: a server writes a key at most every 6
+seconds and the read cache lasts at most 4, so these scenarios never run the transform on a cached
+value. That path of the shared mode is one no scenario reaches yet.
+
+**Limits.** A history that admits an order is cheap; one that admits none must be searched to the
+end, and a window where 30 operations overlap (writes failing for a minute delay the answers by up
+to 50 s) makes that search exponential: one mutant run (seed 1 of `sharedMembers`) gave no verdict
+in its budget of 2,000,000 steps (9 s) and is reported as a breach of its own (P6, "could not be
+judged"), not as a pass. The models are the test game's rules: a game whose guild refuses for
+another reason needs its own model. The check is black box: it never reads the key's log of
+writers, so it judges what a player was told, not how the module decided it.
 
 ### 4. Faults that vary from one run to the next (swarm testing)
 
@@ -339,7 +383,7 @@ conformance cases.
 | 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token |
 | 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at |
 | 6 | Conformance cases for 4 user ids and 300 bytes of metadata | a few hours, and one run of the suite on the real service | two limits of the fake checked, or added |
-| 7 | Linearizability of the shared mode's answers, with operations of unknown outcome | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
+| 7 | Linearizability of the shared mode's answers, with operations of unknown outcome. **Built** (`checkSharedAnswers`, point 3) | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
 | 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock` |
 
 Not done: MemoryStore, OrderedDataStore, and running sert.
@@ -754,6 +798,7 @@ it resolved stay counted (`preparedAtRest`).
 | E3 | The library never takes the share of the request budget the game keeps | In a span a scenario brackets (`reserveStart` with the players of the server and the reserve, `reserveEnd`), the writes of the server to the profile keys in any minute fit in 20 a minute for each player less the reserve (with the writes of two more seconds: a commit is seen when it lands, a write is counted when it leaves), no request of the server meets a throttle code, and every record is still held at the end (`checkBudgetReserve`). |
 | A17 | A view never writes, never shows a state that was never saved, never delays a load | Around each view the scenario records `viewStart` and `view` (the answer, whether the record exists and is held, the data shown). A record some server viewed and none ever started to load is never written. A view answered `ok` shows a state the key held, with the same data and the same mark (no record, a holder, no holder), at some instant between `VIEW_STALE_SECONDS` (45 s: a renewal period, the cache window and the 30 s a view is kept) before it was asked and its answer. On a server whose library views, no `GetAsync` request waits in the queue of the server's budget (the fake records each wait as `queued`): views stop at the floor the loads need (`checkViews`) |
 | P6 | A shared value applies each operation once, and value moves with a record whole | `checkShared`, on the settled state. The guild keeps a ledger by move id: a deposit holds there what left the record and did not come back (`sent - received`), a withdrawal minus what the record was given; a move whose intent still waits in its record may hold nothing yet. Every ledger entry is a move of some record, the bank is the sum of its ledger and never negative. A record is a member exactly when the guild lists it, unless one of its joins or leaves still waits. The counter holds every addition that settled `done`, and no more than were accepted and not refused. |
+| P6 | Each answer of a shared value is one a single copy of it could give | `checkSharedAnswers`, on every answer. From the same events, each operation is called when the library accepted it and returns when it settled, on the clock of the events' sequence numbers; the write that decides it lands in between. There must be one order of the operations, consistent with real time, in which a sequential model gives every answer (`bankModel`: a withdrawal refused only when the bank holds less; `membersModel`: a join refused only when six are listed; `counterModel`: a hatch never refused) and ends on what the keys hold at rest, read as a last operation. An operation that never settled, or settled `unresolved`, may have applied at any point after its call, or never; the bank's ledger says which moves of unknown outcome applied, the count how many hatches did. The search is that of Wing and Gong with Lowe's memo (`bench/libraries/checkLinearizable`, credited to sert and Porcupine under [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed), point 3); a breach names the answer no order gives, the states the model was in when it was refused, and a timeline of the few operations that already conflict. A withdrawal refused while every possible order had the coins leaves the settled state whole: only this check sees it |
 | T4 | A record that belongs to no player keeps what was confirmed, and one server holds it at a time | `checkWorlds`, from the events of `worldRecord` (`worldLoad`, `worldTick`, `worldSaved`, `worldEnded`, `worldClose`): a load gives at least every counter a save confirmed before it (E3), no more than a holder reached, and after a confirmed release the very counter its holder last had; no operation is accepted on a server once another loaded the world (P1); every shutdown of a holder finishes within the close budget (E4); the last load of the story succeeds |
 | A20 | A time away comes from the service's stamps, never from a server's clock | On the scenarios that record `awayWatch`, each `loaded` event carries what the library told the session (`awaySeconds`, `loaded`, `lastOwnerWrite`, capability `awayTime`). From the commits alone: the acquiring write is the last commit at or before `loaded`, and the last owner write the last commit before it that changed `lastSession`. A time away is never under the gap between their stamps, never over it by more than `AWAY_OVER_SECONDS` (a renewal period), and absent only when the session before never wrote as owner. The servers of the scenario read clocks an hour apart, so a duration from a server's clock breaks the rules by an hour (`checkAwayTimes`) |
 | S1 | Unknown slices are kept | Once a key holds a slice the game does not declare, every later write of a game server still holds it |
@@ -773,7 +818,9 @@ adapter is caught on P1, P2, P4, T1, I1, I4, S1, S2, E4, E5, E7, T5, on T2 with 
 transaction, and on T3, T6, X5, N4 and N5 with its modules; ProfileStore is caught on P2,
 P3 and E6. The rules no adapter of the bench breaks by itself (A1, S3, E9, E10, a record left
 prepared, value in transit) have a spec next to their check that hands it the exact history
-(`bench/spec/checkSynthetic.luau`).
+(`bench/spec/checkSynthetic.luau`), as do the answers of the shared mode (`checkSharedAnswers`), which the core
+gives right: a mutant of the shared mode that breaks them is described under
+[Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed), point 3.
 
 ## The scenarios
 
@@ -1711,7 +1758,7 @@ global updates have none.
 - **Seeds, not proofs.** A sweep explores the interleavings its seeds draw. A scenario that passes
   forty seeds can fail the forty-first. The TLA+ specifications (`spec/README.md`) check the
   handover and the transactions on small models, not the Luau code. See
-  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-none-adopted-yet), point 1.
+  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed), point 1.
 - **One language runtime.** The library runs on Lune's Luau, not on Roblox's build of it.
 
 ## Layout

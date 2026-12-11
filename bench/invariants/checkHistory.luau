@@ -16,6 +16,7 @@ local checkRestart = require("./checkRestart")
 local checkSavedOnKey = require("./checkSavedOnKey")
 local checkSchema = require("./checkSchema")
 local checkShared = require("./checkShared")
+local checkSharedAnswers = require("./checkSharedAnswers")
 local checkShutdown = require("./checkShutdown")
 local checkStaleServing = require("./checkStaleServing")
 local checkStoreRefusals = require("./checkStoreRefusals")
@@ -61,6 +62,7 @@ local CHECKS: { InvariantTypes.Check } = {
     checkRestart,
     checkViews,
     checkShared,
+    checkSharedAnswers,
     checkWorlds,
     checkAwayTimes,
     measureDataLost,
