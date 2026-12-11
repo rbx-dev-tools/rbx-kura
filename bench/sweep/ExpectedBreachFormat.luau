@@ -17,7 +17,10 @@
 -- and ProfileStore's X5 in `erasureWhileConnected` (already there on 2.0.0) were added from the
 -- 40-seed sweep of GitHub run 48784837712. `matchEnd` was added from 4 seeds of each baseline
 -- (`sweep --scenario matchEnd --seeds 4`), and `lateAcquire` the same way, both to be taken again
--- from the next full sweep.
+-- from the next full sweep. That sweep (GitHub run 48810386790, 40 seeds) added `P1` of `matchEnd`
+-- on `naive` (seed 36) and `naive-modules` (seeds 9 and 10), a write by a server that no longer
+-- held the record, and `I1` of `lateAcquire` on `naive-modules` (seed 19), an item held by two
+-- players: both adapters hold no lock that excludes the other server, by design.
 local BREACHES: { [string]: { [string]: { string } } } = {
     ["naive"] = {
         changeOfServer = { "I1", "P4", "T1", "T4" },
@@ -36,7 +39,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         lateOldSave = { "I1", "P1", "P4", "T1", "T4" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T4" },
-        matchEnd = { "E5", "I1", "P2", "P4", "T1", "T4", "T5" },
+        matchEnd = { "E5", "I1", "P1", "P2", "P4", "T1", "T4", "T5" },
         ordinaryActionSpam = { "I1", "T1", "T4" },
         placesPublishedApart = { "I1", "P1", "S3", "T1", "T4" },
         rapidRejoinSameServer = { "I1", "P4", "T1", "T4" },
@@ -79,12 +82,12 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         frozenServerBuffered = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         gameUpdate = { "I1", "I2", "P4", "T1", "T2", "T3" },
         giftThenCrash = { "I1", "T1", "T3" },
-        lateAcquire = { "P4", "T1", "T3" },
+        lateAcquire = { "I1", "P4", "T1", "T3" },
         lateOldSave = { "P4", "T1", "T3" },
         lateRedelivery = { "I1", "P1", "T1", "T3" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
-        matchEnd = { "E5", "I1", "P2", "P4", "T1", "T2", "T3", "T4", "T5" },
+        matchEnd = { "E5", "I1", "P1", "P2", "P4", "T1", "T2", "T3", "T4", "T5" },
         nameVersionChanged = { "I1", "N5", "T1", "T3" },
         ordinaryActionSpam = { "I1", "T1", "T3" },
         orphanTransaction = { "I1", "T1", "T3" },
