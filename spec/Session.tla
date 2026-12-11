@@ -80,14 +80,19 @@ Depart(s) ==
                    relSeen, tp, snap, owed, net, late, faults, hist>>
 
 \* One load attempt.  It asks for a takeover only when the counter it
-\* observed has stayed unchanged for Patience on its own clock.
+\* observed has stayed unchanged for Patience on its own clock.  The fresh
+\* read that comes first and the send are one step: the record may still move
+\* before the claim runs, which is the same as a read made earlier.  The claim
+\* carries the epoch of that read.  A read that finds the record already this
+\* server's sends nothing: it adopts the record (ReadAdopt).
 SendClaim(s) ==
     /\ Alive(s) /\ net[s] = Idle /\ phase[s] = "loading"
+    /\ rec.owner # s
     /\ \E steal \in BOOLEAN :
         /\ steal => (Bug = "WallClock" /\ obs[s] # NoObs)
         /\ LET due == obs[s] # NoObs /\ wait[s] >= Patience
                exp == IF due THEN obs[s] ELSE NoObs
-           IN net' = [net EXCEPT ![s] = Msg("claim", exp[1], exp[2], steal)]
+           IN net' = [net EXCEPT ![s] = ClaimMsg(exp[1], exp[2], steal, rec.epoch)]
     /\ pend' = [pend EXCEPT ![s] = 0]
     /\ UNCHANGED <<rec, phase, frozen, sess, rev, obs, wait, lease, saveOk,
                    relSeen, tp, snap, player, late, faults, hist>>
@@ -185,6 +190,15 @@ Acquire(s, e, r, leased) ==
                       /\ saveOk' = [saveOk EXCEPT ![s] = TRUE]
                  ELSE UNCHANGED <<lease, saveOk>>
     /\ UNCHANGED <<relSeen, snap, here>>
+
+\* The fresh read of a load finds the record already this server's: an
+\* earlier claim landed after all.  Nothing is sent, and the session is
+\* adopted with no lease, as on the reply "mine".
+ReadAdopt(s) ==
+    /\ Alive(s) /\ net[s] = Idle /\ phase[s] = "loading"
+    /\ rec.owner = s
+    /\ Acquire(s, rec.epoch, rec.renewCount, Bug = "AdoptWithLease")
+    /\ UNCHANGED <<rec, frozen, pend, tp, net, late, faults, hist>>
 
 \* A teleport is cancelled, or was settled by a save: the session serves again.
 Reopen(s) ==
@@ -349,7 +363,8 @@ Tick ==
 Next ==
     \/ Tick
     \/ \E s \in Servers :
-        \/ StartLoad(s) \/ AutoReload(s) \/ Depart(s) \/ SendClaim(s) \/ SendWrite(s)
+        \/ StartLoad(s) \/ AutoReload(s) \/ Depart(s) \/ SendClaim(s) \/ ReadAdopt(s)
+        \/ SendWrite(s)
         \/ Leave(s) \/ Yield(s) \/ Overtake(s) \/ SendRelease(s)
         \/ Teleport(s) \/ Resolve(s) \/ HandleReply(s) \/ ValueExit(s)
         \/ DsApply(s) \/ DsLoseReply(s) \/ DsFail(s) \/ DsTimeout(s) \/ LateLand(s)
@@ -364,6 +379,7 @@ Fairness ==
     /\ WF_vars(Tick)
     /\ \A s \in Servers :
         /\ WF_vars(SendClaim(s))
+        /\ WF_vars(ReadAdopt(s))
         /\ WF_vars(SendWrite(s))
         /\ WF_vars(Yield(s))
         /\ WF_vars(SendRelease(s))
@@ -401,6 +417,12 @@ NoStaleExit == ~staleExit
 
 \* At most one server passes the local lease check.
 OneLease == \A s, t \in Servers : (LeaseValid(s) /\ LeaseValid(t)) => s = t
+
+\* P1, E2.  The record never names as its owner a server whose session is
+\* over and that is not loading it again: no lock outlives its session.  A
+\* crashed server is left out: its call in flight may still land, and the
+\* lease is what frees the record then.
+NoGhostLock == \A s \in Servers : rec.owner = s => phase[s] \notin {"idle", "done"}
 
 \* P1.  The epoch never decreases.
 EpochNeverDecreases == [][rec'.epoch >= rec.epoch]_vars

@@ -45,7 +45,9 @@ largest and the smallest rate is the drift. Ages saturate, so the state space is
 server takes no step and its ages keep growing.
 
 **Actions.** `StartLoad`, `SendClaim` (write 1: take a free record, ask for a release, or take over
-when the observed `<<epoch, renewCount>>` stayed the same for `Lease + Margin`), `SendWrite` (write
+when the observed `<<epoch, renewCount>>` stayed the same for `Lease + Margin`; it carries the
+epoch of the fresh read it was decided on), `ReadAdopt` (that read finds the record already the
+server's: nothing is sent, the session is adopted), `SendWrite` (write
 2: a save or a renewal, they are the same write), `Leave` and `Yield` (save and release in one
 write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueExit`, `DsApply`, `DsFail`, `DsLoseReply`,
 `DsTimeout` and `LateLand`, `Freeze`, `Resume`, `Crash`, `Tick`.
@@ -61,6 +63,8 @@ write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueE
 - A value leaves only when `phase = active`, the lease age is below `Lease - Margin`, and the last
   write was confirmed.
 - A session acquired through "an earlier attempt landed" has no lease until a write is confirmed.
+- A claim takes the record only in the epoch of the read it was decided on. A claim that lands
+  after the record moved on answers `moved` and writes nothing (hole 7).
 - The holder that reads a release request stops value moving first, then saves and releases.
 - A teleport (requirement E9, design 23.1) is one try to save and release that the holder may
   cancel. `DsFail` may tell the caller that the request never left (a full queue, a refused
@@ -100,6 +104,7 @@ write), `Teleport` and `Resolve` (below), `RetryRelease`, `HandleReply`, `ValueE
 | `LeaseImpliesHolder` | invariant | P2, P3 | Whenever a server's local lease check passes, the record says it is the holder, in its epoch. |
 | `NoStaleExit` | invariant | P2, P3 | No value ever left through a server that was not the holder at that moment. |
 | `OneLease` | invariant | P1, P3 | At most one server passes the local lease check. |
+| `NoGhostLock` | invariant | P1, E2 | The record never names as its owner a server whose session is over and that is not loading it again (a crashed server is left out: the lease frees its record). |
 | `EventuallyLoads` | liveness | P4 | Under fairness and a bounded number of faults, a server that starts loading ends up holding the record (or dies). |
 
 The check "last write confirmed" in `LeaseValid` is the rule of P2 and E1. In this specification
@@ -270,7 +275,7 @@ TLC 2.19 of 08 August 2024 (rev 5a47802), Temurin 25, 16 workers, breadth-first.
 
 | Model | Size | Result | Distinct states | Depth | Time |
 |---|---|---|---|---|---|
-| `Session.cfg` | 2 servers, 1 owned write per session, epoch up to 2 | pass | 552,070 | 37 | 3 s |
+| `Session.cfg` | 2 servers, 1 owned write per session, epoch up to 2 | pass | 1,738,358 | 43 | 2 min 51 s (2 workers) |
 | `Session_late.cfg` | 2 servers, late writes, 2 owned writes per session, epoch up to 2 | pass | 37,638,888 | 57 | 3 min 41 s |
 | `Session_large.cfg` | 3 servers, 1 owned write per session, epoch up to 2 | pass | 73,412,216 | 45 | 14 min 49 s |
 | `Session_live.cfg` | 2 servers, at most 2 faults, fairness, `EventuallyLoads` | pass | 383,959 | 45 | 28 s |
@@ -428,6 +433,33 @@ lost (`broken/Transfer_DepositOutOfOrder.cfg`). The design says "one entry at a 
 the specification makes the condition exact: an entry is sent only when every earlier entry of
 the outbox was confirmed delivered, by the sender and by the sweeper alike.
 
+### 7. A late claim must not take a released record
+
+Found by the bench, not by TLC: `soupSwarm` seed 6 of the 40-seed sweep (GitHub run 48784837712)
+breached P1 with a lock taken outside a load. A load's first claim raises and stays on its way;
+the retry takes the record; the player plays and leaves, and the release lands; then the first
+claim lands, finds the record free, and takes it for a session that is over. Nobody serves the
+record, and the next load waits for that lease as for a takeover. No value is at risk: the session
+is gone, and a late copy of one of its saves carries the old epoch. The model already let a claim
+land late (`LateLand`), but none of its properties looked at a lock nobody holds: they are about
+writes and leases, and `EventuallyLoads` tolerates the wait. `NoGhostLock` states it.
+
+The fix: the claim carries the epoch of the fresh read it was decided on, and takes the record
+only in that epoch. The first run of the fixed model still failed on a second path: a claim that
+landed with its reply lost, a retry decided on a read that already showed the record as the
+server's, that retry late, the session adopted by a third claim, released, and the late retry
+then took the record in the very epoch it had read. The code sends nothing on such a read (the
+transform adopts the record on the read itself), so the model now does the same (`ReadAdopt`).
+`broken/Session_LateClaimTakes.cfg` drops the check and fails in 13 states. The bench story is
+`lateAcquire`.
+
+The claim's epoch grows the state space: `Session.cfg` went from 552,070 to 1,738,358 distinct
+states (2026-12-11, 2 workers, Temurin 25). That day every session model of `broken/` failed on
+the invariant it names, with other counts than the table below (`Session_AdoptWithLease` now in
+27,268 states, trace 14, since `ReadAdopt` reaches the adoption sooner), and the model of
+`broken/Session_LateClaimTakes.cfg` with `Bug = "none"` passed (5,253,723 states, depth 43). The
+other session rows of "Results" predate the change and are to be run again.
+
 ## Broken variants
 
 Every variant below must fail, and does. "States" is the number of distinct states when TLC
@@ -447,6 +479,7 @@ stopped; it moves a little from run to run because the search is parallel.
 | `Session_ReleaseInRenewal` | Hole 1: the renewal releases by itself. | `LeaseImpliesHolder` | 2,549 | 10 |
 | `Session_AdoptWithLease` | Hole 2: a fresh lease on "an earlier attempt landed". | `LeaseImpliesHolder` | 99,059 | 16 |
 | `Session_TeleportCancelBlind` | A teleport whose write has an unknown outcome is cancelled and the holder serves on, lease kept. | `LeaseImpliesHolder` | 1,706 | 8 |
+| `Session_LateClaimTakes` | Hole 7: a claim takes a free record in any epoch, so a late one locks it for a session already over. | `NoGhostLock` | 21,064 | 13 |
 | `Transfer_CreditBeforeDebit` | A deposit is sent before the debit is durable. | `DebitBeforeCredit` | 26 | 3 |
 | `Transfer_AckBeforeConfirm` | The source drops its entry before a deposit is confirmed. | `Conservation` | 7 | 3 |
 | `Transfer_ForgetApplied` | The target does not remember what it credited. | `AtMostOnce` | 34 | 8 |
