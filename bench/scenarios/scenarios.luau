@@ -21,6 +21,7 @@ local lateOldSave = require("./stories/lateOldSave")
 local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
 local massDepartures = require("./stories/massDepartures")
+local matchEnd = require("./stories/matchEnd")
 local nameVersionChanged = require("./stories/nameVersionChanged")
 local ordersWhilePlaying = require("./stories/ordersWhilePlaying")
 local ordinaryActionSpam = require("./stories/ordinaryActionSpam")
@@ -98,6 +99,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     dataStoreOutage1Hour,
     failedRead,
     shutdownFiftyPlayers,
+    matchEnd,
     restartAnnounced,
     restartAnnouncedSlowStore,
     fullServerRenewals,

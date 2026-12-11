@@ -2408,7 +2408,7 @@ Lune spec next to the file, where a scenario would prove nothing more.
 | P6 | the session mode isolated in `core/session` behind `createSessions` | every scenario run again per mode (none to add in version 1) |
 | E1 | `classifyError`, `resolveUnknown`, `lastSession` | invariant E1; `releaseWrittenButErrored`, `repeatedSaveFailures` |
 | E2 | complete states, revision check (TLC `DataNeverRegresses`); `once`; per-pair `seq` sent strictly in order | `repeatedSaveFailures`, `receiptReplay`; `lateRedelivery` |
-| E3 | `scheduleSaves`, `createBudget`, `saveClass`, `classifyThrottle` (23.4) | `massDepartures`, `repeatedSaveFailures`, `serverCrash`, `reserveKept50`, `reserveKept100`; `scheduleSaves.spec` |
+| E3 | `scheduleSaves`, `createBudget`, `saveClass`, `classifyThrottle` (23.4) | `massDepartures`, `matchEnd`, `repeatedSaveFailures`, `serverCrash`, `reserveKept50`, `reserveKept100`; `scheduleSaves.spec` |
 | E4 | `closeSessions`, `createLane` | `shutdownFiftyPlayers`, `shutdownDuringPurchase` |
 | E5 | write 1 never writes data; `prepareLoad` refuses | invariant E5; `dataStoreOutage5Min`; `failedRead` |
 | E6 | `forcedSaveRefused` for `saveAsync`, the classes of the budget (23.4); the per-player limit of transfers is the `rateLimit` plug-in | `ordinaryActionSpam`, `tradeSpam`; `scheduleSaves.spec` |

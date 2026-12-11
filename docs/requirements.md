@@ -490,7 +490,7 @@ The library was designed after reading other libraries and the literature on dis
 | [DataStore2](https://github.com/Kampfkarren/Roblox) | Kampfkarren, custom license | Ideas only, never code, because its license forbids reuse on our terms. All slices of a player combined in one record (S1), a serializer per slice (A2), and validation before a write. |
 | uright | Kampfkarren, unpublished | Ideas only, from the author's public descriptions. The shape of a slice declaration (`key`, `default`, `validate`, a serializer), one record per player, pure commits (A2, A4), and the warning that a bench made of mocks tests its mocks, hence the real-server trial (section 8). |
 | DocumentService | anthony0br, MIT | A union of reasons per call (`Document.luau`, lines 95 to 104), so a match lists only what a call can answer (A13). Idea only. |
-| [roworld](https://github.com/lukechatton/roworld) | lukechatton, AGPL-3.0 | Facts from a game in production, never code (its license forbids it here): the `TooManyRequests` error it logged at busy times and treats as a throttle with `queue was full` and `request dropped` (E3, section 0), and the `StandardRead` and `StandardWrite` budgets it reads (the measurement `budgetFamilies`). |
+| [roworld](https://github.com/lukechatton/roworld) | lukechatton, AGPL-3.0 | Facts from a game in production, never code (its license forbids it here): the `TooManyRequests` error it logged at busy times and treats as a throttle with `queue was full` and `request dropped` (E3, section 0), the `StandardRead` and `StandardWrite` budgets it reads (the measurement `budgetFamilies`), and the drops it saw at the end of a 50-player match and when a new match server reads 50 records at once (the bench's scenario `matchEnd`). |
 
 ### Literature
 
