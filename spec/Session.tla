@@ -471,4 +471,56 @@ NeverLoadedAgain ==
 \* servers can take the record from each other for ever.
 EpochBound == rec.epoch <= MaxEpoch
 Symm == Permutations(Servers \ Quiet)
+
+----------------------------------------------------------------------------
+(* View of the safety models.  TLC counts two states as one when their     *)
+(* View is equal.  The View blanks a value only where no step and no       *)
+(* property can read it again; spec/README.md gives the argument.  It      *)
+(* holds for Bug = "none" only: a broken variant keeps every variable.     *)
+
+\* The lease age can still reach LeaseValid: now, or after a teleport is
+\* cancelled, which keeps it.
+LeaseLive(s) ==
+    \/ phase[s] = "active"
+    \/ phase[s] = "releasing" /\ tp[s] = "try"
+    \/ phase[s] = "releasing" /\ ExitBeforeSnapshot /\ tp[s] = "none" /\ snap[s] = 0
+
+\* "Last write confirmed": every way back to "active" sets it.
+SaveOkLive(s) ==
+    \/ phase[s] = "active"
+    \/ phase[s] = "releasing" /\ ExitBeforeSnapshot /\ tp[s] = "none" /\ snap[s] = 0
+
+\* A release request seen: read only by an active session.
+RelSeenLive(s) == phase[s] = "active" \/ (phase[s] = "releasing" /\ tp[s] = "try")
+
+\* The age of the call in flight: read only by a reply that starts a lease.
+PendLive(s) == phase[s] \in {"loading", "active", "resolving"}
+
+\* A claim takes over only if the record is still at the <<epoch, renewCount>>
+\* it carries, and takes a free record only in its basis epoch.  Both pairs
+\* only grow, so once the record moved past them they never match again.
+ClaimView(m) ==
+    IF m.k # "claim" THEN m
+    ELSE LET seen == <<m.e, m.r>> = <<rec.epoch, rec.renewCount>> IN
+         ClaimMsg(IF seen THEN m.e ELSE 0, IF seen THEN m.r ELSE 0, m.f,
+                  IF m.b < rec.epoch THEN 0 ELSE m.b)
+
+\* What the last owned write left is read only by the session that made it
+\* (Final, the "landed" check).  Once no server is in that session, none
+\* will be again: a new session has a higher epoch.
+LastWriteLive == \E s \in Servers : sess[s] # 0 /\ sess[s] = rec.data
+
+View ==
+    IF Bug # "none" THEN vars
+    ELSE <<IF LastWriteLive THEN rec
+           ELSE [rec EXCEPT !.data = 0, !.lastRev = 0, !.lastRel = FALSE],
+           phase, frozen, sess, rev, obs, wait,
+           [s \in Servers |-> IF LeaseLive(s) THEN lease[s] ELSE Valid],
+           [s \in Servers |-> IF PendLive(s) THEN pend[s] ELSE 0],
+           [s \in Servers |-> saveOk[s] /\ SaveOkLive(s)],
+           [s \in Servers |-> relSeen[s] /\ RelSeenLive(s)],
+           tp, snap, here, owed,
+           [s \in Servers |-> ClaimView(net[s])],
+           [s \in Servers |-> ClaimView(late[s])],
+           faults, hist>>
 =============================================================================
