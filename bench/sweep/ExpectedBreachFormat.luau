@@ -16,7 +16,8 @@
 -- lets a breach through, it never asks for one. `renewalPeriodMixed`, `lateOldSave`, `soupSwarm`
 -- and ProfileStore's X5 in `erasureWhileConnected` (already there on 2.0.0) were added from the
 -- 40-seed sweep of GitHub run 48784837712. `matchEnd` was added from 4 seeds of each baseline
--- (`sweep --scenario matchEnd --seeds 4`), to be taken again from the next full sweep.
+-- (`sweep --scenario matchEnd --seeds 4`), and `lateAcquire` the same way, both to be taken again
+-- from the next full sweep.
 local BREACHES: { [string]: { [string]: { string } } } = {
     ["naive"] = {
         changeOfServer = { "I1", "P4", "T1", "T4" },
@@ -31,6 +32,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         frozenServerBuffered = { "I1", "P1", "P2", "T1", "T4", "T5" },
         gameUpdate = { "I1", "P4", "T1", "T4" },
         giftThenCrash = { "I1", "T1", "T4" },
+        lateAcquire = { "I1", "P4", "T1", "T4" },
         lateOldSave = { "I1", "P1", "P4", "T1", "T4" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T4" },
         massDepartures = { "E5", "I1", "P1", "P2", "T1", "T4" },
@@ -77,6 +79,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         frozenServerBuffered = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
         gameUpdate = { "I1", "I2", "P4", "T1", "T2", "T3" },
         giftThenCrash = { "I1", "T1", "T3" },
+        lateAcquire = { "P4", "T1", "T3" },
         lateOldSave = { "P4", "T1", "T3" },
         lateRedelivery = { "I1", "P1", "T1", "T3" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T3", "T4" },
@@ -128,6 +131,7 @@ local BREACHES: { [string]: { [string]: { string } } } = {
         frozenServerBuffered = { "I1", "P1", "P2", "T1", "T2", "T4" },
         gameUpdate = { "I1", "P4", "T1", "T2", "T4" },
         giftThenCrash = { "I1", "T1", "T4" },
+        lateAcquire = { "I1", "P4", "T1", "T4" },
         lateOldSave = { "I1", "P1", "P4", "T1", "T4" },
         lostReleaseMessage = { "I1", "P1", "P2", "T1", "T2", "T4" },
         massDepartures = { "I1", "P1", "P2", "T1", "T2", "T4" },

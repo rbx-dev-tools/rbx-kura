@@ -603,21 +603,32 @@ the stamp of the last owner write enters `meta.clock` at the next write, whoever
 ### 6.1 Write 1, `acquireTransform`: take, ask, or take over
 
 Input: the session id of this load (made before the first call and kept for every retry), the
-holder observed so far `{ sessionId, epoch, renewCount }`, and `due`, whether the taker has waited
-long enough (7.5), computed before the call.
+holder observed so far `{ sessionId, epoch, renewCount }`, `due`, whether the taker has waited
+long enough (7.5), computed before the call, and `basis`, the epoch of the fresh read the call was
+decided on (0 for an absent key).
 
 | Stored value | The transform returns | Outcome |
 |---|---|---|
-| absent | a new record, owner `{ sessionId = mine, epoch = 1, renewCount = 0 }` | `Acquired` |
+| absent, and absent at the read (`basis` 0) | a new record, owner `{ sessionId = mine, epoch = 1, renewCount = 0 }` | `Acquired` |
 | not a record of a known format | nil | `Refused: Corrupt` |
 | `meta.erased` set | nil | `Refused: Erased` |
 | lists a migration this build does not know | nil | `Refused: NewerData` (S3: before the lock) |
 | `prepareLoad` fails on its data (section 10) | nil | `Refused: Corrupt` or `MigrationFailed` (E5, I4, S2) |
 | owner is this session | nil | `Acquired`, **adopted**: an earlier attempt landed and raised. The session starts with no lease (7.3) |
-| no owner | owner `{ mine, epoch + 1, 0 }`, `release` cleared | `Acquired` |
-| another owner, equal to the one observed, and `due` | the same | `Acquired` (takeover) |
+| no owner, epoch `basis` | owner `{ mine, epoch + 1, 0 }`, `release` cleared | `Acquired` |
+| another owner, equal to the one observed, epoch `basis`, and `due` | the same | `Acquired` (takeover) |
+| no owner in another epoch than `basis`, or absent while `basis` is not 0 | nil | `Waiting`, no holder: the next turn reads again |
 | another owner, no request that targets it | the record with `release = { target, targetEpoch, by = mine }` | `Waiting`, holder observed |
 | another owner, request already there | nil | `Waiting`, holder observed |
+
+The record is taken only in the epoch of the read. A call that raised, or that `callWithin` gave
+up on, may still land long after, when its load has moved on: taken by its own retry, played and
+released, or taken by another server. The epoch never goes down, so a key in another epoch is a
+key that moved since the read, and the copy takes nothing. Without the rule it took the released
+record for a session that had already ended: a lock nobody serves, which the next load waits out
+as a takeover (story `lateAcquire`, TLA+ variant `Session_LateClaimTakes`). `lastSession` would
+not cover it: it names only the last session that wrote, and a session taken over before its first
+save never appears there. The epoch needs no stored field.
 
 Write 1 changes `meta.owner`, `meta.release` and `meta.written` only. It never writes `data`: the
 prepared data lives in memory and reaches the key with the first save. So a load can never put a
@@ -2666,7 +2677,7 @@ sizes; it proves nothing about the Luau code.
 | `Transfer_gifts.cfg` | 3 gifts, 2 copies in flight | pass | 1,948 |
 | `Transfer_large.cfg` | 2 transactions, 1 copy in flight | pass | 29,768,450 |
 
-**What it changed in this design.** Five holes, each kept as a variant in `spec/broken/` that TLC
+**What it changed in this design.** Six holes, each kept as a variant in `spec/broken/` that TLC
 must fail:
 
 | Hole | Variant | Fix, and where |
@@ -2676,6 +2687,7 @@ must fail:
 | the coordinator reports from the decision key | `Transfer_ReportFromMarker` | report from the participants (11.4, steps 3 and 4) |
 | a late prepare after the outcome applies twice | `Transfer_PrepareIgnoresOutcome` | `meta.resolved`, prepare refused (11.4, step 1) |
 | a deposit ahead of an earlier one loses it | `Transfer_DepositOutOfOrder` | deposits strictly in sequence (11.3, step 3) |
+| a late write 1 locks a released record for a session already over (found by the bench first, `soupSwarm` seed 6) | `Session_LateClaimTakes` | write 1 takes the record only in the epoch of its read (6.1) |
 
 **What it confirmed.** Three rules the design already had are each needed, in the sense that the
 model fails without them:

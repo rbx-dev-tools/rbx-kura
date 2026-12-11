@@ -17,6 +17,7 @@ local frozenServerBuffered = require("./stories/frozenServerBuffered")
 local fullServerRenewals = require("./stories/fullServerRenewals")
 local gameUpdate = require("./stories/gameUpdate")
 local giftThenCrash = require("./stories/giftThenCrash")
+local lateAcquire = require("./stories/lateAcquire")
 local lateOldSave = require("./stories/lateOldSave")
 local lateRedelivery = require("./stories/lateRedelivery")
 local lostReleaseMessage = require("./stories/lostReleaseMessage")
@@ -92,6 +93,7 @@ local scenarios: { ScenarioTypes.Scenario } = {
     renewalPeriodMixed,
     stolenReleasedThenOldWrites,
     lateOldSave,
+    lateAcquire,
     massDepartures,
     repeatedSaveFailures,
     failedSaveThenTransfer,

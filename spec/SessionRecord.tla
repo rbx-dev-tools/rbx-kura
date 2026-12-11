@@ -44,7 +44,7 @@ ASSUME /\ Lease \in Nat /\ Margin \in Nat /\ Lease > Margin
                    "ReleaseInRenewal", "ReleaseInRenewalExitsClosed",
                    "TeleportCancelBlind", "NoLandedCheck", "LandedWithoutRevisions",
                    "TeleportBlindToRelease", "OvertakenReopens", "ReloadForGone",
-                   "QuietLoadAsks"}
+                   "QuietLoadAsks", "LateClaimTakes"}
 
 VARIABLES
     rec,       \* the record in the DataStore
@@ -86,7 +86,9 @@ MaxRev == MaxRenew + MaxRelease
 Min(a, b) == IF a < b THEN a ELSE b
 NoObs == <<0, 0>>           \* an owned record always has epoch >= 1
 
-Msg(k, e, r, f) == [k |-> k, e |-> e, r |-> r, f |-> f]
+\* b: the epoch of the read a claim was decided on; 0 in every other message.
+Msg(k, e, r, f) == [k |-> k, e |-> e, r |-> r, f |-> f, b |-> 0]
+ClaimMsg(e, r, f, b) == [k |-> "claim", e |-> e, r |-> r, f |-> f, b |-> b]
 Idle == Msg("idle", 0, 0, FALSE)
 IsCall(m) == m.k \in {"claim", "write"}
 
@@ -105,13 +107,23 @@ Out(r, reply, foreign, asked) == [rec |-> r, reply |-> reply, foreign |-> foreig
 \* m.e, m.r: the <<epoch, renewCount>> the taker saw unchanged for Patience,
 \* or NoObs.  m.f: steal on a date (only in the WallClock variant).  A quiet
 \* load finds a holder and writes nothing: it only observes.
+\*
+\* m.b: the epoch of the read the claim was decided on.  The record is taken
+\* only in that epoch: a claim that raised and lands after the record moved
+\* on (taken by the same load's retry and released, or by another server)
+\* answers "moved" and takes nothing.  The LateClaimTakes variant drops the
+\* check, and its late claim locks the record for a session already over.
 ClaimTransform(s, m) ==
-    LET asks == s \notin Quiet \/ Bug = "QuietLoadAsks" IN
-    IF rec.owner = NoOwner
+    LET asks == s \notin Quiet \/ Bug = "QuietLoadAsks"
+        current == m.b = rec.epoch \/ Bug = "LateClaimTakes"
+    IN
+    IF rec.owner = NoOwner /\ current
     THEN Out(Taken(s), Msg("taken", rec.epoch + 1, 0, FALSE), FALSE, FALSE)
+    ELSE IF rec.owner = NoOwner
+    THEN Out(rec, Msg("moved", rec.epoch, 0, FALSE), FALSE, FALSE)
     ELSE IF rec.owner = s
     THEN Out(rec, Msg("mine", rec.epoch, rec.renewCount, FALSE), FALSE, FALSE)
-    ELSE IF m.f \/ (<<m.e, m.r>> # NoObs /\ <<m.e, m.r>> = <<rec.epoch, rec.renewCount>>)
+    ELSE IF m.f \/ (current /\ <<m.e, m.r>> # NoObs /\ <<m.e, m.r>> = <<rec.epoch, rec.renewCount>>)
     THEN Out(Taken(s), Msg("taken", rec.epoch + 1, 0, FALSE), FALSE, FALSE)
     ELSE Out(IF asks THEN [rec EXCEPT !.releaseRequested = TRUE] ELSE rec,
              Msg("held", rec.epoch, rec.renewCount, FALSE), FALSE, asks /\ s \in Quiet)

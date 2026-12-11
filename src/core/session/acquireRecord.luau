@@ -35,6 +35,7 @@ local readStamp = require("../../libraries/readStamp")
 local reportMissingField = require("./reportMissingField")
 local reportProblem = require("../report/reportProblem")
 local stampWritten = require("../record/stampWritten")
+local storedEpoch = require("../record/storedEpoch")
 local takeoverDue = require("./takeoverDue")
 local tellCall = require("../health/tellCall")
 local writeRecord = require("../record/writeRecord")
@@ -83,19 +84,9 @@ local function acquireRecord(
         then
             return "Timeout", nil
         end
-        local input: SessionTypes.AcquireInput = {
-            sessionId = session.sessionId,
-            lease = context.times.lease,
-            observed = if observation then observation.holder else nil,
-            due = observation ~= nil and takeoverDue(observation, clocks, context.times.lease),
-            request = mode ~= "quiet",
-            written = stampWritten(),
-            place = services.server.placeId,
-            at = services.clocks.time(),
-            prepare = function(record)
-                return prepareLoad(context.slices, record)
-            end,
-        }
+        -- Both taken before the fresh read: the wait of a takeover is counted up to here.
+        local due = observation ~= nil and takeoverDue(observation, clocks, context.times.lease)
+        local at = services.clocks.time()
         local fresh, problem = readFresh(context, session.name, SessionFormat.CALL_TIMEOUT_SECONDS)
         if fresh == nil then
             local cause = if problem ~= nil then context.noAccess(problem) else nil
@@ -108,6 +99,21 @@ local function acquireRecord(
             -- The shutdown began while the read was away: nothing more is sent.
             return "Closing", nil
         end
+        local input: SessionTypes.AcquireInput = {
+            sessionId = session.sessionId,
+            lease = context.times.lease,
+            observed = if observation then observation.holder else nil,
+            due = due,
+            -- A copy of this call that lands late takes nothing once the key left this epoch.
+            basis = storedEpoch(fresh.value),
+            request = mode ~= "quiet",
+            written = stampWritten(),
+            place = services.server.placeId,
+            at = at,
+            prepare = function(record)
+                return prepareLoad(context.slices, record)
+            end,
+        }
         local record, seen = acquireTransform(input, foldClock(fresh.value, fresh.info))
         local keyInfo: ServiceTypes.KeyInfo? = nil
         local committed = false

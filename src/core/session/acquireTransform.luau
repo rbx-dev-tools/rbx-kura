@@ -3,14 +3,23 @@
 -- is evaluated again at every run. Returns the record to write, or nil to write nothing, and what
 -- it saw.
 --
---   absent                                  a new record, epoch 1                   Acquired
+--   absent, and absent at the read          a new record, epoch 1                   Acquired
 --   not a record, erased, data refused      nothing                                 Refused
 --   owner is this session                   nothing                                 Acquired, adopted
---   no owner                                owner mine, epoch + 1, request cleared  Acquired
+--   no owner, the epoch of the read         owner mine, epoch + 1, request cleared  Acquired
 --   the owner observed, and `due`           the same                                Acquired
+--   no owner, or absent, in another epoch   nothing                                 Waiting, no holder
 --   another owner, no request for it        the record with a request               Waiting
 --   another owner, request already there    nothing                                 Waiting
 --   another owner, and no request to make   nothing                                 Waiting
+--
+-- A record is taken only in the epoch of the fresh read the write was decided on (`input.basis`).
+-- A call that raised may still land long after (a timeout of `callWithin`, the platform's "raise
+-- and land later"), when the load has moved on: taken again by its own retry and released, or by
+-- another server. Without the rule that copy would find the record free and take it for a session
+-- that has already ended: a lock nobody holds, until its lease runs out (story `lateAcquire`).
+-- The epoch never goes down, so a key in another epoch is a key that moved since the read; the
+-- next turn of the load reads it again.
 --
 -- The last row is the quiet load of a tool (`input.request` false): it never asks a holder for
 -- its record, so a live server is never disturbed. Its takeover is the fifth row, decided here,
@@ -74,7 +83,10 @@ local function lastOwnerWrite(input: Input, clock: RecordTypes.Clock?): number?
 end
 
 local function acquireTransform(input: Input, value: unknown): (RecordTypes.Record?, Seen)
-    if value == nil then
+    if value == nil and input.basis ~= 0 then
+        -- The key was removed since the read (an erasure): nothing is created for this load.
+        return nil, { outcome = "Waiting", adopted = false, epoch = 0 }
+    elseif value == nil then
         local created = createRecord(input.sessionId, input.written, input.lease)
         local zones, sessions = countSession(created.zones, 0, input.request, holderOf(input))
         created.zones = zones
@@ -131,7 +143,8 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
         and observed.sessionId == holderId
         and observed.epoch == owner.epoch
         and observed.renewCount == owner.renewCount
-    if holderId == nil or (input.due and still) then
+    local current = owner.epoch == input.basis
+    if current and (holderId == nil or (input.due and still)) then
         local mine: RecordTypes.Owner =
             { sessionId = input.sessionId, epoch = owner.epoch + 1, renewCount = 0, lease = input.lease }
         local zones, sessions = countSession(record.zones, owner.epoch, input.request, holderOf(input))
@@ -147,6 +160,9 @@ local function acquireTransform(input: Input, value: unknown): (RecordTypes.Reco
             ownerWrite = lastOwnerWrite(input, readClock(record.zones)),
         }
         return taken, took
+    elseif holderId == nil then
+        -- Free, but in another epoch than the read: taken and given back since (a late copy).
+        return nil, { outcome = "Waiting", adopted = false, epoch = owner.epoch }
     end
 
     local holder: SessionTypes.Holder =
