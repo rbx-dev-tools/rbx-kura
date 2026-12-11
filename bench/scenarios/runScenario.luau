@@ -26,7 +26,7 @@ local function runScenario(
     seed: number,
     options: ScenarioTypes.RunOptions?
 ): ScenarioTypes.RunResult
-    local world = createWorld(seed)
+    local world = createWorld(seed, if options ~= nil then { scenarioRandom = options.scenarioRandom } else nil)
     if options ~= nil and options.cacheOff then
         world.cache.lifetime.min, world.cache.lifetime.max = 0, 0
     end

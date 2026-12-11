@@ -2,6 +2,7 @@
 -- director thread, then the rest that every run ends with. Everything random comes from the
 -- seed, so a seed that fails fails the same way when run again.
 local SimFormat = require("../sim/SimFormat")
+local SimTypes = require("../sim/SimTypes")
 local TradeTypes = require("./TradeTypes")
 local createTradeStage = require("./createTradeStage")
 local createWorld = require("../sim/createWorld")
@@ -12,9 +13,11 @@ local watchOwners = require("./watchOwners")
 local function runTradeScenario(
     scenario: TradeTypes.Scenario,
     library: TradeTypes.Library,
-    seed: number
+    seed: number,
+    -- The scenario's stream, in place of the seed's: an explored stream or a tape (`bench/explore`).
+    scenarioRandom: SimTypes.Prng?
 ): TradeTypes.RunResult
-    local world = createWorld(seed)
+    local world = createWorld(seed, { scenarioRandom = scenarioRandom })
     local stage = createTradeStage(world, library)
     local ownerBreaches = watchOwners(world)
     local late: { [string]: string } = {}

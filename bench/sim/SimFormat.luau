@@ -43,4 +43,9 @@ return table.freeze({
     STREAM_IDS = 6,
     STREAM_MESSAGING = 7,
     STREAM_CACHE = 8,
+    -- A draw is the 32-bit integer of a xorshift over this: a number in [0, 1).
+    UNIT_RANGE = 4294967296,
+    -- The widest `integer` draw an explored stream enumerates (`createTapePrng`): a wider one, and
+    -- every `range` and `next`, takes the middle of its range.
+    CHOICE_WIDTH_MAX = 8,
 })

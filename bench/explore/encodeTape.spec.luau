@@ -1,0 +1,20 @@
+local SpecTypes = require("../spec/SpecTypes")
+local decodeTape = require("./decodeTape")
+local encodeTape = require("./encodeTape")
+
+return function(spec: SpecTypes.Spec)
+    spec.test("a token carries the seed and the tape, without its trailing zeros", function(expect)
+        local token = encodeTape({ seed = 7, tape = { 0, 2 ^ 31, 4294967295, 0, 0 } })
+        expect.equal(token, "v1:7:0,80000000,ffffffff", "the text")
+        expect.equal(decodeTape(token), { seed = 7, tape = { 0, 2 ^ 31, 4294967295 } }, "read back")
+        expect.equal(decodeTape(encodeTape({ seed = 3, tape = { 0 } })), { seed = 3, tape = {} }, "an empty tape")
+    end)
+
+    spec.test("what is not a token is refused", function(expect)
+        expect.equal(decodeTape("v2:7:0"), nil, "another version")
+        expect.equal(decodeTape("v1:x:0"), nil, "a seed that is not a number")
+        expect.equal(decodeTape("v1:7:zz"), nil, "a draw that is not hexadecimal")
+        expect.equal(decodeTape("v1:7:100000000"), nil, "a draw past 32 bits")
+        expect.equal(decodeTape("v1:7:1,,2"), nil, "an empty draw")
+    end)
+end

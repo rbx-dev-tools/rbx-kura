@@ -6,6 +6,9 @@
 --                           [--adapter <name>] [--scenario <name>] [--cache off]
 --                           [--lune <program>] [--run-seconds <seconds>] [--run-mb <megabytes>]
 --   lune run bench -- fingerprint [--seeds <count>] [--adapter <name>] [--scenario <name>]
+--   lune run bench -- explore [<scenario>] [--seed <n>] [--adapter <name>] [--max-runs <n>]
+--                             [--seeds <count>] [--shrink]
+--   lune run bench -- replay <scenario> --tape <token> [--adapter <name>]
 --
 -- `replay` runs one scenario for one seed, prints the violations and the measures, and writes the
 -- whole history to `bench-out/`. `sweep` runs the seeds 1 to <count> (40 by default) of every
@@ -28,21 +31,37 @@
 -- `fingerprint` prints, for each run, the digests of its history and of its report
 -- (`bench/sweep/fingerprintRun`), to tell that a change kept every run as it was. `worker` is
 -- what a sweep starts: `bench/sweep/runWorker`.
+-- `explore` runs a scenario once for every combination of its own small draws, the seven other
+-- streams seeded by `--seed` (1 by default), and lists the runs that breached with the choices that
+-- made them (`bench/explore`); with no scenario it explores every one (the explore tier) and writes
+-- `bench-out/explore-<adapter>.md`. `--seeds <count>` also runs seeds 1 to <count> and tells which
+-- explored cases they met. `--shrink` (with `explore` or with a seeded `replay`) shrinks the tape
+-- of the first run that breached and prints the token that `replay --tape` runs again.
 local ScenarioTypes = require("../bench/scenarios/ScenarioTypes")
 local SimFormat = require("../bench/sim/SimFormat")
+local SimTypes = require("../bench/sim/SimTypes")
 local SweepFormat = require("../bench/sweep/SweepFormat")
 local adapterFactories = require("../bench/adapters/adapterFactories")
+local benchRunWith = require("../bench/explore/benchRunWith")
 local capJobs = require("../bench/sweep/capJobs")
 local checkHistory = require("../bench/invariants/checkHistory")
+local createPrng = require("../bench/sim/createPrng")
+local createRecordingPrng = require("../bench/sim/createRecordingPrng")
+local createReplayPrng = require("../bench/sim/createReplayPrng")
+local decodeTape = require("../bench/explore/decodeTape")
 local defaultJobs = require("../bench/sweep/defaultJobs")
 local describeFailure = require("../bench/sweep/describeFailure")
+local exploreScenario = require("../bench/explore/exploreScenario")
 local fingerprintRun = require("../bench/sweep/fingerprintRun")
+local formatExplore = require("../bench/explore/formatExplore")
 local formatHistory = require("../bench/scenarios/formatHistory")
 local formatSweep = require("../bench/sweep/formatSweep")
 local freeMemoryMB = require("../bench/sweep/freeMemoryMB")
 local fs = require("@lune/fs")
 local isStated = require("../bench/scenarios/isStated")
 local luneProgram = require("../bench/sweep/luneProgram")
+local meetCases = require("../bench/explore/meetCases")
+local missingCapability = require("../bench/scenarios/missingCapability")
 local process = require("@lune/process")
 local runScenario = require("../bench/scenarios/runScenario")
 local runSweep = require("../bench/sweep/runSweep")
@@ -50,13 +69,14 @@ local runWorker = require("../bench/sweep/runWorker")
 local safeRun = require("../src/libraries/safeRun")
 local scenarioNamed = require("../bench/scenarios/scenarioNamed")
 local scenarios = require("../bench/scenarios/scenarios")
+local shrinkToToken = require("../bench/explore/shrinkToToken")
 local sortedKeys = require("../bench/game/sortedKeys")
 local stdio = require("@lune/stdio")
 local unexpectedBreaches = require("../bench/sweep/unexpectedBreaches")
 
 local OUT = "bench-out"
 -- The options that take no value.
-local FLAGS: { [string]: boolean } = { ["--quick"] = true, ["--expected"] = true }
+local FLAGS: { [string]: boolean } = { ["--quick"] = true, ["--expected"] = true, ["--shrink"] = true }
 
 local positional: { string } = {}
 local options: { [string]: string } = {}
@@ -109,26 +129,41 @@ local function main()
             stdio.write(`{scenario.name} ({table.concat(scenario.proves, ", ")})\n    {scenario.summary}\n`)
         end
     elseif command == "replay" then
-        local seed = tonumber(positional[3])
+        local tapeText = options.tape
+        local token = if tapeText ~= nil then decodeTape(tapeText) else nil
+        if tapeText ~= nil and token == nil then
+            fail(`not a replay token: {tapeText}`)
+        end
+        local seed = if token ~= nil then token.seed else tonumber(positional[3])
         if positional[2] == nil or seed == nil then
-            fail("usage: lune run bench -- replay <scenario> <seed> [--adapter <name>]")
+            fail("usage: lune run bench -- replay <scenario> <seed> | --tape <token> [--adapter <name>] [--shrink]")
         else
             local adapter = factory()
-            local result = runScenario(scenarioOrFail(positional[2]), adapter, seed, runOptions)
+            local scenario = scenarioOrFail(positional[2])
+            -- The scenario's stream is recorded, or read from the token, so the run can be shrunk.
+            local tape: SimTypes.Tape = if token ~= nil then token.tape else {}
+            local replayOptions = table.clone(runOptions)
+            replayOptions.scenarioRandom = if token ~= nil
+                then createReplayPrng(token.tape)
+                else createRecordingPrng(createPrng(seed, SimFormat.STREAM_SCENARIO).next, tape)
+            local result = runScenario(scenario, adapter, seed, replayOptions)
             if not result.applicable then
                 stdio.write(`{result.scenario}: not applicable, {result.adapter.name} has no {result.missing or "?"}\n`)
                 process.exit(0)
             end
             local report = checkHistory(result)
-            local path = `{OUT}/{adapterName}{suffix}-{result.scenario}-{seed}.history.txt`
+            local taped = if token ~= nil then "-tape" else ""
+            local path = `{OUT}/{adapterName}{suffix}-{result.scenario}-{seed}{taped}.history.txt`
             fs.writeDir(OUT)
             fs.writeFile(path, formatHistory(result))
             stdio.write(`{result.scenario}, {result.adapter.name}, seed {seed}: `)
             stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
             local stated = 0
+            local firstStated: string? = nil
             for _, violation in report.violations do
                 local within = isStated(adapter, violation.id)
                 stated += if within then 1 else 0
+                firstStated = firstStated or if within then violation.id else nil
                 local outside = if within then "" else " (outside the mode)"
                 stdio.write(
                     `  {violation.id} at {string.format("%.2f", violation.t)} on {violation.server or "-"}, `
@@ -162,6 +197,11 @@ local function main()
                 )
             end
             stdio.write(`  history written to {path}\n`)
+            if options.shrink ~= nil and firstStated ~= nil then
+                local runWith = benchRunWith(scenario, adapter, seed, runOptions)
+                local again = `lune run bench -- replay {scenario.name} --adapter {adapterName}`
+                stdio.write(shrinkToToken(tape, seed, firstStated, runWith, again))
+            end
             process.exit(if stated > 0 then 1 else 0)
         end
     elseif command == "sweep" then
@@ -234,6 +274,54 @@ local function main()
         local mode = if jobs > 1 then `{jobs} workers` else "one process"
         stdio.write(`\n{text}\nwritten to {path}; {string.format("%.1f", os.clock() - started)} s with {mode}\n`)
         process.exit(if #failures > 0 then 3 elseif breached then 1 else 0)
+    elseif command == "explore" then
+        local seed = tonumber(options.seed) or 1
+        local seeds = tonumber(options.seeds) or 0
+        local adapter = factory()
+        local chosen: { ScenarioTypes.Scenario } = if positional[2] ~= nil
+            then { scenarioOrFail(positional[2]) }
+            else scenarios
+        local texts: { string } = {}
+        local breached, threw = false, false
+        for _, scenario in chosen do
+            if missingCapability(scenario, adapter) == nil then
+                local started = os.clock()
+                local runWith = benchRunWith(scenario, adapter, seed, runOptions)
+                local report = exploreScenario(runWith, { maxRuns = tonumber(options["max-runs"]) })
+                local cases = if seeds > 0
+                    then meetCases(seeds, function(other: number)
+                        return benchRunWith(scenario, adapter, other, runOptions)
+                    end)
+                    else nil
+                local title = `{scenario.name}, {adapter.name}, seed {seed}`
+                local text = formatExplore(title, report, cases)
+                local first = nil
+                for _, run in report.runs do
+                    breached = breached or #run.breaches > 0
+                    threw = threw or run.failure ~= nil
+                    first = first or if #run.breaches > 0 then run else nil
+                end
+                if options.shrink ~= nil and first ~= nil then
+                    local again = `lune run bench -- replay {scenario.name} --adapter {adapterName}`
+                    text ..= shrinkToToken(first.tape, seed, first.breaches[1], runWith, again)
+                end
+                text ..= `{string.format("%.1f", os.clock() - started)} s\n`
+                stdio.write(text .. "\n")
+                table.insert(texts, text)
+            elseif positional[2] ~= nil then
+                stdio.write(
+                    `{scenario.name}: not applicable, {adapter.name} has no {missingCapability(scenario, adapter)}\n`
+                )
+            end
+        end
+        local name = if positional[2] ~= nil
+            then `{adapterName}{suffix}-{positional[2]}-{seed}`
+            else adapterName .. suffix
+        local path = `{OUT}/explore-{name}.md`
+        fs.writeDir(OUT)
+        fs.writeFile(path, table.concat(texts, "\n"))
+        stdio.write(`written to {path}\n`)
+        process.exit(if threw then 3 elseif breached then 1 else 0)
     elseif command == "worker" then
         -- Started by a sweep, never by hand: see bench/sweep/runWorker.
         runWorker(factory(), runOptions, function(): string?
@@ -257,7 +345,10 @@ local function main()
             end
         end
     else
-        fail("usage: lune run bench -- list | replay <scenario> <seed> | sweep | fingerprint [--seeds <count>]")
+        fail(
+            "usage: lune run bench -- list | replay <scenario> <seed> | replay <scenario> --tape <token> | sweep "
+                .. "| fingerprint [--seeds <count>] | explore [<scenario>] [--seed <n>] [--max-runs <n>]"
+        )
     end
 end
 

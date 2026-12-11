@@ -1,8 +1,10 @@
 -- A seeded random source (xorshift32). `stream` gives independent sequences from one seed, so the
 -- scheduler's choices do not shift when a scenario draws one more number.
+local SimFormat = require("./SimFormat")
 local SimTypes = require("./SimTypes")
+local prngOfUnits = require("./prngOfUnits")
 
-local TWO_32 = 4294967296
+local TWO_32 = SimFormat.UNIT_RANGE
 
 local function createPrng(seed: number, stream: number?): SimTypes.Prng
     -- Mixed with two odd constants so nearby seeds and streams start far apart. Both products stay
@@ -24,22 +26,9 @@ local function createPrng(seed: number, stream: number?): SimTypes.Prng
         nextRaw()
     end
 
-    local function next(): number
+    return prngOfUnits(function(): number
         return nextRaw() / TWO_32
-    end
-
-    return {
-        next = next,
-        integer = function(min: number, max: number): number
-            return min + math.floor(next() * (max - min + 1))
-        end,
-        range = function(min: number, max: number): number
-            return min + next() * (max - min)
-        end,
-        chance = function(chance: number): boolean
-            return next() < chance
-        end,
-    }
+    end)
 end
 
 return createPrng
