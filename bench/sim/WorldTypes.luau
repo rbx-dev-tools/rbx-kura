@@ -84,6 +84,9 @@ export type Server = {
 
 export type WorldOptions = {
     limits: DataStoreTypes.Limits?,
+    -- The scenario's stream, in place of the one the seed gives: an explored stream or a tape
+    -- (`bench/explore`). The seven other streams stay the seed's.
+    scenarioRandom: SimTypes.Prng?,
 }
 
 export type World = {

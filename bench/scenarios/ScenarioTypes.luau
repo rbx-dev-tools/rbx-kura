@@ -82,6 +82,8 @@ export type RunOptions = {
     -- What the run may take of the host before it is abandoned with an error: seconds of real time
     -- and megabytes of Luau heap. `SimFormat.RUN_LIMITS` when not given.
     limits: RunLimits?,
+    -- The scenario's stream, in place of the seed's: an explored stream or a tape (`bench/explore`).
+    scenarioRandom: SimTypes.Prng?,
 }
 
 export type RunResult = {

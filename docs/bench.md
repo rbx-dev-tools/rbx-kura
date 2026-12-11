@@ -29,6 +29,16 @@ lune run bench -- sweep --seeds 10 --scenario soup --adapter naive
 lune run bench -- sweep --cache off             the same sweep with the read cache of the servers off
 lune run bench -- sweep --jobs 1                the same sweep in this one process
 lune run bench -- fingerprint --adapter naive   a digest of the history and of the report of every run
+lune run bench -- explore transactionInterleaved --adapter kura
+                                                every combination of the story's own draws, seed 1's timings
+lune run bench -- explore transactionInterleaved --adapter naive-transact --seeds 40 --shrink
+                                                the same, which cases seeds 1 to 40 meet, the first breach shrunk
+lune run bench -- replay frozenServer 4 --shrink   one seed, its failure shrunk to a replay token
+lune run bench -- replay transactionInterleaved --adapter naive-transact --tape v1:1:
+                                                the case a token holds
+lune run bench -- explore --adapter kura        the explore tier: every scenario, explored
+lune run transactions -- explore transactionInterleaved
+                                                the same on the scenarios of the transactions module
 lune run conformance -- simulate                the conformance report, from the simulated engine
 lune run conformance                            the conformance suite on the real service (needs a key)
 lune run realcore -- simulate                   the core on real servers, from simulated servers
@@ -67,6 +77,8 @@ lune run overhead                               what each library keeps in a rec
 - Adapters: `profilestore` (the default), `profilestore-60` (the same with an auto-save every
   60 seconds), `kura` (the core of this repository), `naive`, `naive-transact` and `naive-modules` (the deliberately broken module and its
   variants, see below).
+- `explore` and `replay --tape`: see [Exploring a story's draws, and shrinking](#exploring-a-storys-draws-and-shrinking).
+  `explore` exits with 1 when a run breached, 3 when a run threw.
 - `bench-out/` is ignored by git.
 - The specs of `bench/sweep` start worker processes too, found the same way: Lune must be
   installed by rokit, on the path, or named by `LUNE`.
@@ -78,6 +90,7 @@ lune run overhead                               what each library keeps in a rec
 | Quick | `sweep --quick --expected`, on `kura`, `profilestore` and `naive-modules` | After every change while developing, and in CI on every push | 5 s with 8 workers, 23 s in one process |
 | Full | `sweep`, on every adapter, and once with `--cache off` | Before a merge, and after any change to the model, the game or the checks | 1 to 1.5 min per adapter with 8 workers, 6 min for all of them |
 | Fingerprint | `fingerprint` before and after, on every adapter | After a change meant only to make the bench faster: every line must stay the same | 7.5 min for every adapter, 8 processes at once |
+| Explore | `explore --seed <n>` with no scenario, on `kura`, for seeds 1 to 3 (`--max-runs` bounds a soup), and `lune run transactions -- explore <scenario> --seed <n>` for each story of the module that draws | In the background on the second PC, after a change to a story, to the transactions or to the protocol; never blocks a merge | not measured yet: one process, one run per case (24 runs in 8.8 s for `transactionInterleaved` on `kura`) |
 
 The quick tier (`SweepFormat.QUICK_SCENARIOS`) keeps one or two scenarios per guarantee of the
 core, the cheap ones where there is a choice, and the soup, with the announced restart on a slow
@@ -147,6 +160,91 @@ files that name Roblox globals, which the standard platform does not know. In `s
 `findRobloxEngine` names them; the analysis declares the five it reads
 (`.lune/definitions/robloxGlobals.d.luau`, design 3.1).
 
+## Exploring a story's draws, and shrinking
+
+`bench/explore`. A story puts what it is about in a few small draws of the scenario stream: what
+to inject, at which write, on whom. `explore` runs the story once for every combination of them,
+depth first, the seven other streams seeded by `--seed` (1 by default): the timings are those of
+one seed, the injection points are all of them. Where the idea comes from: point 1 of
+[the review of sert](#reuse-of-serts-simulation-ideas-weighed-two-built).
+
+- **The explored stream** (`bench/sim/createTapePrng`). An `integer(a, b)` of at most 8 values
+  (`SimFormat.CHOICE_WIDTH_MAX`) is a choice of that width, a `chance` strictly between 0 and 1 a
+  choice of two (1 is true); a wider `integer`, every `range` and every `next` take the middle of
+  their range. Only the scenario stream is replaced (`RunOptions.scenarioRandom`, the fourth
+  argument of `runTradeScenario`); a seeded run draws exactly what it drew before, as
+  `fingerprintRun.spec` holds.
+- **The walk** (`exploreScenario`, `nextPrefix`). Each run records its choices, value and width;
+  the next run keeps the prefix up to the last choice that has a value left and moves that one.
+  Bounded by `--max-runs` (`ExploreFormat.MAX_RUNS`, 1000) and by 64 choices a run, past which a
+  choice takes its first value.
+- **The report** (`formatExplore`) lists the runs that breached a stated requirement with their
+  choices (`[1 4 0]`: the second injection, at write 4, on the first target), the runs that threw,
+  the runs that made fewer choices than the deepest (a draw the story never reached), and the runs
+  where no injection fired while others had one (the story's `injection` events). `--seeds 40`
+  also runs seeds 1 to 40 as a sweep does, records the choices an explored stream would have made
+  of their draws (`createRecordingPrng`), and tells which explored cases they met.
+- **The tape.** Every draw of the scenario stream is a 32-bit integer over 2^32, one per call, so
+  the integers a run drew are its tape, and `createReplayPrng` replays it; past its end it draws 0.
+  An explored run records the integer a seeded stream would have drawn for each of its values.
+- **Shrinking** (`shrinkTape`, `--shrink` on `explore` or on a seeded `replay`). On the first run
+  that breached, each draw is lowered to 0, its smallest value, and the tape replayed; the change
+  is kept while the same requirement id is still breached, else the draw is halved toward 0 four
+  times; passes go on until one lowers nothing, 200 runs at most. A draw left above 0 is one the
+  failure needs. The result is printed as a token, `v1:<seed>:<draw>,<draw>,...` in hexadecimal
+  without its trailing zeros, and `replay <scenario> --tape <token>` runs it again.
+
+**Measured on `transactionInterleaved`** (2026-12-11, this PC, `explore --seeds 40` on the clean
+tree and with each mutant applied by `lune run mutate`). The story exists twice: in the bench
+(`lune run bench`, adapter `kura`: 3 injections, writes 0 to 3, 2 targets) and in the scenarios of
+the transactions module (`lune run transactions`, library `ours`: crash, writer, freeze, leave,
+writes 0 to 6, 2 targets, the target irrelevant to a crash or a freeze: 56 combinations, 42
+distinct cases); the review below counted the second.
+
+| | Transactions bench, `ours` | Bench, `kura` |
+|---|---|---|
+| Runs of one exploration, every combination | 56 | 24 |
+| Wall time of the exploration (Lune's start apart) | 5.2 s | 8.8 s |
+| Explored cases seeds 1 to 40 meet (combinations) | 29 of 56 | 18 of 24 |
+| Distinct cases they meet | 25 of 42 | 14 of 16 (the contender always takes player 1002) |
+| Cases where the injection never fires | 0, explored or seeded: every write of server A counts, the trade's or a later save's, so write 6 is always reached | 0, explored or seeded |
+
+The seven mutants of the story's patterns (`CommitBeforeAllPrepared` 2, `LiftWithoutAbort` 5),
+killed by this scenario alone, by exploration (seed 1's timings) or by seeds 1 to 40:
+
+| Mutant | Transactions bench: explored | seeds | Bench, `kura`: explored | seeds |
+|---|---|---|---|---|
+| 14 `mergeTransaction`, `LiftWithoutAbort` | no | no | no | no |
+| 17 `readZone`, `LiftWithoutAbort` | no | no | no | no |
+| 27 `decide`, `LiftWithoutAbort` | run 3 of 56; 4 runs breach | seed 16; 4 seeds breach | no | seed 16; 3 seeds breach |
+| 61 `settleSave`, `CommitBeforeAllPrepared` | no | no | no | no |
+| 86 `runTransaction`, `CommitBeforeAllPrepared` | no | no | no | no |
+| 109 `resolveLoad`, `LiftWithoutAbort` | run 9 of 56; 2 runs breach | no | run 3 of 24; 2 runs breach | seed 21 only |
+| 112 `resolveLoad`, `LiftWithoutAbort` | no | no | no | no |
+
+Every one of the seven makes the specs fail (docs/transactions.md, "Mutation"); this table is
+what `transactionInterleaved` alone does. The other stories of the two patterns
+(`frozenCoordinator`, `prepareFails`, `absentParticipant`) were not explored here.
+
+**Verdict on this scenario.** Exploration pays, a little: on the transactions bench it kills
+mutant 109, which forty seeds miss, and mutant 27 at its third run instead of the sixteenth seed;
+with the naive transaction it finds the breach in 5 distinct cases (crash at write 1, freeze at
+writes 1 and 2, a leave at writes 0 and 1 of the second player) where the forty seeds meet 2.
+It is not a replacement for seeds: on the bench, mutant 27 breaches at the cases `[0 1 0]` and
+`[0 1 1]` with the timings of seeds 16, 37 and 40, never with seed 1's, so one seed's timings
+miss what three seeds' meet. Explored again with the timings of seeds 2, 3 and 4, it kills
+mutant 27 with seeds 2 (run 3) and 3 (run 5, a crash at write 2), not with 4: two seeds of
+timings times every case (27 runs) find it where the sweep needs sixteen seeds. Exploration is
+for the injection points, seeds for the timings; the explore tier runs a few `--seed` values.
+
+**Shrinking.** On the naive transaction, the first breach of the transactions bench (run 3, a
+crash at write 1) shrinks on I1 in 15 runs to `v1:1:0,0,25b6db6c`: every draw at its smallest but
+the write, which stays 1, so the crash at write 1 is what the failure needs. The bench's first
+breach of `naive-transact` (a T4 with a writer at write 0) shrinks in 7 runs to `v1:1:`, every draw
+0: a crash at write 0 with the shortest sleeps, whose T4 is a deposit credited without its debit.
+Shrinking keeps the requirement id, not the mechanism. `bench/explore/shrinkToToken.spec.luau`
+proves the loop on that case: explored, shrunk, the token read back and replayed.
+
 ## Reuse of KeepBlox's bench: decided against, ideas credited
 
 KeepBlox (https://github.com/XopoIII/KeepBlox, MIT, read at commit `45cc6b8`) ships the closest
@@ -189,7 +287,7 @@ No code was copied. These ideas were taken from it, with thanks:
   service has since confirmed the part about a transform that throws, and refined the last (see the
   open questions).
 
-## Reuse of sert's simulation: ideas weighed, none adopted yet
+## Reuse of sert's simulation: ideas weighed, two built
 
 sert (https://github.com/kohltastrophe/sert, MIT, v0.4.0, read at commit `d120753` of 2026-12-08)
 is a test framework for Roblox whose `sert.sim` runs several servers and clients in virtual time
@@ -220,7 +318,11 @@ A sweep runs seeds 1 to 40. The TLA+ specifications (`spec/README.md`) already c
 and the transactions on small models; what they do not cover, by their own limits, is the Luau
 code. That is what an exploration of the bench would cover.
 
-**Verdict: worth it, on the scenario's own draws first.** Enumerating every draw is out of reach:
+**Verdict: worth it, on the scenario's own draws first. Built** (`lune run bench -- explore`,
+[Exploring a story's draws, and shrinking](#exploring-a-storys-draws-and-shrinking)): on
+`transactionInterleaved` forty seeds meet 25 of the 42 distinct cases, as expected, and the
+exploration kills one mutant they miss and another in 3 runs instead of 16 seeds; it misses one
+the seeds kill with other timings. The reasoning that led there: enumerating every draw is out of reach:
 a run makes hundreds of latency and tie draws, and a continuous draw has no width. But a story
 puts what it is about in a few integer draws of the scenario stream: what to inject, at which
 write, on whom. `transactionInterleaved` draws an injection among 4, a write among 7 (0 to 6) and
@@ -244,7 +346,9 @@ prints the timeline of the smallest case once, and gives a `v1:` token that repl
 writes the full history. A story is scripted: its shape is fixed and only its draws vary, so there
 is no sequence of commands to shorten, except in the soups (`soup`, `tradeSoup`).
 
-**Verdict: worth it after point 1, not before.** It needs the same tape as point 1 (a stream that
+**Verdict: worth it after point 1, not before. Built** on the tape of point 1 (`shrinkTape`,
+`--shrink`, `replay --tape`): a crash at write 1 of the naive transaction shrinks in 15 runs to a
+token where every draw but the write is 0. It needs the same tape as point 1 (a stream that
 reads its draws from a list instead of a xorshift), and then a loop: lower one draw to its
 smallest value, rerun, keep the change while the same requirement is breached. On a scripted
 story the shrunk tape says which draws matter (the injection at write 3, every latency at its
@@ -338,9 +442,9 @@ conformance cases.
 | Rank | What | Cost | What it gives |
 |---|---|---|---|
 | 1 | A fault kind `lateCommit` in `createFaults`: the caller gets the error, the write lands later on the service thread. Added to the soups and to the session stories; a mutant that removes the revision check | half a day, about 50 lines and a spec; the sweep in the background on pc2 | the "raise and land later" of the TLA+ platform in every sweep, and the bench mutant `Session_NoRevisionGuard` lacks |
-| 2 | The exploration prototype below, on `transactionInterleaved` | a day, about 150 lines | whether enumeration beats forty seeds on scripted stories, measured |
-| 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half |
-| 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token |
+| 2 | The exploration prototype below, on `transactionInterleaved` | a day, about 150 lines | whether enumeration beats forty seeds on scripted stories, measured. **Done**: it pays a little (see [Exploring](#exploring-a-storys-draws-and-shrinking)) |
+| 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half. **Built**: `explore` takes any scenario of either bench, and with no scenario explores them all; the tier is listed, not yet run |
+| 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token. **Done** |
 | 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at |
 | 6 | Conformance cases for 4 user ids and 300 bytes of metadata | **written** (`userIdsPerKey`, `metadataSizePerKey`); one run of the suite on the real service remains | two limits of the fake checked, or added |
 | 7 | Linearizability of the shared mode's answers, with operations of unknown outcome | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
@@ -366,6 +470,9 @@ Not done: MemoryStore, OrderedDataStore, and running sert.
   sweep cannot show.
 - It pays if it kills a mutant the forty seeds miss, or the same ones in fewer runs. If not, the
   sweep is enough for scripted stories, and what remains of the tape is shrinking (point 2).
+- **Built and measured**: [Exploring a story's draws, and shrinking](#exploring-a-storys-draws-and-shrinking).
+  The story with 42 distinct cases is the one of the transactions module (`lune run transactions
+  -- explore`); the bench's own `transactionInterleaved`, on `kura`, has 24 combinations.
 
 ## The model
 
@@ -1767,7 +1874,8 @@ global updates have none.
 - **Seeds, not proofs.** A sweep explores the interleavings its seeds draw. A scenario that passes
   forty seeds can fail the forty-first. The TLA+ specifications (`spec/README.md`) check the
   handover and the transactions on small models, not the Luau code. See
-  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-none-adopted-yet), point 1.
+  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-two-built), point 1, and
+  [Exploring a story's draws](#exploring-a-storys-draws-and-shrinking).
 - **One language runtime.** The library runs on Lune's Luau, not on Roblox's build of it.
 
 ## Layout
@@ -1787,6 +1895,7 @@ bench/game                          the test game and the platform
 bench/invariants                    the checks
 bench/scenarios                     the scenario runner and the stories
 bench/sweep                         the sweep: its workers, its summary, its fingerprints, countSaves
+bench/explore                       the exploration of a story's draws, shrinking, replay tokens
 bench/mining                        the mining scenario: terrain regions as records (lune run mining)
 bench/overhead                      the record overhead: the list of stored fields, the measures
 bench/reference/profilestore        the baseline library (third-party)

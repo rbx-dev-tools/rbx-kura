@@ -5,6 +5,9 @@
 --   lune run transactions -- sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]
 --   lune run transactions -- cost
 --   lune run transactions -- capacity [--seeds <count>] [--renew <seconds>]
+--   lune run transactions -- explore <scenario> [--seed <n>] [--library ours|naive] [--max-runs <n>]
+--                                   [--seeds <count>] [--shrink]
+--   lune run transactions -- replay <scenario> --tape <token> [--library ours|naive]
 --
 -- `replay` runs one scenario for one seed and prints the violations and the counts. `sweep` runs
 -- the seeds of every scenario, or of the one given (20 by default, from seed 1), prints the
@@ -14,18 +17,29 @@
 -- `capacity` runs the short shutdown with no injected fault over a grid of records and players
 -- (3 seeds each by default) and writes the table to `bench-out/capacity.md`, or
 -- `capacity-renew<seconds>.md` with `--renew`, the renewal period of the servers.
+-- `explore` runs the scenario once for every combination of its own small draws, the other streams
+-- seeded by `--seed` (`bench/explore`, as `lune run bench -- explore`); `--seeds <count>` also runs
+-- seeds 1 to <count> and tells which explored cases they met, `--shrink` shrinks the tape of the
+-- first run that breached and prints the token `replay --tape` runs again.
 --
 -- The servers run on the core of the library, as the transfer scenarios do.
 local TradeTypes = require("../bench/transactions/TradeTypes")
 local checkTrades = require("../bench/transactions/checkTrades")
+local createReplayPrng = require("../bench/sim/createReplayPrng")
+local decodeTape = require("../bench/explore/decodeTape")
+local exploreScenario = require("../bench/explore/exploreScenario")
+local formatExplore = require("../bench/explore/formatExplore")
 local formatTradeSweep = require("../bench/transactions/formatTradeSweep")
 local fs = require("@lune/fs")
 local measureCapacity = require("../bench/transactions/measureCapacity")
 local measureTradeCost = require("../bench/transactions/measureTradeCost")
+local meetCases = require("../bench/explore/meetCases")
 local process = require("@lune/process")
 local runTradeScenario = require("../bench/transactions/runTradeScenario")
+local shrinkToToken = require("../bench/explore/shrinkToToken")
 local stdio = require("@lune/stdio")
 local sweepTrades = require("../bench/transactions/sweepTrades")
+local tradeRunWith = require("../bench/explore/tradeRunWith")
 local tradeScenarios = require("../bench/transactions/tradeScenarios")
 
 local OUT = "bench-out"
@@ -80,12 +94,18 @@ if command == "list" then
         stdio.write(`{scenario.name} ({table.concat(scenario.proves, ", ")}{patterns})\n    {scenario.summary}\n`)
     end
 elseif command == "replay" then
-    local seed = tonumber(positional[3])
+    local tapeText = options.tape
+    local token = if tapeText ~= nil then decodeTape(tapeText) else nil
+    if tapeText ~= nil and token == nil then
+        fail(`not a replay token: {tapeText}`)
+    end
+    local seed = if token ~= nil then token.seed else tonumber(positional[3])
     if positional[2] == nil or seed == nil then
-        fail("usage: lune run transactions -- replay <scenario> <seed> [--library ours|naive]")
+        fail("usage: lune run transactions -- replay <scenario> <seed> | --tape <token> [--library ours|naive]")
     else
         local library: TradeTypes.Library = libraries()[1]
-        local result = runTradeScenario(scenarioNamed(positional[2]), library, seed)
+        local random = if token ~= nil then createReplayPrng(token.tape) else nil
+        local result = runTradeScenario(scenarioNamed(positional[2]), library, seed, random)
         local report = checkTrades(result)
         stdio.write(`{result.scenario}, {library}, {HOST} host, seed {seed}: `)
         stdio.write(`{string.format("%.0f", result.seconds)} virtual seconds, {result.steps} steps\n`)
@@ -132,6 +152,40 @@ elseif command == "replay" then
         end
         process.exit(if #report.violations > 0 then 1 else 0)
     end
+elseif command == "explore" then
+    if positional[2] == nil then
+        fail("usage: lune run transactions -- explore <scenario> [--seed <n>] [--max-runs <n>] [--seeds <count>]")
+    end
+    local scenario = scenarioNamed(positional[2])
+    local library: TradeTypes.Library = libraries()[1]
+    local seed = tonumber(options.seed or "1") or 1
+    local seeds = tonumber(options.seeds or "0") or 0
+    local started = os.clock()
+    local runWith = tradeRunWith(scenario, library, seed)
+    local report = exploreScenario(runWith, { maxRuns = tonumber(options["max-runs"]) })
+    local cases = if seeds > 0
+        then meetCases(seeds, function(other: number)
+            return tradeRunWith(scenario, library, other)
+        end)
+        else nil
+    local text = formatExplore(`{scenario.name}, {library}, seed {seed}`, report, cases)
+    local breached, threw = false, false
+    local first = nil
+    for _, run in report.runs do
+        breached = breached or #run.breaches > 0
+        threw = threw or run.failure ~= nil
+        first = first or if #run.breaches > 0 then run else nil
+    end
+    if options.shrink ~= nil and first ~= nil then
+        local again = `lune run transactions -- replay {scenario.name} --library {library}`
+        text ..= shrinkToToken(first.tape, seed, first.breaches[1], runWith, again)
+    end
+    text ..= `{string.format("%.1f", os.clock() - started)} s\n`
+    local path = `{OUT}/explore-transactions-{library}-{scenario.name}-{seed}.md`
+    fs.writeDir(OUT)
+    fs.writeFile(path, text)
+    stdio.write(`{text}written to {path}\n`)
+    process.exit(if threw then 3 elseif breached then 1 else 0)
 elseif command == "capacity" then
     local seeds = tonumber(options.seeds or "3") or 3
     local renew = if options.renew ~= nil then tonumber(options.renew) else nil
@@ -191,7 +245,7 @@ elseif command == "cost" then
 else
     fail(
         "usage: lune run transactions -- list | replay <scenario> <seed> [--library ours|naive] | "
-            .. "capacity | cost | "
+            .. "capacity | cost | explore <scenario> [--seed <n>] [--max-runs <n>] [--seeds <count>] | "
             .. "sweep [--seeds <count>] [--from <seed>] [--scenario <name>] [--library ours|naive|both]"
     )
 end

@@ -11,6 +11,16 @@ export type Prng = {
     chance: (chance: number) -> boolean,
 }
 
+-- What an explored stream asks for each choice it draws: a value in [0, width - 1].
+export type Chooser = (width: number) -> number
+
+-- The draws of one stream in a run, each the 32-bit integer behind one `next()` (the number is
+-- that integer over 2^32). A stream that reads a tape past its end draws 0.
+export type Tape = { number }
+
+-- One choice of an explored stream: the value taken among `width`.
+export type Choice = { value: number, width: number }
+
 export type Failure = {
     at: number,
     owner: string,

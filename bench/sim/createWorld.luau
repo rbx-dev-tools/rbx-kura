@@ -78,7 +78,9 @@ local function createWorld(seed: number, options: WorldTypes.WorldOptions?): Wor
         faults = faults,
         cache = cache,
         messaging = messaging,
-        scenarioRandom = createPrng(seed, SimFormat.STREAM_SCENARIO),
+        scenarioRandom = if options and options.scenarioRandom
+            then options.scenarioRandom
+            else createPrng(seed, SimFormat.STREAM_SCENARIO),
         gameRandom = createPrng(seed, SimFormat.STREAM_GAME),
         servers = servers,
         addServer = function(name: string, serverOptions: WorldTypes.ServerOptions?): WorldTypes.Server
