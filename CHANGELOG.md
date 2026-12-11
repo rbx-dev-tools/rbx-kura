@@ -5,6 +5,8 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 2.0.x (unreleased)
 
+## 2.0.1 (2026-12-11)
+
 ### Changed
 
 - **`TooManyRequests` is waited on as a throttle.** A data store error whose text holds

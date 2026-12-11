@@ -2,12 +2,12 @@
 # It is not intended for manual editing.
 format = 2
 name = "kura/receipts"
-version = "2.0.0"
+version = "2.0.1"
 target = "roblox"
 
-[graph."kura/kura@2.0.0 roblox"]
+[graph."kura/kura@2.0.1 roblox"]
 direct = ["Kura", { workspace = "kura/kura", version = "^" }, "standard"]
 
-[graph."kura/kura@2.0.0 roblox".pkg_ref]
+[graph."kura/kura@2.0.1 roblox".pkg_ref]
 ref_ty = "workspace"
 path = "src"
