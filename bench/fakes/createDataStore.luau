@@ -17,16 +17,33 @@
 -- costs nothing and a transform run again costs nothing more, as measured. That a commit after a
 -- stale cached read is still conditional was measured too (`staleCacheCommit`, question Q8 of
 -- docs/bench.md).
+--
+-- A write hit by `lateCommit` (fake only, no case can make it happen on the real service) raises
+-- for its caller like an error, while the write stays on a thread of the service and lands later:
+-- possibly after a later write of the same server, which is the late copy of an old write that
+-- requirement E2 guards against. An `UpdateAsync` that finds the key moved when it lands runs its
+-- transform again on what the key holds then, as the TLA+ platform's "raise and land later" does.
 local DataStoreFormat = require("./DataStoreFormat")
 local DataStoreTypes = require("./DataStoreTypes")
 local SimFormat = require("../sim/SimFormat")
 local deepCopy = require("../../src/libraries/deepCopy")
+local runTransform = require("./runTransform")
 local stableEncode = require("./stableEncode")
 local storedSize = require("./storedSize")
 
 type Context = DataStoreTypes.DataStoreContext
 
 type Cached = { value: unknown, info: DataStoreTypes.KeyInfo, writes: number, expires: number }
+
+-- What an UpdateAsync is about to send: the result of its transform, its size, and the write count
+-- of the key when the value the transform saw was read.
+type Made = {
+    sent: unknown,
+    userIds: { number }?,
+    metadata: { [string]: unknown }?,
+    bytes: number,
+    writes: number,
+}
 
 local READ: DataStoreTypes.Cost = { read = true, write = false }
 local WRITE: DataStoreTypes.Cost = { read = false, write = true }
@@ -151,6 +168,53 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         return result
     end
 
+    -- A write hit by `lateCommit`: the caller is told the service error once the answer's half of
+    -- the round trip has passed, while `land` waits on a thread of the service, which no freeze or
+    -- crash of the server stops, and runs `sampleLateness` seconds after the request reached it.
+    -- Returns at once when no rule hits.
+    local function landLater(op: string, key: string, half: number, land: () -> ())
+        local fault = faults.match("lateCommit", op, server, store, key)
+        if fault == nil then
+            return
+        end
+        local lateness = faults.sampleLateness()
+        scheduler.spawn(SimFormat.SERVICE_OWNER, function()
+            scheduler.sleep(lateness, SimFormat.SERVICE_OWNER)
+            land()
+        end)
+        scheduler.sleep(half, server)
+        error(fault.message or DataStoreFormat.ERROR_SERVICE, 0)
+    end
+
+    -- One write landing late, on the service: a value the service refuses is recorded as refused.
+    local function writeLate(op: string, key: string, write: () -> ())
+        if not pcall(write) then
+            context.refused(op, store, key)
+        end
+    end
+
+    -- A late UpdateAsync. It commits what its transform returned if the key was not written since
+    -- the value that transform saw; otherwise the transform runs again on what the key holds now,
+    -- and its result is written, or nothing when it cancels.
+    local function landUpdate(key: string, transform: DataStoreTypes.Transform, made: Made, calledAt: number)
+        local sent, userIds, metadata, bytes = made.sent, made.userIds, made.metadata, made.bytes
+        if backend.writeCount(store, key) ~= made.writes then
+            local value, info = backend.read(store, key)
+            local result, newIds, newMetadata = runTransform(transform, value, info)
+            if result == nil then
+                return
+            end
+            local storable, size = pcall(checkStorable, "UpdateAsync", key, result)
+            if not storable then
+                return
+            end
+            sent, userIds, metadata, bytes = deepCopy(result), newIds, newMetadata, size
+        end
+        writeLate("UpdateAsync", key, function()
+            backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata, bytes, calledAt)
+        end)
+    end
+
     local self = {}
 
     -- With `UseCache = false` the cache is not asked: the call is a request like any other, with
@@ -193,6 +257,11 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         takeExperience("SetAsync", key, WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("SetAsync", key, half)
+        landLater("SetAsync", key, half, function()
+            writeLate("SetAsync", key, function()
+                backend.write(store, key, sent, userIds, server, "SetAsync", metadata, bytes, calledAt)
+            end)
+        end)
         local info = atService("SetAsync", key, half, function(): DataStoreTypes.KeyInfo
             return backend.write(store, key, sent, userIds, server, "SetAsync", metadata, bytes, calledAt)
         end)
@@ -231,12 +300,12 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
                 scheduler.sleep(half, server)
                 remember(key, value, info, writes)
             end
-            -- A transform that throws or yields cancels the write without an error and is not run
-            -- again, as measured on the real service. It runs in its own thread so a yield is seen
-            -- instead of suspending the call.
-            local thread = coroutine.create(transform)
-            local ok, result, userIds, metadata = coroutine.resume(thread, value, info)
-            if not ok or coroutine.status(thread) ~= "dead" or result == nil then
+            -- `rerunTransform`: one run more on a copy of the same value, whose result is dropped.
+            if faults.match("rerunTransform", "UpdateAsync", server, store, key) ~= nil then
+                runTransform(transform, deepCopy(value), info)
+            end
+            local result, userIds, metadata = runTransform(transform, value, info)
+            if result == nil then
                 return nil, nil
             end
             local bytes = checkStorable("UpdateAsync", key, result)
@@ -254,6 +323,10 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
                 travelOut("UpdateAsync", key, half)
             end
             atTheService, travelled = true, true
+            local made: Made = { sent = sent, userIds = userIds, metadata = metadata, bytes = bytes, writes = writes }
+            landLater("UpdateAsync", key, half, function()
+                landUpdate(key, transform, made, calledAt)
+            end)
             if backend.writeCount(store, key) == writes then
                 local written = atService("UpdateAsync", key, half, function(): DataStoreTypes.KeyInfo
                     return backend.write(store, key, sent, userIds, server, "UpdateAsync", metadata, bytes, calledAt)
@@ -272,6 +345,9 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         takeExperience("RemoveAsync", key, WRITE)
         local half = faults.sampleLatency() / 2
         travelOut("RemoveAsync", key, half)
+        landLater("RemoveAsync", key, half, function()
+            backend.remove(store, key, server)
+        end)
         local value, info = backend.remove(store, key, server)
         travelBack("RemoveAsync", key, half, true)
         cached[key] = nil

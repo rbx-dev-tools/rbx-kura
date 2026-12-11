@@ -139,9 +139,17 @@ export type CacheControl = {
 
 export type Latency = { min: number, max: number }
 
-export type FailWhen = "before" | "after"
+-- "before" fails the call without writing, "after" lets the write land and then fails the call,
+-- "late" fails the call while the write is still on its way and lands later.
+export type FailWhen = "before" | "after" | "late"
 
-export type FaultKind = "error" | "committedError" | "delay"
+-- `error`: the call fails before anything is written. `committedError`: the write commits, then
+-- the call fails. `lateCommit`: the call fails after its round trip while the write is still on
+-- its way on a thread of the service, and lands later (`Faults.lateness`); an `UpdateAsync` that
+-- finds the key moved meanwhile runs its transform again on what the key holds then. `delay`: the
+-- call is held for extra seconds. `rerunTransform`: an `UpdateAsync` transform is run one extra
+-- time, on a copy of the same value, before the run that counts, and that extra result is dropped.
+export type FaultKind = "error" | "committedError" | "lateCommit" | "delay" | "rerunTransform"
 
 -- An injected failure. Every field that is set must match for the rule to apply.
 export type FaultRule = {
@@ -162,13 +170,19 @@ export type FaultRule = {
 export type Faults = {
     -- Round trip of one request, drawn per call.
     latency: Latency,
+    -- How long after it reached the service a write hit by `lateCommit` lands, drawn per hit from
+    -- the stream of the faults.
+    lateness: Latency,
     -- Adds a rule and returns the function that removes it.
     add: (rule: FaultRule) -> () -> (),
     match: (kind: FaultKind, op: string, server: string, store: string, key: string) -> FaultRule?,
     sampleLatency: () -> number,
+    -- The extra seconds of one `lateCommit` hit, within `lateness`.
+    sampleLateness: () -> number,
     -- The next call of `op` on `key` (in any store, from any server) fails once: "before" fails it
-    -- without writing, "after" lets the write land and then fails the call. This is the form a
-    -- game test can use without knowing the rules above.
+    -- without writing, "after" lets the write land and then fails the call, "late" fails it while
+    -- the write is on its way and lands later. This is the form a game test can use without
+    -- knowing the rules above.
     failNext: (op: string, key: string, when: FailWhen) -> (),
 }
 

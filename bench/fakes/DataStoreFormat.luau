@@ -60,6 +60,11 @@ return table.freeze({
     REQUEST_TYPES = table.freeze({ "GetAsync", "SetIncrementAsync", "UpdateAsync" }),
     -- Round trip of one request, in seconds.
     LATENCY = table.freeze({ min = 0.05, max = 0.3 }),
+    -- How long after it reached the service a write hit by `lateCommit` lands, in seconds: past a
+    -- retry a second later and past the next renewal of a session (10 s), so a late copy can land
+    -- after a later write of the same server. Not measured: sert's `late` fault (credited in
+    -- docs/bench.md) lands at least 0.25 s and twice the latency later; ours reaches further.
+    LATENESS = table.freeze({ min = 0.25, max = 20 }),
     QUEUE_FULL_CODE = freeze(QUEUE_FULL_CODE),
     ERROR_SERVICE = "502: API Services rejected request with error. HTTP 500 (Internal Server Error)",
     ERROR_VALUE_TOO_LARGE = "105: Serialized value exceeds 4MB limit.",
