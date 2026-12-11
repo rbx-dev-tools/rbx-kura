@@ -1245,6 +1245,23 @@ refill while a call runs and the engine does not report them at every instant.
    saw the cached count, was run again on the current one, and that result was committed (it saw
    12 then 14, 18 then 21, 25 then 28). The fake is right as it stands. The measurement stays in
    the suite, so a change of the service would show as a `stale` round.
+9. **Q9.** Which family of request budgets the engine counts a call against. Kura's budget port
+   (`createRobloxServices`) reads `GetRequestBudgetForRequestType` with the legacy types
+   `GetAsync`, `SetIncrementAsync` and `UpdateAsync`, and so do `startupBudgets` and `callCosts`;
+   a production game, roworld (credited in requirements, section 0; read only), reads
+   `Enum.DataStoreRequestType.StandardRead` and `StandardWrite`, and the throttle codes name
+   `StandardRead` and `StandardWrite`. **Open**: `budgetFamilies` reads both families before and
+   after three `GetAsync` (without the cache), three `SetAsync` and three `UpdateAsync`, each on
+   a key of its own, and records in how many calls each counter fell; written, not yet run. The
+   fake has the legacy family only, so on the simulated run the standard types are unreadable.
+   The port is not changed before a run answers. If the standard family is the one the service
+   enforces and the legacy counters do not move with it, the port reads `StandardRead` for a read
+   and `StandardWrite` for a write (`ServiceTypes.RequestType` becomes those two), `serverIsLow`
+   in `createBudget` takes the write budget alone instead of the least of `UpdateAsync` and
+   `SetIncrementAsync`, the fake's server budget gets one bucket per family with the calls drawn
+   from it as the run shows (a committing `UpdateAsync` from both, if both move), and the
+   requirements' rows on call costs and the startup budget are measured again on the new names.
+   If both families move together, nothing changes but a note: the legacy reading stays right.
 
 ### User ids and metadata per key
 
@@ -1374,6 +1391,7 @@ little more than once a second, for about two minutes.
 | `keyInfoInTransform` | A20 | Three rounds after `staleCacheCommit`: read the key to fill the cache, wait 2.5 s while the runner writes it, `UpdateAsync` with a transform that keeps the count, `Version` and `UpdatedTime` of every run, then a read without the cache. Every observation must agree with the others (one `Version`, one count; a later count, a later `UpdatedTime`): the key info a transform is given belongs to its value, on the first run and on the run after a stale read. Then a write with metadata, one whose transform returns the value alone and a fresh read: one `CreatedTime` | about 12 |
 | `rerunCost` | Q1 | An `UpdateAsync` whose transform burns 1.5 s while the runner writes the key, against the same call on a quiet key; budgets read around both | at most 4 |
 | `callCosts` | Q4 | Budgets around a read, a write, an `UpdateAsync` committed, cancelled and with a transform that throws (does it raise?), a removal | 6 |
+| `budgetFamilies` | Q9 | Both families of budgets (`GetAsync`, `SetIncrementAsync`, `UpdateAsync`; `StandardRead`, `StandardWrite`) read around three `GetAsync` without the cache, three `SetAsync` and three `UpdateAsync`, each on its own key: in how many calls each counter fell, the net drawn, the types the engine cannot read | 9 |
 | `versionPerWrite` | Q6 | `Version` after each of three writes, `ListVersionsAsync`, `UpdatedTime` against the server clock; one more write after the hour when it is at most 75 s away | about 5 |
 | `keyThroughput` | Q3 | Three writes of 1.6 MB to one key, 25 s each to return | 3 |
 | `budgetRefill` | Q5 | Reads the budgets, waits 6 idle seconds, reads again | none |

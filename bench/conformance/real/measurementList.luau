@@ -3,6 +3,7 @@
 -- half of the task. The entries with no `run` are the open questions this route cannot answer, kept in the
 -- list so that every report says so.
 local RealTypes = require("./RealTypes")
+local budgetFamilies = require("./measurements/budgetFamilies")
 local budgetRefill = require("./measurements/budgetRefill")
 local callCosts = require("./measurements/callCosts")
 local closedThreadResumed = require("./measurements/closedThreadResumed")
@@ -33,6 +34,7 @@ local measurementList: { beforeCases: { RealTypes.Measurement }, afterCases: { R
     beforeCases = { startupBudgets, updateReadsCache, staleCacheCommit, keyInfoInTransform, rerunCost },
     afterCases = {
         callCosts,
+        budgetFamilies,
         versionPerWrite,
         keyThroughput,
         budgetRefill,
