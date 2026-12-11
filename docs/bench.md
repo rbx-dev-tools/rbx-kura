@@ -412,7 +412,23 @@ the 30 runs: a refusal that moves nothing leaves the settled state whole. `share
 show it, a hatch is never refused. A first mutant, a transform that writes nothing when every
 operation of a call was refused, was never triggered: a server writes a key at most every 6
 seconds and the read cache lasts at most 4, so these scenarios never run the transform on a cached
-value. That path of the shared mode is one no scenario reaches yet.
+value. On the real service the path is reached, more seldom: a retry or a read of the key within
+4 s of the server's next write.
+
+`sharedBankCached` reaches it. The fake's cache takes a range per store (`world.cache.stores`, one
+draw per cached value as before, so a run that sets none is unchanged), and the scenario keeps the
+guild's key 6 to 12 s, past the time between two writes of a server: its next write often runs the
+transform on the value its last one left, while another server wrote since. A withdrawal refused
+on that stale value must not end the call: the transform writes the writer's log, the commit is
+conditional, and the service runs it again on the current value. The mutant
+(`modules/shared/sharedTransform.luau`, `wrote = true` made `wrote = wrote or refusal == nil`, so
+a writer whose operations were all refused writes nothing and `UpdateAsync` cancels on the stale
+refusal) breaches P6 on 6 of seeds 1 to 10 (2 with a withdrawal refused while every order had the
+coins, 4 whose answers no order could be found for within the search's budget), and on none of
+seeds 1 to 5 of `sharedBank`. Without the mutant, seeds 1 to 20 pass. The scenario has one
+deposit for two withdrawals, so the bank runs low and refusals are common, and a tenth of the
+writes fail instead of a quarter: with a quarter, the overlapping answers of a bank near empty
+made seed 2 of the clean code a search with no verdict.
 
 **Limits.** A history that admits an order is cheap; one that admits none must be searched to the
 end, and a window where 30 operations overlap (writes failing for a minute delay the answers by up
@@ -1037,6 +1053,7 @@ capabilities without which it is not run.
 | `sharedBank` | P6 | shared | Eight players on three servers earn coins, then deposit into and withdraw from one guild bank, the coins moving with their records through `applyFor` (design 34). For 100 s every write of the shared keys fails a quarter of the time before it lands and a quarter of the time after; one server crashes and its players move; another freezes with its players gone elsewhere, then thaws. At the end every player comes back to a fresh server long enough for what waits in their record to be answered. |
 | `sharedCounter` | P6 | shared | The same story, where the players hatch eggs that a counter adds through each player's record (`applyFor`); the server path with no player was removed on 2026-12-03. |
 | `sharedMembers` | P6 | shared | The same story, where the players join and leave a guild of six, and now and then deposit: a join that finds the guild full is given back. |
+| `sharedBankCached` | P6 | shared | `sharedBank` with more withdrawals (one deposit for two), a tenth of the shared writes failing before and as many after instead of a quarter, and the guild's key cached 6 to 12 s by each server instead of 0 to 4: past the 6 s between two writes of a server, so the shared transform runs on a stale cached value. See [point 3](#3-linearizability-sertsimlinearizable-built). |
 | `worldRecord` | T4, P1, E3, E4 | worlds | The world "w-1234", in a store of worlds, held in turn by four servers no player joins: each loads it with `loadAsync`, adds to it every few seconds through an operation and lets the periodic saves carry it. The first shuts down, half the time while the next is already asking for the record; a tenth of the writes of the second fail before they land and as many after, then it crashes and the third waits for its lock as for a player; the third shuts down and the fourth reads it back (`checkWorlds`). |
 | `awayTimeSkewedClocks` | A20 | awayTime, transfers | Twelve players leave and come back on three servers whose clocks are an hour apart (one on time, one ahead, one behind), receive gifts while they are away (deposits in their inbox), and one server crashes at a random time: its players are taken over on a new server. Each load is told its time away. |
 | `ordinaryActionSpam` | A1, E6 |  | A player earns two thousand times in a row, in one thread of the server: no earn may yield, and the run may not cost a single data store request. |

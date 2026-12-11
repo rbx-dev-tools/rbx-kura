@@ -18,7 +18,8 @@ local FREEZE_AT, THAW_AT = 160, 200
 local FAULT_CHANCE = 0.25
 local SETTLE_SECONDS = 90
 
-local function runSharedStory(stage: ScenarioTypes.Stage, actions: { string })
+local function runSharedStory(stage: ScenarioTypes.Stage, actions: { string }, faultChance: number?)
+    local chance = faultChance or FAULT_CHANCE
     local layout = stage.adapter.shared
     assert(layout ~= nil, "the shared scenarios need an adapter with a shared layout")
     for _, name in NAMES do
@@ -58,7 +59,7 @@ local function runSharedStory(stage: ScenarioTypes.Stage, actions: { string })
             for _, store in { layout.guild.store, layout.eggs.store } do
                 table.insert(
                     restores,
-                    stage.world.faults.add({ kind = "error", op = "UpdateAsync", store = store, chance = FAULT_CHANCE })
+                    stage.world.faults.add({ kind = "error", op = "UpdateAsync", store = store, chance = chance })
                 )
                 table.insert(
                     restores,
@@ -66,7 +67,7 @@ local function runSharedStory(stage: ScenarioTypes.Stage, actions: { string })
                         kind = "committedError",
                         op = "UpdateAsync",
                         store = store,
-                        chance = FAULT_CHANCE,
+                        chance = chance,
                     })
                 )
             end

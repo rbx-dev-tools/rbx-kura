@@ -118,6 +118,21 @@ return function(spec: SpecTypes.Spec)
         end)
     end)
 
+    spec.test("a store given a cache lifetime of its own keeps its values that long, others do not", function(expect)
+        runInWorld(1, function(world)
+            world.cache.lifetime.min, world.cache.lifetime.max = 1, 1
+            world.cache.stores.Long = { min = 8, max = 8 }
+            local a, b = world.addServer("A"), world.addServer("B")
+            for _, name in { STORE, "Long" } do
+                a.getDataStore(name):SetAsync("k", { n = 1 })
+                b.getDataStore(name):SetAsync("k", { n = 2 })
+            end
+            world.sleep(5)
+            expect.equal((a.getDataStore("Long"):GetAsync("k")), { n = 1 }, "the long store still serves its cache")
+            expect.equal((a.getDataStore(STORE):GetAsync("k")), { n = 2 }, "the other asks the service")
+        end)
+    end)
+
     spec.test("UpdateAsync draws on the budgets when it commits, once, and not when it cancels", function(expect)
         runInWorld(1, function(world)
             world.faults.latency.min, world.faults.latency.max = 0, 0

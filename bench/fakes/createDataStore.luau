@@ -96,7 +96,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
 
     -- What the server keeps of a value it just read or wrote. A key that holds nothing is not kept.
     local function remember(key: string, value: unknown, info: DataStoreTypes.KeyInfo?, writes: number)
-        local lifetime = context.cache.sampleLifetime()
+        local lifetime = context.cache.sampleLifetime(store)
         if value == nil or info == nil or lifetime <= 0 then
             cached[key] = nil
             return
