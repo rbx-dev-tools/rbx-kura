@@ -189,6 +189,180 @@ No code was copied. These ideas were taken from it, with thanks:
   service has since confirmed the part about a transform that throws, and refined the last (see the
   open questions).
 
+## Reuse of sert's simulation: ideas weighed, none adopted yet
+
+sert (https://github.com/kohltastrophe/sert, MIT, v0.4.0, read at commit `d120753` of 2026-12-08)
+is a test framework for Roblox whose `sert.sim` runs several servers and clients in virtual time
+over faked cloud services, after FoundationDB's simulation testing and TigerBeetle's VOPR. We read
+`docs/sim.md`, `src/sim` (`init.luau`, `world.luau`, `fabric.luau`, `spec.luau`,
+`linearize.luau`), the exploration loop of `src/engine/scheduler.luau` and the models of
+`src/engine/datastore.luau` and `memorystore.luau`. We did not run it: this repository runs no
+third-party code, and at that commit the project was a month old with one author. Nothing was
+copied. An idea taken is rewritten here and credited in this section, as for KeepBlox.
+
+Six ideas were weighed against what the bench already does, starting from the
+[Known limits](#known-limits).
+
+### 1. Every interleaving within a bound (`sert.sim.explore`)
+
+**sert.** Every nondeterministic draw of a run (the order of threads due at the same instant, a
+latency, whether a fault fires) goes through one chooser (`Scheduler.choose`). `explore` swaps the
+seeded chooser for a depth-first enumerator: a run records the value and the width of each choice,
+the next run keeps the prefix and moves the last choice that has a value left, until no prefix is
+left. It is bounded by `maxChoices` (64 by default; past it every choice takes its first value),
+`maxRuns` (10,000) and `maxBranch`, and can prune a prefix whose world state (a hash of the stores
+and the scheduler) was already explored. Its `coarse` mode, which `explore` turns on, gives a
+latency two values and stops the frame loops: that is what keeps the tree finite.
+
+**The bench.** Every draw goes through one of eight seeded streams (`createPrng`): scheduler ties
+(a random key per sleeper), latency and cache lifetime (continuous), faults, the scenario, the game.
+A sweep runs seeds 1 to 40. The TLA+ specifications (`spec/README.md`) already check the handover
+and the transactions on small models; what they do not cover, by their own limits, is the Luau
+code. That is what an exploration of the bench would cover.
+
+**Verdict: worth it, on the scenario's own draws first.** Enumerating every draw is out of reach:
+a run makes hundreds of latency and tie draws, and a continuous draw has no width. But a story
+puts what it is about in a few integer draws of the scenario stream: what to inject, at which
+write, on whom. `transactionInterleaved` draws an injection among 4, a write among 7 (0 to 6) and
+a target among 2: 56 cases, 42 distinct (the target does not matter to a crash or a freeze).
+Forty seeds draw them independently, so a sweep is expected to meet about 25 of the 42: a writer
+or a departure at a given write is missed with probability (55/56)^40, about one in two.
+Enumeration plays all 42 in 56 runs. About half of the story files draw from the scenario stream
+with `integer` or `chance`.
+
+A proof within a bound means here: every combination of the enumerated draws, with the timings of
+one seed. It covers the injection points, not the timings; those stay with the seeds and with
+TLA+.
+
+### 2. Shrinking a failing case
+
+**sert.** `sert.sim.vopr` generates its commands and fault schedule from a byte tape (as Hypothesis
+does). On a failure it shrinks the tape (fewer bytes, smaller values) while the run still fails,
+prints the timeline of the smallest case once, and gives a `v1:` token that replays that one trial.
+
+**The bench.** `bench -- replay <scenario> <seed>` replays the whole seed, prints the violations and
+writes the full history. A story is scripted: its shape is fixed and only its draws vary, so there
+is no sequence of commands to shorten, except in the soups (`soup`, `tradeSoup`).
+
+**Verdict: worth it after point 1, not before.** It needs the same tape as point 1 (a stream that
+reads its draws from a list instead of a xorshift), and then a loop: lower one draw to its
+smallest value, rerun, keep the change while the same requirement is breached. On a scripted
+story the shrunk tape says which draws matter (the injection at write 3, every latency at its
+minimum), which is most of what a reader of a long history looks for. The token is the tape.
+Without the tape it would mean rewriting every story as commands: not worth it.
+
+### 3. Linearizability (`sert.sim.linearizable`)
+
+**sert.** A recorder stamps each operation with its call and return times. A Wing and Gong search
+(as in Porcupine) looks for one sequential order, consistent with real time, in which a sequential
+model gives every recorded answer. It splits the history by key, remembers states it has seen,
+and on a failure narrows the conflicting operations and draws their intervals. Every operation has
+a return time and a result: an operation whose outcome is unknown has no place in it.
+
+**The bench.** `checkShared` judges the settled state of `sharedBank`, `sharedCounter` and
+`sharedMembers`: the bank is the sum of its ledger, each move counted once, the members agree with
+the records. It does not judge each answer a server was given.
+
+**Verdict: worth it later, on the shared mode only.** A record in a session has one writer, so its
+history is sequential by construction. The shared key (P6) is the one object several servers write
+at once, and its answers (done, refused, `Unresolved`) are what a settled check misses: a
+withdrawal refused while every possible order had the funds leaves the bank whole. The checker
+needs what sert lacks: an operation whose call raised or was answered `Unresolved` may or may not
+have applied. The decision key of trades is the other candidate, but TLA+ already covers its
+protocol.
+
+### 4. Faults that vary from one run to the next (swarm testing)
+
+**sert.** With `swarm` (on by default under `vopr`), each trial draws, for each of its 18 fault
+kinds, a rate among four levels, the first of them 0 (weights 55, 25, 14, 6). One trial has no
+dropped message and many stale reads, the next the reverse, so a fault that hides another does
+not hide it in every trial.
+
+**The bench.** Each story sets its own faults, most at fixed rates, some drawn per seed
+(`tradeSoup`, `decisionStoreDown`, the budget stories, `troubleStores`). Rates vary; which kinds
+are on does not: no seed of `soup` runs without its errors.
+
+**Verdict: worth it, small, on the soups only.** A story aims at a window and keeps its faults. A
+soup is where swarm testing pays: new scenarios `soupSwarm` and `tradeSoupSwarm` that draw, per
+seed and per fault kind (error, committed error, delay, freeze, crash, cache lifetime, message
+loss), off or one of three levels. New scenarios, so the fingerprints of the existing runs stay.
+
+### 5. Faults and services the bench lacks
+
+| sert | What it does | The bench |
+|---|---|---|
+| `before` | the call fails, nothing written | `error` |
+| `after` | the write lands, the call fails | `committedError` |
+| `late` | the call fails with a timeout, the write lands later (twice the latency, at least 0.25 s), while the caller goes on | **missing.** A late landing exists only where a story holds a call on its way (`lateRedelivery`) or freezes a server. TLA+ models it ("raise and land later") and found hole 3 with it (`Session_NoRevisionGuard`); its limits ask for a bench mutant of each broken variant. **Take it.** |
+| `retransform` | the transform runs once more, on the same value, before the run that counts | in effect: a transform runs again whenever the key moved since its value, and its first run is often on a cached value. Transforms are pure by contract. Optional, tiny. |
+| `stale` | in the code, MemoryStore reads only; DataStore staleness is its 4 s cache | the cache, 0 to 4 s, measured. Nothing to take. |
+| `drift` | a server's clock jumps by up to 30 s at a request | clocks with their own rate and offset, never a jump. Kura measures durations on `os.clock`; the two uses of `os.time` in `src/core` are what a jump could touch. Optional, small. |
+| `budget` | a request throttled at random | measured budgets, the queue of 30, the experience budget; a throttle at random is an `error` rule. Nothing to take. |
+| `evict`, `drop`, `duplicate`, `subscribe` | MemoryStore and MessagingService | Kura version 1 uses neither (P5). |
+
+The teleport race and the duplicated receipt of sert are in the bench already (`changeOfServer`,
+the teleport of E9, `receiptReplay`). OrderedDataStore and MemoryStore stay out: Kura's budget port
+knows only `GetAsync`, `SetIncrementAsync` and `UpdateAsync`, and no guarantee rests on another
+service. The known limit stays true and costs nothing until a module uses one.
+
+### 6. Running each model against the other
+
+Running sert's DataStore under our conformance harness means running third-party code, which this
+repository does not do. Reading gives most of the answer with no risk. Every difference found is a
+point where sert departs from what the real service did in our runs:
+
+- **`UpdateAsync` is one step.** It waits its latency, then reads and writes the backing store at
+  once: the transform never sees the server's cached value and two calls never race. The real
+  service gives the first run the cached value and commits only if the key did not move (Q8,
+  `staleCacheCommit`); the bench does the same.
+- **A transform that throws makes `UpdateAsync` raise**, and one that yields raises "cannot yield".
+  The real service cancels without an error (Q4, `transformErrorDoesNotWrite`).
+- **The cache keeps a value 4 s.** Measured: a lifetime between 0 and 4 s, which the bench draws.
+- **`ListVersionsAsync` lists one version per write.** Run 1 listed one version after three writes
+  in one hour (Q6).
+- **No budget by default** (`datastoreBudget` unset), else one rate per bucket with no queue.
+  Measured: 120 at the start, 60 a minute for a server with no player, a queue of 30.
+- **sert refuses more than 4 user ids (error 106) and metadata over 300 bytes; the bench enforces
+  neither.** Kura carries user ids and metadata through its writes (`carryKeyInfo`), so these are
+  two cases for the conformance suite to measure on the real service before the fake follows.
+
+**Verdict: do not run it.** The reading above is the comparison; its last point becomes two
+conformance cases.
+
+### What to do, in order
+
+| Rank | What | Cost | What it gives |
+|---|---|---|---|
+| 1 | A fault kind `lateCommit` in `createFaults`: the caller gets the error, the write lands later on the service thread. Added to the soups and to the session stories; a mutant that removes the revision check | half a day, about 50 lines and a spec; the sweep in the background on pc2 | the "raise and land later" of the TLA+ platform in every sweep, and the bench mutant `Session_NoRevisionGuard` lacks |
+| 2 | The exploration prototype below, on `transactionInterleaved` | a day, about 150 lines | whether enumeration beats forty seeds on scripted stories, measured |
+| 3 | If 2 pays: every story that draws from the scenario stream, and an `explore` tier of the background sweep | a day, then pc2 time | every injection point of every story played, not about half |
+| 4 | Shrinking, on the tape of 2 | a day after 2 | the draws that matter in a failure, and a replay token |
+| 5 | `soupSwarm`, `tradeSoupSwarm` | half a day | fault combinations no story aims at |
+| 6 | Conformance cases for 4 user ids and 300 bytes of metadata | a few hours, and one run of the suite on the real service | two limits of the fake checked, or added |
+| 7 | Linearizability of the shared mode's answers, with operations of unknown outcome | two days | each answer of `sharedBank`, `sharedCounter` and `sharedMembers` judged, not only the settled state |
+| 8 | A transform run again on the same value; a server clock that jumps | an hour each | little: transforms are pure by contract, and durations use `os.clock` |
+
+Not done: MemoryStore, OrderedDataStore, and running sert.
+
+### The smallest prototype of point 1
+
+`lune run bench -- explore transactionInterleaved [--seed n]`:
+
+- `createTapePrng(chooser)`, a `Prng` for the scenario stream alone: `integer(a, b)` with at most 8
+  values is a choice of that width and `chance` a choice of two; `range`, a wider `integer` and
+  `next` return the middle of their range. The tree is then the injection, the write and the
+  target. The seven other streams stay seeded.
+- `exploreScenario`, the depth-first loop over a list of choices (prefix, values, widths), bounded
+  by `maxRuns`.
+- Measured: (a) the number of runs (56 expected) and their wall time on PC1, or on pc2 past ten
+  minutes; (b) which of the 42 cases seeds 1 to 40 actually meet, from the scenario stream alone;
+  (c) with `lune run mutate`, the 7 mutants of the story's patterns (`CommitBeforeAllPrepared` 2,
+  `LiftWithoutAbort` 5): how many each method kills with this scenario alone, and after how many
+  runs; (d) the cases where the injection never fires (a write the trade never reaches), which a
+  sweep cannot show.
+- It pays if it kills a mutant the forty seeds miss, or the same ones in fewer runs. If not, the
+  sweep is enough for scripted stories, and what remains of the tape is shrinking (point 2).
+
 ## The model
 
 Everything below is in `bench/sim` (the core) and `bench/fakes` (the Roblox services).
@@ -1535,7 +1709,9 @@ global updates have none.
 - **Time is coarse.** A frame is 1/30 s and the library's frame loops see it. Windows shorter than
   a frame are not resolved.
 - **Seeds, not proofs.** A sweep explores the interleavings its seeds draw. A scenario that passes
-  forty seeds can fail the forty-first; the handoff protocol also needs its TLA+ specification.
+  forty seeds can fail the forty-first. The TLA+ specifications (`spec/README.md`) check the
+  handover and the transactions on small models, not the Luau code. See
+  [Reuse of sert's simulation](#reuse-of-serts-simulation-ideas-weighed-none-adopted-yet), point 1.
 - **One language runtime.** The library runs on Lune's Luau, not on Roblox's build of it.
 
 ## Layout
