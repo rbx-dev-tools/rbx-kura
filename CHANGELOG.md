@@ -5,6 +5,15 @@ What changes for a game that uses the library. The requirements have their own c
 
 ## 2.0.x (unreleased)
 
+### Changed
+
+- **`TooManyRequests` is waited on as a throttle.** A data store error whose text holds
+  `TooManyRequests`, as a production game logged at busy times, now holds back the writes that
+  can wait for the longer pause of an experience-level throttle (20 s and up to half as much
+  again), and counts as `throttled` in the health of the calls. A dropped request is also known by
+  the words `request dropped` or `queue was full` wherever they stand in the message. Whether such
+  a write landed is still unknown, as before.
+
 ## 2.0.0 (2026-12-09)
 
 ### Changed
