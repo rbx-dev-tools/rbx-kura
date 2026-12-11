@@ -22,6 +22,13 @@ What changes for a game that uses the library. The requirements have their own c
   throttle that ended in that time cost the player what the release carried, up to the last
   moments of play (the bench's `matchEnd`, seed 27). The last pause is now cut so one more try
   goes 3 s before the end.
+- **A late copy of a load's first write no longer locks a record nobody serves.** A call to the
+  data store that raised or timed out can still land later. When the first write of a load did,
+  after the load had retried, played and released the record, it found the record free and took
+  it for the session that had ended: the player's next join waited out that lease (about 30 s),
+  and after an erasure the late write could create the record again. The first write now carries
+  the epoch of the read it was decided on and takes the record only in that epoch; nothing new is
+  stored (the bench's `soupSwarm` seed 6 and story `lateAcquire`).
 
 ## 2.0.0 (2026-12-09)
 
