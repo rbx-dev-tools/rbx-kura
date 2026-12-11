@@ -157,7 +157,39 @@ return function(spec: SpecTypes.Spec)
             store:UpdateAsync("k", function()
                 return { n = 2 }
             end)
-            expect.equal(budgets(), { before[1] - 1, before[2] - 1, before[3] }, "a commit: one of each write type")
+            -- The key was just written, so the update ran on the cache: a write, and no read.
+            expect.equal(budgets(), { before[1], before[2] - 1, before[3] }, "a commit on a cached key: a write")
+        end)
+    end)
+
+    spec.test("each call draws the counters run gh-48810381598 saw fall (Q9)", function(expect)
+        runInWorld(1, function(world)
+            world.faults.latency.min, world.faults.latency.max = 0, 0
+            local a = world.addServer("A")
+            local store = a.getDataStore(STORE)
+            local function budgets(): { number }
+                return {
+                    a.budget.available("GetAsync"),
+                    a.budget.available("UpdateAsync"),
+                    a.budget.available("SetIncrementAsync"),
+                }
+            end
+            local before = budgets()
+            store:GetAsync("read")
+            expect.equal(budgets(), { before[1] - 1, before[2] - 1, before[3] }, "a read: both read counters")
+            before = budgets()
+            store:SetAsync("written", { n = 1 })
+            expect.equal(budgets(), { before[1], before[2], before[3] - 1 }, "a write: the write counter")
+            before = budgets()
+            store:UpdateAsync("fresh", function()
+                return { n = 1 }
+            end)
+            expect.equal(budgets(), { before[1] - 1, before[2] - 1, before[3] - 1 }, "an update that read the service")
+            before = budgets()
+            store:UpdateAsync("fresh", function()
+                return { n = 2 }
+            end)
+            expect.equal(budgets(), { before[1], before[2], before[3] - 1 }, "an update on the cache: a write")
         end)
     end)
 

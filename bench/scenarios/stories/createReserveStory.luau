@@ -2,7 +2,10 @@
 -- whose game makes its own data store requests, as many writes as the reserve leaves it
 -- (`budgetReserve` of the 20 a player brings a minute) and twice as many reads, while tools
 -- outside the game use the 300 writes a minute of the experience that no player brings. Players
--- leave and others join all along. The library has what is left: `checkBudgetReserve` counts its
+-- leave and others join all along. The game's own requests grow to their rate over the ramp, as a
+-- game's do while its players arrive: a read draws the counter of `UpdateAsync` too (Q9), so at
+-- full rate from the first second they met the hundred loads in a budget of two minutes of a
+-- server with no player, and the game's own reads overflowed the queue. The library has what is left: `checkBudgetReserve` counts its
 -- writes in every minute of the span the story brackets (`reserveStart`, `reserveEnd`), and no
 -- request of the server may meet a throttle code.
 local AdapterTypes = require("../../adapters/AdapterTypes")
@@ -76,9 +79,10 @@ local function createReserveStory(players: number, reserve: number): (stage: Sce
             local store = server.getDataStore(OWN_STORE)
             local writesPerSecond = reserve * 20 * players / 60
             server.spawn(function()
-                local owed, count = 0, 0
+                local owed, count, elapsed = 0, 0, 0
                 while running do
-                    owed += writesPerSecond / 10
+                    elapsed += 0.1
+                    owed += writesPerSecond / 10 * math.min(1, elapsed / RAMP_SECONDS)
                     while owed >= 1 do
                         owed -= 1
                         count += 1

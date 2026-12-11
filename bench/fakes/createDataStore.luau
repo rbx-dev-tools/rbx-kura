@@ -18,6 +18,14 @@
 -- stale cached read is still conditional was measured too (`staleCacheCommit`, question Q8 of
 -- docs/bench.md).
 --
+-- Which counters a call draws, as run gh-48810381598 measured (`budgetFamilies`, question Q9): the
+-- legacy `GetAsync` and `UpdateAsync` counters are one read bucket (`StandardRead`: they read the
+-- same at every reading of the run) and `SetIncrementAsync` the write bucket (`StandardWrite`).
+-- The fake keeps the three counters and draws both read counters together, so they stay equal: a
+-- GetAsync draws a read, a SetAsync or RemoveAsync a write, an UpdateAsync a write, and a read too
+-- when its first run read the service rather than its cache (`callCosts` of the same run saw a
+-- committing UpdateAsync on a cached key draw the write alone).
+--
 -- A write hit by `lateCommit` (fake only, no case can make it happen on the real service) raises
 -- for its caller like an error, while the write stays on a thread of the service and lands later:
 -- possibly after a later write of the same server, which is the late copy of an old write that
@@ -47,9 +55,10 @@ type Made = {
 
 local READ: DataStoreTypes.Cost = { read = true, write = false }
 local WRITE: DataStoreTypes.Cost = { read = false, write = true }
-local GET_BUDGET = table.freeze({ "GetAsync" })
+local GET_BUDGET = table.freeze({ "GetAsync", "UpdateAsync" })
 local SET_BUDGET = table.freeze({ "SetIncrementAsync" })
-local UPDATE_BUDGET = table.freeze({ "UpdateAsync", "SetIncrementAsync" })
+local UPDATE_BUDGET = table.freeze({ "SetIncrementAsync" })
+local UPDATE_READ_BUDGET = table.freeze({ "GetAsync", "UpdateAsync", "SetIncrementAsync" })
 
 local function createDataStore(context: Context, store: string): DataStoreTypes.DataStore
     local scheduler, backend, faults = context.scheduler, context.backend, context.faults
@@ -285,6 +294,8 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
         local atTheService = false
         -- Whether a request of this call already left the server.
         local travelled = false
+        -- Whether its first run read the service: the call then draws a read as well.
+        local budget = if entry ~= nil then UPDATE_BUDGET else UPDATE_READ_BUDGET
         if entry ~= nil then
             value, info, writes = deepCopy(entry.value), entry.info, entry.writes
         else
@@ -314,7 +325,7 @@ local function createDataStore(context: Context, store: string): DataStoreTypes.
             local sent = deepCopy(result)
             if not charged then
                 charged = true
-                takeServer("UpdateAsync", key, UPDATE_BUDGET)
+                takeServer("UpdateAsync", key, budget)
                 takeExperience("UpdateAsync", key, WRITE)
             end
             if travelled then
