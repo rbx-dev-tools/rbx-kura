@@ -3,7 +3,7 @@ name = "kura/gifts"
 version = "2.0.1"
 description = "A developer product one player buys for another, sent through the inbox"
 license = "MPL-2.0"
-repository = "https://github.com/rbx-dev-tools/rbx-kura"
+repository = "https://github.com/rbx-kobo/rbx-kura"
 
 [target]
 environment = "roblox"

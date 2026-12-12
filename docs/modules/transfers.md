@@ -113,8 +113,8 @@ Each gift has a sequence number from its sender. `meta.sent` and `meta.applied` 
 Each module is a package of its own ([Installation](../installation.md)). Add the ones you use to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
-Drops = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/drops" }
+Inbox = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
+Drops = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/drops" }
 ```
 
 and require them beside the core: `local Inbox = require(ServerStorage.Packages.Inbox)`, `local Drops = require(ServerStorage.Packages.Drops)`.

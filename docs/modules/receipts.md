@@ -78,10 +78,10 @@ The buyer's record before and after, as JSON (the session fields of `meta` left 
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Receipts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
+Receipts = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/receipts" }
 # Only for gifts bought for another player, below, with the inbox they are sent through.
-Gifts = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/gifts" }
-Inbox = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
+Gifts = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/gifts" }
+Inbox = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/inbox" }
 ```
 
 and require it beside the core: `local Receipts = require(ServerStorage.Packages.Receipts)`.

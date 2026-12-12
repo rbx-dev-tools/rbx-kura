@@ -1,12 +1,12 @@
-# The documentation site published at https://rbx-dev-tools.github.io/rbx-kura/
+# The documentation site published at https://rbx-kobo.github.io/rbx-kura/
 # by .github/workflows/docs.yml. `docs_dir` is `docs/` in place: the site and
 # the repository serve the same files.
 
 site_name: KuraStore
 site_description: Data for Roblox games that does not lose or duplicate what players own.
-site_url: https://rbx-dev-tools.github.io/rbx-kura/
-repo_url: https://github.com/rbx-dev-tools/rbx-kura
-repo_name: rbx-dev-tools/rbx-kura
+site_url: https://rbx-kobo.github.io/rbx-kura/
+repo_url: https://github.com/rbx-kobo/rbx-kura
+repo_name: rbx-kobo/rbx-kura
 edit_uri: edit/main/docs/
 copyright: Released under MPL-2.0. A community library, not affiliated with Roblox Corporation.
 
@@ -129,7 +129,7 @@ plugins:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/rbx-dev-tools/rbx-kura
+      link: https://github.com/rbx-kobo/rbx-kura
       name: KuraStore on GitHub
 
 # The order a newcomer reads in: install, build a first game, the concepts, the guides and the

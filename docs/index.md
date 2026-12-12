@@ -14,7 +14,7 @@ hide:
 
 <p class="pd-hero__tagline">A data library for Roblox games. Coins, items and purchases are saved, never lost and never duplicated, even when servers fail.</p>
 
-[Get started](getting-started.md){ .md-button .md-button--primary } [Cheat sheet](cheat-sheet.md){ .md-button } [GitHub](https://github.com/rbx-dev-tools/rbx-kura){ .md-button }
+[Get started](getting-started.md){ .md-button .md-button--primary } [Cheat sheet](cheat-sheet.md){ .md-button } [GitHub](https://github.com/rbx-kobo/rbx-kura){ .md-button }
 
 </div>
 <div class="pd-hero__image" markdown>
