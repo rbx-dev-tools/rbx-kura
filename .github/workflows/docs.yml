@@ -1,6 +1,6 @@
 name: Docs
 
-# Publishes https://rbx-dev-tools.github.io/rbx-kura/ from `docs/`. Nothing rendered
+# Publishes https://rbx-kobo.github.io/rbx-kura/ from `docs/`. Nothing rendered
 # is committed: this workflow is the only thing that turns `docs/` into HTML.
 #
 # Depends on one repository setting: Settings > Pages > Source must be

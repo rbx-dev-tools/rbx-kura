@@ -62,7 +62,7 @@ The value `eggs` is the key `weggs` of the store `mygame.shared-counter`. After 
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Shared = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/shared" }
+Shared = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/shared" }
 ```
 
 and require it beside the core: `local Shared = require(ServerStorage.Packages.Shared)`.

@@ -5,7 +5,7 @@ This page builds a small game, one step at a time. Players earn coins, buy a swo
 Every script on this page is run by the tests of the library at every change, so what you copy works.
 
 !!! warning "Before 1.0"
-    No game with real players runs on the library yet. Start with a game in development. The [status table](https://github.com/rbx-dev-tools/rbx-kura#status) says what is ready.
+    No game with real players runs on the library yet. Start with a game in development. The [status table](https://github.com/rbx-kobo/rbx-kura#status) says what is ready.
 
 ## 1. Install
 

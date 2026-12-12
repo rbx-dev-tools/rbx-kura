@@ -65,7 +65,7 @@ An **order** is a request left in the player's record (`meta.orders`). Whoever h
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Orders = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/orders" }
+Orders = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/orders" }
 ```
 
 and require it beside the core: `local Orders = require(ServerStorage.Packages.Orders)`.

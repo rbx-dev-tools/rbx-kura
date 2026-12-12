@@ -93,7 +93,7 @@ The seller's record before and after (the buyer's changes the same way: 100 coin
 The module is a package of its own ([Installation](../installation.md)). Add it to the `[dependencies]` of your `pesde.toml`, at the same tag as the core:
 
 ```toml
-Transactions = { repo = "rbx-dev-tools/rbx-kura", rev = "{{ kura.tag }}", path = "modules/transactions" }
+Transactions = { repo = "rbx-kobo/rbx-kura", rev = "{{ kura.tag }}", path = "modules/transactions" }
 ```
 
 and require it beside the core: `local Transactions = require(ServerStorage.Packages.Transactions)`.
